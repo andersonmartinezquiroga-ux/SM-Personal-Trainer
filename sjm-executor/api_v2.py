@@ -234,15 +234,27 @@ class API(BaseHTTPRequestHandler):
             self.headers.get("Authorization", ""), "Bearer " + token
         )
 
-    def authorized_for_job(self):
-        """Inspector may read public forms and request a FIELD-FREE workflow preview.
+    def authorized_draft_only(self):
+        """One independent secret permits only network-isolated draft previews.
 
-        The Supabase legacy browser bridge calls /jobs/prepare with a URL only.
-        That path must remain inspect-only for INSPECTOR_TOKEN. Any explicit
-        fields (even empty) require EXECUTOR_TOKEN, checked before browser work.
-        /jobs/draft, /self-test and submissions retain their separate gates.
+        This secret is deliberately NOT accepted for /jobs/draft, /self-test,
+        employer submissions or inspector-only routes. Existing executor and
+        inspector credentials retain their original scopes.
         """
-        if self.path in ("/jobs/inspect", "/jobs/prepare"):
+        token = os.environ.get("C360_DRAFT_ONLY_TOKEN", "")
+        return bool(token) and len(token) >= 40 and secrets.compare_digest(
+            self.headers.get("Authorization", ""), "Bearer " + token
+        )
+
+    def authorized_for_job(self):
+        """Read-only INSPECTOR may preview URL-only; draft token is prepare-only.
+
+        Requests carrying 'fields' to /jobs/prepare are gated separately,
+        before the browser starts. They NEVER submit or persist to employers.
+        """
+        if self.path == "/jobs/prepare":
+            return self.authorized() or self.authorized_draft_only()
+        if self.path == "/jobs/inspect":
             return self.authorized()
         return self.authorized_executor()
 
@@ -401,7 +413,8 @@ class API(BaseHTTPRequestHandler):
         # The read-only bridge is intentionally allowed to use /jobs/prepare
         # ONLY with the exact URL-only payload. It cannot fill any fields.
         # Check before acquiring the browser lock or opening the external page.
-        if (self.path == "/jobs/prepare" and not self.authorized_executor()
+        if (self.path == "/jobs/prepare" and
+                not (self.authorized_executor() or self.authorized_draft_only())
                 and (not isinstance(params, dict) or set(params) != {"url"})):
             return self.reply(403, {
                 "error": "executor_token_required_for_fields", "submitted": False,
