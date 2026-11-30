@@ -77,6 +77,52 @@ class ApiAuthorizationTests(unittest.TestCase):
         "EXECUTOR_TOKEN": "executor-unit-secret",
         "INSPECTOR_TOKEN": "inspector-unit-secret",
         "SUBMISSION_TOKEN": "submission-unit-secret",
+        "C360_DRAFT_ONLY_TOKEN": "draft_" + "a" * 60,
+    }, clear=True)
+    def test_draft_only_token_cannot_inspect_or_submit_or_selftest(self):
+        token = "draft_" + "a" * 60
+        self.assertTrue(self.handler("/jobs/prepare", token).authorized_for_job())
+        self.assertFalse(self.handler("/jobs/inspect", token).authorized_for_job())
+        self.assertFalse(self.handler("/jobs/draft", token).authorized_for_job())
+        self.assertFalse(self.handler("/self-test", token).authorized_for_job())
+        self.assertFalse(self.handler("/jobs/submit-ypai-role", token).authorized_submission())
+        self.assertFalse(self.handler("/jobs/submit-ypai", token).authorized_submission())
+
+    @patch.dict("os.environ", {
+        "EXECUTOR_TOKEN": "executor-unit-secret",
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "SUBMISSION_TOKEN": "submission-unit-secret",
+        "C360_DRAFT_ONLY_TOKEN": "draft_" + "a" * 60,
+    }, clear=True)
+    def test_draft_only_token_prepares_offline_without_submission(self):
+        url = "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
+        fields = {"education_level": "technologist", "years_experience": "12"}
+        handler = self.handler("/jobs/prepare", "draft_" + "a" * 60)
+        handler.parse_json = Mock(return_value={"url": url, "fields": fields})
+        handler.reply = Mock(side_effect=lambda code, body: (code, body))
+        with patch("api_v2.prepare_workflow", return_value={
+            "submitted": False, "external_submission": False,
+            "draft_verification": {"offline": True},
+        }) as prepare:
+            status, body = handler.do_POST()
+        self.assertEqual(status, 200)
+        self.assertIs(body["submitted"], False)
+        self.assertIs(body["external_submission"], False)
+        prepare.assert_called_once_with(url, fields)
+
+    @patch.dict("os.environ", {
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "C360_DRAFT_ONLY_TOKEN": "too-short",
+    }, clear=True)
+    def test_missing_or_weak_draft_token_fails_closed(self):
+        self.assertFalse(self.handler("/jobs/prepare", "too-short").authorized_for_job())
+        self.assertFalse(self.handler("/jobs/prepare", "").authorized_draft_only())
+        self.assertFalse(self.handler("/jobs/inspect", "too-short").authorized_for_job())
+
+    @patch.dict("os.environ", {
+        "EXECUTOR_TOKEN": "executor-unit-secret",
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "SUBMISSION_TOKEN": "submission-unit-secret",
     }, clear=True)
     def test_executor_prepare_still_accepts_draft_fields(self):
         url = "https://jobs.lever.co/example/11111111-1111-1111-1111-111111111111"
