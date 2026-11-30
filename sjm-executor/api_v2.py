@@ -227,19 +227,24 @@ class API(BaseHTTPRequestHandler):
             for token in tokens
         )
 
-    def authorized_for_job(self):
-        """Read-only inspector credentials cannot prepare or draft browser forms.
-
-        /signals/pulse and /jobs/inspect remain explicitly read-only.  All
-        other non-submission job routes require the executor's distinct token.
-        Submission endpoints keep their separate SUBMISSION_TOKEN gate.
-        """
-        if self.path == "/jobs/inspect":
-            return self.authorized()
+    def authorized_executor(self):
+        """Only the executor secret grants browser drafting / local self-tests."""
         token = os.environ.get("EXECUTOR_TOKEN", "")
         return bool(token) and secrets.compare_digest(
             self.headers.get("Authorization", ""), "Bearer " + token
         )
+
+    def authorized_for_job(self):
+        """Inspector may read public forms and request a FIELD-FREE workflow preview.
+
+        The Supabase legacy browser bridge calls /jobs/prepare with a URL only.
+        That path must remain inspect-only for INSPECTOR_TOKEN. Any explicit
+        fields (even empty) require EXECUTOR_TOKEN, checked before browser work.
+        /jobs/draft, /self-test and submissions retain their separate gates.
+        """
+        if self.path in ("/jobs/inspect", "/jobs/prepare"):
+            return self.authorized()
+        return self.authorized_executor()
 
     def authorized_submission(self):
         token = os.environ.get("SUBMISSION_TOKEN", "")
@@ -393,6 +398,14 @@ class API(BaseHTTPRequestHandler):
                 params = self.parse_json()
         except (ValueError, json.JSONDecodeError) as exc:
             return self.reply(400, {"error": "invalid_request", "details": str(exc)[:110]})
+        # The read-only bridge is intentionally allowed to use /jobs/prepare
+        # ONLY with the exact URL-only payload. It cannot fill any fields.
+        # Check before acquiring the browser lock or opening the external page.
+        if (self.path == "/jobs/prepare" and not self.authorized_executor()
+                and (not isinstance(params, dict) or set(params) != {"url"})):
+            return self.reply(403, {
+                "error": "executor_token_required_for_fields", "submitted": False,
+            })
         if not lock.acquire(blocking=False):
             return self.reply(429, {"error": "busy"})
         try:
