@@ -25,7 +25,7 @@ class ApiAuthorizationTests(unittest.TestCase):
         allowed = self.handler("/jobs/inspect", "inspector-unit-secret")
         self.assertTrue(allowed.authorized_for_job())
 
-        for path in ("/jobs/draft", "/jobs/prepare", "/self-test"):
+        for path in ("/jobs/draft", "/self-test"):
             with self.subTest(path=path):
                 handler = self.handler(path, "inspector-unit-secret")
                 self.assertFalse(handler.authorized_for_job())
@@ -34,6 +34,63 @@ class ApiAuthorizationTests(unittest.TestCase):
                 self.assertEqual(handler.do_POST(), "blocked")
                 handler.reply.assert_called_once_with(401, {"error": "unauthorized"})
                 handler.parse_json.assert_not_called()
+
+    @patch.dict("os.environ", {
+        "EXECUTOR_TOKEN": "executor-unit-secret",
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "SUBMISSION_TOKEN": "submission-unit-secret",
+    }, clear=True)
+    def test_inspector_can_request_only_field_free_prepare(self):
+        url = "https://jobs.lever.co/example/11111111-1111-1111-1111-111111111111"
+        handler = self.handler("/jobs/prepare", "inspector-unit-secret")
+        handler.parse_json = Mock(return_value={"url": url})
+        handler.reply = Mock(side_effect=lambda code, body: (code, body))
+        with patch("api_v2.prepare_workflow", return_value={
+            "submitted": False, "external_submission": False,
+            "workflow_stage": "required_fields_unfilled",
+        }) as prepare:
+            status, body = handler.do_POST()
+        self.assertEqual(status, 200)
+        self.assertIs(body["submitted"], False)
+        prepare.assert_called_once_with(url, {})
+
+    @patch.dict("os.environ", {
+        "EXECUTOR_TOKEN": "executor-unit-secret",
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "SUBMISSION_TOKEN": "submission-unit-secret",
+    }, clear=True)
+    def test_inspector_cannot_prepare_even_empty_fields_payload(self):
+        url = "https://jobs.lever.co/example/11111111-1111-1111-1111-111111111111"
+        for fields in ({}, {"first_name": "Sample"}):
+            with self.subTest(fields=fields):
+                handler = self.handler("/jobs/prepare", "inspector-unit-secret")
+                handler.parse_json = Mock(return_value={"url": url, "fields": fields})
+                handler.reply = Mock(side_effect=lambda code, body: (code, body))
+                with patch("api_v2.prepare_workflow") as prepare:
+                    status, body = handler.do_POST()
+                self.assertEqual(status, 403)
+                self.assertEqual(body["error"], "executor_token_required_for_fields")
+                self.assertIs(body["submitted"], False)
+                prepare.assert_not_called()
+
+    @patch.dict("os.environ", {
+        "EXECUTOR_TOKEN": "executor-unit-secret",
+        "INSPECTOR_TOKEN": "inspector-unit-secret",
+        "SUBMISSION_TOKEN": "submission-unit-secret",
+    }, clear=True)
+    def test_executor_prepare_still_accepts_draft_fields(self):
+        url = "https://jobs.lever.co/example/11111111-1111-1111-1111-111111111111"
+        fields = {"first_name": "Sample"}
+        handler = self.handler("/jobs/prepare", "executor-unit-secret")
+        handler.parse_json = Mock(return_value={"url": url, "fields": fields})
+        handler.reply = Mock(side_effect=lambda code, body: (code, body))
+        with patch("api_v2.prepare_workflow", return_value={
+            "submitted": False, "external_submission": False,
+        }) as prepare:
+            status, body = handler.do_POST()
+        self.assertEqual(status, 200)
+        self.assertIs(body["submitted"], False)
+        prepare.assert_called_once_with(url, fields)
 
     @patch.dict("os.environ", {
         "EXECUTOR_TOKEN": "executor-unit-secret",
@@ -87,7 +144,7 @@ class ApiAuthorizationTests(unittest.TestCase):
         "INSPECTOR_TOKEN": "inspector-unit-secret",
     }, clear=True)
     def test_missing_executor_token_fails_closed(self):
-        self.assertFalse(self.handler("/jobs/prepare", "inspector-unit-secret").authorized_for_job())
+        self.assertTrue(self.handler("/jobs/prepare", "inspector-unit-secret").authorized_for_job())
         self.assertFalse(self.handler("/self-test", "").authorized_for_job())
         self.assertTrue(self.handler("/jobs/inspect", "inspector-unit-secret").authorized_for_job())
 
