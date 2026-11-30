@@ -19,9 +19,24 @@ UNSAFE_FIELD_NAMES = (
     "documentnumber", "dateofbirth", "birthdate", "bankaccount",
     "accountnumber", "routingnumber", "iban", "swiftcode",
     "apikey", "secretkey", "signature", "securityquestion",
-    "securityanswer"
+    "securityanswer",
+    # Latin-American / Spanish and international equivalents of identity,
+    # banking, legal consent and login data: these NEVER belong in an
+    # automated draft even when the browser itself is network isolated.
+    "cedula", "pasaporte", "documentoidentidad", "numerodocumento",
+    "fechanacimiento", "cuentabancaria", "numerocuenta",
+    "numerotarjeta", "tarjetacredito", "tarjetadebito",
+    "codigoseguridad", "codigoverificacion", "codigoautenticacion",
+    "contrasena", "claveacceso", "clavepersonal", "claveusuario",
+    "firma", "aceptoterminos", "aceptocondiciones", "autorizaciondatos",
+    "habeasdata", "consentimiento", "terminosycondiciones",
+    "socialsecurity", "nationalinsurance", "taxidentifier", "taxnumber"
 )
-UNSAFE_EXACT_FIELD_NAMES = frozenset(("pin", "dob", "cvc"))
+UNSAFE_EXACT_FIELD_NAMES = frozenset((
+    "pin", "dob", "cvc", "dni", "nie", "rut", "nit", "cpf",
+    "cuit", "cuil", "rfc", "nif", "nss", "ssn", "sin",
+    "taxid", "acepto", "aceptar", "autorizar", "clave",
+))
 
 def _safe_fields(value):
     if value is None:
