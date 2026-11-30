@@ -215,6 +215,39 @@ class WorkflowTests(unittest.TestCase):
              "exerciseSpecialty":"Mobility"}
         )
 
+    def test_multilingual_sensitive_fields_never_enter_offline_drafts(self):
+        # International aliases are common in forms eligible for Colombia-
+        # based applicants. These require direct owner handling, not autofill.
+        forbidden_names = (
+            "cedula", "cedula_ciudadania", "numero_documento",
+            "pasaporte_numero", "documento_identidad", "fecha_nacimiento",
+            "cuenta_bancaria", "numero_cuenta", "numero_tarjeta",
+            "tarjeta_credito", "tarjeta_debito", "codigo_verificacion",
+            "codigo_seguridad", "codigo_autenticacion", "contrasena",
+            "clave_acceso", "clave_personal", "firma_digital",
+            "acepto_terminos", "acepto_condiciones", "autorizacion_datos",
+            "consentimiento", "terminos_y_condiciones", "habeas_data",
+            "dni", "nie", "rut", "nit", "cpf", "cuit", "cuil",
+            "rfc", "nif", "nss", "taxid", "acepto", "clave",
+            "social_security_number", "national_insurance_number",
+            "tax_identifier",
+        )
+        with patch("workflow_engine.inspect") as browser:
+            for name in forbidden_names:
+                with self.subTest(name=name), self.assertRaisesRegex(
+                    ValueError, "owner_consent_or_credentials_required"
+                ):
+                    prepare_workflow(WELLONIS, {name: "EXAMPLE_ONLY"})
+            browser.assert_not_called()
+        # Regular professional profile details remain eligible for a
+        # separately authenticated and network-isolated draft.
+        self.assertEqual(
+            _safe_fields({"nombre":"Example","ciudad":"Fusagasuga",
+                          "especialidad":"Movilidad"}),
+            {"nombre":"Example","ciudad":"Fusagasuga",
+             "especialidad":"Movilidad"}
+        )
+
     def test_unapproved_source_rejected_before_browser(self):
         with patch("workflow_engine.inspect") as browser:
             with self.assertRaises(ValueError):
