@@ -4,37 +4,37 @@
     "render-executor-health": {
       "outcome": "needs_review",
       "http_status": 200,
-      "evidence_sha256": "295668c9120ccf04e9ebb3337f67e02309b4c4a5058911390be07650f50c2304",
+      "evidence_sha256": "af58ff17f45df88a4a765c75fc763926d07fea7222c5d55671fb7cd1769bc658",
       "detail": "Executor version or ready status differs",
       "checks_attempted": 1,
-      "checked_utc": "2026-11-30T03:33:42Z",
-      "next_due": "2026-11-30T04:33:42Z",
+      "checked_utc": "2026-11-30T15:49:48Z",
+      "next_due": "2026-11-30T16:49:48Z",
       "kind": "executor_health",
       "url": "https://sjm-playwright-executor.onrender.com/healthz",
-      "attempts": 94
+      "attempts": 95
     },
     "europe-eic-official": {
       "outcome": "checked_ok",
       "http_status": 200,
       "evidence_sha256": "3d6e88a06a4663997b9d5d45971fa4c4b613ad93fd61c2e64d5a20ecf89dbed5",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-11-30T03:33:42Z",
-      "next_due": "2026-11-30T15:33:42Z",
+      "checked_utc": "2026-11-30T15:49:48Z",
+      "next_due": "2026-12-01T03:49:48Z",
       "kind": "official_page",
       "url": "https://eic.ec.europa.eu/",
-      "attempts": 43
+      "attempts": 44
     },
     "awesome-foundation-official": {
       "outcome": "checked_ok",
       "http_status": 200,
-      "evidence_sha256": "888219e5fc0334d39b80f006de2489ab57dd32c4bcf3a6d01cc2a5e978b1871b",
+      "evidence_sha256": "6167c48f6e223ca159b6cc4822524e310c020c8f65e398ff887eedac71e53bf6",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-11-30T03:33:42Z",
-      "next_due": "2026-11-30T15:33:42Z",
+      "checked_utc": "2026-11-30T15:49:48Z",
+      "next_due": "2026-12-01T03:49:48Z",
       "kind": "official_page",
       "url": "https://www.awesomefoundation.org/en",
-      "attempts": 43
+      "attempts": 44
     }
   },
-  "last_cycle": "2026-11-30T03:33:42Z"
+  "last_cycle": "2026-11-30T15:49:48Z"
 }
