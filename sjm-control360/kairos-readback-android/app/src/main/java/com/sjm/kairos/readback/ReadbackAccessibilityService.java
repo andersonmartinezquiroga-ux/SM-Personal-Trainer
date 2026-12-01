@@ -12,16 +12,16 @@ import java.util.Deque;
 import java.util.Locale;
 
 /**
- * Passive, local-only observer for the public SJM Vercel test in Chrome.
- * Never taps, types, sends network data or records unrelated applications.
+ * Only observes public SJM browser test text in Chrome. Never taps, types,
+ * transmits to Supabase, or saves unrelated page contents.
  */
 public class ReadbackAccessibilityService extends AccessibilityService {
     static final String PREFS = "sjm_readback_private";
     private static final String BUTTON = "COMPROBAR SERVIDOR VERCEL";
-    private static final String TITLE = "SJM CONTROL 360";
-    private static final int MAX_NODES = 700;
-    private static final int MAX_CHARS = 12000;
+    private static final int MAX_NODES = 800;
+    private static final int MAX_CHARS = 14000;
     private long lastStoredAt = 0L;
+    private long lastDiagnosticAt = 0L;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -30,32 +30,58 @@ public class ReadbackAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getPackageName() == null
-            || !TextUtils.equals("com.android.chrome", event.getPackageName())) return;
+        if (event == null || event.getPackageName() == null ||
+                !TextUtils.equals("com.android.chrome", event.getPackageName())) return;
         int type = event.getEventType();
-        if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-            && type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
-        String visibleText = normalize(collectVisibleText(root));
-        boolean correctPage = visibleText.contains(TITLE) && visibleText.contains(BUTTON);
-        boolean successText = visibleText.contains("VERCEL CONECTADO")
-            && visibleText.contains("API RESPONDIO");
-        if (!correctPage || !successText) return;
+        if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+                type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                type != AccessibilityEvent.TYPE_VIEW_SCROLLED) return;
 
         long now = System.currentTimeMillis();
-        if (now - lastStoredAt < 2500L) return;
-        lastStoredAt = now;
-        // This records words observed in Chrome's accessibility tree, NOT proof
-        // that a particular remote KAIRÓS command physically pressed a button.
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        String visible = root == null ? "" : normalize(collectVisibleText(root));
+
+        boolean pageMarker = visible.contains(BUTTON)
+            || visible.contains("SJM CONTROL 360")
+            || visible.contains("PORTAL DE CONTINUIDAD Y PRUEBAS AUTORIZADAS");
+        boolean success = visible.contains("VERCEL CONECTADO") &&
+                          visible.contains("API RESPONDIO");
+        boolean failed = visible.contains("VERCEL NO CONECTADO") ||
+                         visible.contains("ERROR AL COMPROBAR");
+
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        prefs.edit()
-            .putString("state", "ANDROID_TEXT_OBSERVED")
-            .putString("observed_text", "VERCEL CONECTADO · API RESPONDIÓ")
-            .putLong("observed_at_ms", now)
-            .putString("source", "Chrome accessibility tree (local)")
-            .apply();
+        long priorPageAt = prefs.getLong("last_page_marker_at_ms", 0L);
+        boolean recentPage = priorPageAt > 0 && now >= priorPageAt
+            && now - priorPageAt <= 120000L;
+        // Tie the result to SJM page context within two minutes, but do not
+        // require button/title/result to be simultaneously on screen.
+        if (success && (pageMarker || recentPage)) {
+            if (now - lastStoredAt >= 1500L) {
+                lastStoredAt = now;
+                prefs.edit().putString("state", "ANDROID_TEXT_OBSERVED")
+                    .putString("observed_text", "VERCEL CONECTADO · API RESPONDIÓ")
+                    .putLong("observed_at_ms", now)
+                    .putString("source", "Chrome accessibility tree (local)")
+                    .apply();
+            }
+        } else if (failed && (pageMarker || recentPage)) {
+            prefs.edit().putString("state", "ANDROID_ERROR_TEXT_OBSERVED")
+                .putString("observed_text", "ERROR O FALLA EN LA COMPROBACIÓN")
+                .putLong("observed_at_ms", now)
+                .putString("source", "Chrome accessibility tree (local)")
+                .apply();
+        }
+
+        if (now - lastDiagnosticAt >= 900L || pageMarker || success) {
+            lastDiagnosticAt = now;
+            SharedPreferences.Editor editor = prefs.edit()
+                .putLong("last_chrome_event_at_ms", now)
+                .putBoolean("last_chrome_tree_available", root != null)
+                .putBoolean("last_page_marker_detected", pageMarker)
+                .putBoolean("last_success_text_detected", success);
+            if (pageMarker) editor.putLong("last_page_marker_at_ms", now);
+            editor.apply();
+        }
     }
 
     static String normalize(String input) {
@@ -83,12 +109,11 @@ public class ReadbackAccessibilityService extends AccessibilityService {
     }
 
     private static void append(StringBuilder out, CharSequence text) {
-        if (text != null && text.length() > 0 && out.length() < MAX_CHARS) {
+        if (text != null && text.length() > 0 && out.length() < MAX_CHARS)
             out.append(' ').append(text);
-        }
     }
 
-    @Override public void onInterrupt() { }
+    @Override public void onInterrupt() {}
 
     @Override public void onDestroy() {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
