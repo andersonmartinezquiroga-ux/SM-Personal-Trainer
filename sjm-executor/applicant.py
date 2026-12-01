@@ -28,6 +28,9 @@ ALLOWED={
  "skulearn.com": re.compile(r"^/become-a-coach/?$"),
  "wellonis.com": re.compile(r"^/signup/partner/?$"),
  "www.wellonis.com": re.compile(r"^/signup/partner/?$"),
+ # Existing SJM Classgap Colombia lead: exact public educator signup page,
+ # GET-only preview; never create account, fill credentials or accept terms.
+ "www.classgap.com": re.compile(r"^/es-co/become-an-online-tutor/?$"),
  # Original Jobbers online-coach lead: exact public sign-up path only; no account actions.
  "www.jobbers.io": re.compile(r"^/provider-signup/?$"),
  "jobbers.io": re.compile(r"^/provider-signup/?$"),
@@ -118,6 +121,10 @@ def is_safe_readonly_asset(url,method):
         return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path) or p.path.startswith("/_next/static/"))
     if p.hostname=="skulearn.com":
         # Exact public application page only; no account or API routes.
+        return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path))
+    if p.hostname=="www.classgap.com":
+        # Only the source-verified public teacher landing page (GET/HEAD).
+        # Any form API, sign-in page, POST or terms-acceptance route is blocked.
         return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path))
     if p.hostname=="www.magneto365.com":
         # Fixed GET/HEAD listing paths or inert front-end static assets only.
