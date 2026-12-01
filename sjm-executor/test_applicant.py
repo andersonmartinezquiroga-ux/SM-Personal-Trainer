@@ -87,6 +87,27 @@ class SecurityTests(unittest.TestCase):
             with self.subTest(blocked=url),self.assertRaises(ValueError): checked_url(url)
         self.assertFalse(is_safe_readonly_asset("https://www.magneto365.com/login","GET"))
 
+    def test_classgap_colombia_exact_public_inspection_only(self):
+        url = "https://www.classgap.com/es-co/become-an-online-tutor"
+        self.assertEqual(checked_url(url), url)
+        self.assertTrue(is_safe_readonly_asset(url, "GET"))
+        self.assertTrue(is_safe_readonly_asset(url, "HEAD"))
+        self.assertFalse(is_safe_readonly_asset(url, "POST"))
+        self.assertFalse(is_safe_readonly_asset(
+            "https://www.classgap.com/es-co/become-an-online-tutor?token=secret", "GET"
+        ))
+        self.assertFalse(is_safe_readonly_asset(
+            "https://www.classgap.com/es-co/signup", "GET"
+        ))
+        for path in (
+            "/es-co/become-an-online-tutor/apply", "/es-co/login",
+            "/es-co/registration", "/es-co/become-an-online-tutor?agree=true",
+        ):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                checked_url("https://www.classgap.com" + path)
+        with self.assertRaises(ValueError):
+            checked_url("https://classgap.com/es-co/become-an-online-tutor")
+
     def test_jobbers_exact_public_path_without_registration(self):
         for domain in ("www.jobbers.io","jobbers.io"):
             url = "https://" + domain + "/provider-signup/"
