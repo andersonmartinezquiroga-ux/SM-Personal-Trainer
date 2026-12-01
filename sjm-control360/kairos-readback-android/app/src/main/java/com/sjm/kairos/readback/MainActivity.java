@@ -1,5 +1,6 @@
 package com.sjm.kairos.readback;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -9,16 +10,20 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.text.DateFormat;
 import java.util.Date;
 
 public class MainActivity extends Activity {
     private TextView result;
+    private int checkCount = 0;
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ScrollView scroll = new ScrollView(this);
@@ -27,87 +32,156 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(28,48,28,40);
         scroll.addView(content);
-        TextView title = label("KAIRÓS 360",29,Color.rgb(9,47,83));
+        TextView title = label("KAIRÓS 360 · LECTOR V2",29,Color.rgb(9,47,83));
         title.setTypeface(null,1);
         content.addView(title);
-        content.addView(label("LECTOR DE RESPUESTA · PRUEBA ANDROID",
-            18,Color.rgb(35,93,138)));
-        content.addView(spacer(26));
-        result = label("Sin observación",21,Color.rgb(15,46,71));
+        content.addView(label("DIAGNÓSTICO DE LECTURA EN CHROME",18,Color.rgb(35,93,138)));
+        content.addView(spacer(22));
+        result = label("Comprobando…",20,Color.rgb(15,46,71));
         result.setPadding(20,22,20,22);
         result.setBackgroundColor(Color.WHITE);
         content.addView(result);
-        content.addView(spacer(24));
+        content.addView(spacer(22));
         Button enable = button("1. ACTIVAR LECTOR DE ACCESIBILIDAD");
         enable.setOnClickListener(v -> startActivity(
             new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         content.addView(enable);
         content.addView(spacer(12));
         Button refresh = button("2. ACTUALIZAR RESULTADO");
-        refresh.setOnClickListener(v -> refreshState());
+        refresh.setOnClickListener(v -> refreshState(true));
         content.addView(refresh);
         content.addView(spacer(12));
         Button reset = button("BORRAR PRUEBA ANTERIOR");
         reset.setOnClickListener(v -> {
             getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE)
                 .edit().remove("state").remove("observed_text")
-                .remove("observed_at_ms").remove("source").apply();
-            refreshState();
+                .remove("observed_at_ms").remove("source")
+                .remove("last_chrome_event_at_ms")
+                .remove("last_page_marker_at_ms")
+                .remove("last_chrome_tree_available")
+                .remove("last_page_marker_detected")
+                .remove("last_success_text_detected").apply();
+            refreshState(true);
         });
         content.addView(reset);
-        content.addView(spacer(22));
-        content.addView(label("El lector observa únicamente el texto de la prueba SJM " +
-            "en Google Chrome. No toca botones, no accede a otras aplicaciones " +
-            "y no se comunica por Internet. La lectura local no demuestra " +
-            "quién pulsó el botón.",17,Color.rgb(58,89,117)));
+        content.addView(spacer(20));
+        content.addView(label("Esta herramienta solo lee el resultado de la prueba SJM " +
+            "en Chrome y lo guarda localmente. No controla Chrome ni envía datos. " +
+            "El resultado local aún no demuestra qué dispositivo pulsó el botón.",
+            17,Color.rgb(58,89,117)));
         setContentView(scroll);
-        refreshState();
+        refreshState(false);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (result != null) refreshState();
+        if (result != null) refreshState(false);
     }
 
-    private void refreshState() {
-        SharedPreferences p = getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE);
-        boolean enabled = p.getBoolean("service_connected",false);
-        String state = p.getString("state","");
-        long when = p.getLong("observed_at_ms",0L);
-        StringBuilder text = new StringBuilder();
-        text.append("Servicio: ").append(enabled ? "Conectado":"No activado o detenido");
-        text.append("\n\nLectura: ");
-        if (TextUtils.equals(state,"ANDROID_TEXT_OBSERVED") && when>0) {
-            text.append("TEXTO OBSERVADO EN CHROME");
-            text.append("\n").append(p.getString("observed_text",""));
-            text.append("\nFecha: ").append(
-                DateFormat.getDateTimeInstance().format(new Date(when)));
-            text.append("\n\nVerificación local: sí");
-            text.append("\nVerificación independiente del clic: pendiente");
-        } else {
-            text.append("PENDIENTE");
-            text.append("\nAbra la web de respaldo en Chrome y pulse " +
-                "COMPROBAR SERVIDOR VERCEL.");
+    private boolean accessibilityServiceEnabled() {
+        AccessibilityManager manager =
+            (AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+        if (manager == null) return false;
+        for (AccessibilityServiceInfo info :
+                manager.getEnabledAccessibilityServiceList(
+                    AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (info.getResolveInfo() == null ||
+                    info.getResolveInfo().serviceInfo == null) continue;
+            String servicePackage = info.getResolveInfo().serviceInfo.packageName;
+            String serviceName = info.getResolveInfo().serviceInfo.name;
+            if (getPackageName().equals(servicePackage) &&
+                    ReadbackAccessibilityService.class.getName().equals(serviceName)) {
+                return true;
+            }
         }
-        result.setText(text.toString());
+        return false;
     }
 
+    private void refreshState(boolean tapped) {
+        SharedPreferences p = getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE);
+        boolean enabled = accessibilityServiceEnabled();
+        long chromeSeen = p.getLong("last_chrome_event_at_ms", 0L);
+        boolean rootReady = p.getBoolean("last_chrome_tree_available",false);
+        long pageAt = p.getLong("last_page_marker_at_ms",0L);
+        String state = p.getString("state","");
+        long observedAt = p.getLong("observed_at_ms",0L);
+
+        StringBuilder info = new StringBuilder();
+        info.append("ACCESIBILIDAD: ")
+            .append(enabled ? "ACTIVA" : "DESACTIVADA");
+        info.append("\n\nCHROME: ");
+        if (chromeSeen == 0) info.append("SIN EVENTOS DETECTADOS");
+        else if (!rootReady) info.append("EVENTO RECIBIDO, PERO SIN LECTURA DE PANTALLA");
+        else info.append("EVENTOS RECIBIDOS");
+        if (chromeSeen > 0)
+            info.append("\nÚltimo evento: ").append(formatDate(chromeSeen));
+
+        info.append("\n\nPÁGINA SJM: ");
+        info.append(pageAt > 0 ? "DETECTADA" : "NO DETECTADA");
+
+        info.append("\n\nRESULTADO: ");
+        if (TextUtils.equals(state,"ANDROID_TEXT_OBSERVED") && observedAt>0) {
+            info.append("TEXTO OBSERVADO EN CHROME");
+            info.append("\n").append(p.getString("observed_text",""));
+            info.append("\nHora: ").append(formatDate(observedAt));
+            info.append("\nLectura local confirmada. Clic físico no verificado.");
+        } else if (TextUtils.equals(state,"ANDROID_ERROR_TEXT_OBSERVED") && observedAt>0) {
+            info.append("ERROR VISIBLE EN CHROME");
+            info.append("\nHora: ").append(formatDate(observedAt));
+        } else if (!enabled) {
+            info.append("PENDIENTE");
+            info.append("\nActive el servicio de esta versión V2 en Accesibilidad.");
+        } else if (chromeSeen == 0) {
+            info.append("PENDIENTE");
+            info.append("\nAbra Chrome y visite la página de prueba SJM.");
+        } else if (!rootReady) {
+            info.append("PENDIENTE");
+            info.append("\nChrome no permitió leer el árbol accesible.");
+        } else if (pageAt == 0) {
+            info.append("PENDIENTE");
+            info.append("\nNo se reconoció la página SJM. Revise que Chrome " +
+                "muestre el botón COMPROBAR SERVIDOR VERCEL.");
+        } else {
+            info.append("PENDIENTE");
+            info.append("\nLa página fue detectada, pero falta el mensaje " +
+                "VERCEL CONECTADO · API RESPONDIÓ.");
+        }
+
+        if (tapped) {
+            ++checkCount;
+            info.append("\n\nACTUALIZACIÓN #").append(checkCount)
+                .append(" · ").append(
+                    DateFormat.getTimeInstance(DateFormat.MEDIUM).format(new Date()));
+        }
+        result.setText(info.toString());
+        if (tapped) Toast.makeText(this,
+            "Comprobación actualizada #" + checkCount,
+            Toast.LENGTH_SHORT).show();
+    }
+
+    private static String formatDate(long timestamp) {
+        return DateFormat.getDateTimeInstance().format(new Date(timestamp));
+    }
     private TextView label(String text,int size,int color) {
-        TextView tv=new TextView(this);
-        tv.setText(text);tv.setTextSize(size);tv.setTextColor(color);
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(size);
+        tv.setTextColor(color);
         tv.setGravity(Gravity.START);
         return tv;
     }
     private Button button(String caption) {
-        Button b=new Button(this);
-        b.setText(caption);b.setTextSize(18);
-        b.setAllCaps(false);b.setMinHeight(62);
+        Button b = new Button(this);
+        b.setText(caption);
+        b.setTextSize(18);
+        b.setAllCaps(false);
+        b.setMinHeight(62);
         return b;
     }
     private View spacer(int dp) {
-        View v=new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(1,
-            (int)(dp*getResources().getDisplayMetrics().density)));
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(
+            1,(int)(dp*getResources().getDisplayMetrics().density)));
         return v;
     }
 }
