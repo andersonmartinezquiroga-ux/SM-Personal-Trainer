@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * Only observes public SJM browser test text in Chrome. Never taps, types,
- * transmits to Supabase, or saves unrelated page contents.
+ * or saves unrelated page contents. With consent, sends classification and time.
  */
 public class ReadbackAccessibilityService extends AccessibilityService {
     static final String PREFS = "sjm_readback_private";
@@ -63,6 +63,7 @@ public class ReadbackAccessibilityService extends AccessibilityService {
                     .putLong("observed_at_ms", now)
                     .putString("source", "Chrome accessibility tree (local)")
                     .apply();
+                ReadbackReporter.sendAsync(this, now, "ANDROID_TEXT_OBSERVED");
             }
         } else if (failed && (pageMarker || recentPage)) {
             prefs.edit().putString("state", "ANDROID_ERROR_TEXT_OBSERVED")
@@ -70,6 +71,7 @@ public class ReadbackAccessibilityService extends AccessibilityService {
                 .putLong("observed_at_ms", now)
                 .putString("source", "Chrome accessibility tree (local)")
                 .apply();
+            ReadbackReporter.sendAsync(this, now, "ANDROID_ERROR_TEXT_OBSERVED");
         }
 
         if (now - lastDiagnosticAt >= 900L || pageMarker || success) {
