@@ -12,6 +12,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
+import android.widget.EditText;
+import android.text.InputType;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -22,6 +24,7 @@ import java.util.Date;
 
 public class MainActivity extends Activity {
     private TextView result;
+    private EditText pairingCode;
     private int checkCount = 0;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -32,7 +35,7 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(28,48,28,40);
         scroll.addView(content);
-        TextView title = label("KAIRÓS 360 · LECTOR V2",29,Color.rgb(9,47,83));
+        TextView title = label("KAIRÓS 360 · PUENTE V3",29,Color.rgb(9,47,83));
         title.setTypeface(null,1);
         content.addView(title);
         content.addView(label("DIAGNÓSTICO DE LECTURA EN CHROME",18,Color.rgb(35,93,138)));
@@ -63,11 +66,55 @@ public class MainActivity extends Activity {
                 .remove("last_success_text_detected").apply();
             refreshState(true);
         });
+
         content.addView(reset);
+        content.addView(spacer(18));
+        content.addView(label("VINCULACIÓN PRIVADA CON CONTROL 360",18,Color.rgb(9,47,83)));
+        pairingCode = new EditText(this);
+        pairingCode.setSingleLine(true);
+        pairingCode.setTextSize(19);
+        pairingCode.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pairingCode.setHint("Pegar código de vinculación una sola vez");
+        content.addView(pairingCode);
+        Button save = button("3. GUARDAR CÓDIGO SEGURO");
+        save.setOnClickListener(v -> {
+            try {
+                SecureDeviceToken.save(this,pairingCode.getText().toString().trim());
+                pairingCode.setText("");
+                Toast.makeText(this,"Código guardado en AndroidKeyStore",Toast.LENGTH_SHORT).show();
+            } catch(Exception ex) {
+                Toast.makeText(this,"Código incorrecto; debe contener 64 caracteres",Toast.LENGTH_LONG).show();
+            }
+            refreshState(true);
+        });
+        content.addView(save);
+        Button consent=button("4. AUTORIZAR / PAUSAR ENVÍO AUTOMÁTICO");
+        consent.setOnClickListener(v -> {
+            SharedPreferences p=getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE);
+            boolean next=!p.getBoolean("remote_reporting_consent",false);
+            p.edit().putBoolean("remote_reporting_consent",next).apply();
+            refreshState(true);
+        });
+        content.addView(consent);
+        Button send = button("5. ENVIAR ÚLTIMO RESULTADO A CONTROL 360");
+        send.setOnClickListener(v -> {
+            SharedPreferences p=getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE);
+            String state=p.getString("state","");
+            long observed=p.getLong("observed_at_ms",0L);
+            if(!p.getBoolean("remote_reporting_consent",false))
+                Toast.makeText(this,"Primero autorice el envío",Toast.LENGTH_LONG).show();
+            else if(SecureDeviceToken.load(this)==null)
+                Toast.makeText(this,"Primero guarde su código seguro",Toast.LENGTH_LONG).show();
+            else if(observed<=0 || state.isEmpty())
+                Toast.makeText(this,"Todavía no hay lectura de Chrome",Toast.LENGTH_LONG).show();
+            else ReadbackReporter.sendAsync(this,observed,state);
+            refreshState(true);
+        });
+        content.addView(send);
         content.addView(spacer(20));
         content.addView(label("Esta herramienta solo lee el resultado de la prueba SJM " +
-            "en Chrome y lo guarda localmente. No controla Chrome ni envía datos. " +
-            "El resultado local aún no demuestra qué dispositivo pulsó el botón.",
+            "en Chrome; con tu autorización manda solo un resultado y su hora a CONTROL 360. " +
+            "No envía la pantalla completa ni controla Chrome. La lectura no demuestra quién pulsó el botón.",
             17,Color.rgb(58,89,117)));
         setContentView(scroll);
         refreshState(false);
@@ -130,7 +177,7 @@ public class MainActivity extends Activity {
             info.append("\nHora: ").append(formatDate(observedAt));
         } else if (!enabled) {
             info.append("PENDIENTE");
-            info.append("\nActive el servicio de esta versión V2 en Accesibilidad.");
+            info.append("\nActive el servicio de esta versión V3 en Accesibilidad.");
         } else if (chromeSeen == 0) {
             info.append("PENDIENTE");
             info.append("\nAbra Chrome y visite la página de prueba SJM.");
@@ -147,6 +194,11 @@ public class MainActivity extends Activity {
                 "VERCEL CONECTADO · API RESPONDIÓ.");
         }
 
+        boolean paired=SecureDeviceToken.load(this)!=null;
+        boolean consent=p.getBoolean("remote_reporting_consent",false);
+        info.append("\n\nSERVIDOR: ").append(paired ? "CÓDIGO GUARDADO" : "SIN VINCULAR");
+        info.append("\nENVÍO AUTOMÁTICO: ").append(consent ? "AUTORIZADO" : "DESACTIVADO");
+        info.append("\nÚLTIMO ENVÍO: ").append(p.getString("remote_state","SIN REPORTES"));
         if (tapped) {
             ++checkCount;
             info.append("\n\nACTUALIZACIÓN #").append(checkCount)
