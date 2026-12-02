@@ -18,6 +18,12 @@ public final class ForegroundProofPolicySelfTest {
         check(!ForegroundProofPolicy.matches("com.google.android.youtube","com.android.chrome"),"youtube not chrome");
         check(!ForegroundProofPolicy.matches(null,"com.android.chrome"),"null expected blocked");
         check(!ForegroundProofPolicy.matches("com.android.chrome.fake","com.android.chrome"),"lookalike blocked");
-        System.out.println("KAIRÓS foreground policy: 9 checks OK");
+        check(ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome","com.android.chrome",true,true,true),"active focused Chrome passes");
+        check(!ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome","com.android.chrome",false,true,true),"inactive Chrome rejected");
+        check(!ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome","com.android.chrome",true,false,true),"unfocused Chrome rejected");
+        check(!ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome","com.android.chrome",true,true,false),"overlay rejected");
+        check(!ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome","com.google.android.gm",true,true,true),"wrong package rejected");
+        check(!ForegroundProofPolicy.matchesActiveAppWindow("com.android.chrome",null,true,true,true),"null package rejected");
+        System.out.println("KAIRÓS foreground policy: 15 checks OK");
     }
 }
