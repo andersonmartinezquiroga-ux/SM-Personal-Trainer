@@ -36,6 +36,13 @@ public final class AppWorkflowPolicySelfTest {
         check(!AppWorkflowPolicy.isAllowedStep("youtube_search_play","desc:Buscar","Hosanna|Marco Barrientos"),"selector rejected");
         check(AppWorkflowPolicy.isAllowedStep("wait","","800"),"bounded wait");
         check(!AppWorkflowPolicy.isAllowedStep("wait","","80000"),"unbounded wait");
-        System.out.println("KAIRÓS generic workflow policy 17/17 PASS");
+        check(AppWorkflowPolicy.isPassiveWaitAllowed("wait","","400"),"400ms passive wait");
+        check(AppWorkflowPolicy.isPassiveWaitAllowed("wait","","800"),"800ms passive wait");
+        check(AppWorkflowPolicy.isPassiveWaitAllowed("wait","","1200"),"1200ms passive wait");
+        check(!AppWorkflowPolicy.isPassiveWaitAllowed("wait","id:com.android.chrome:id/url_bar","400"),"selector in passive wait blocked");
+        check(!AppWorkflowPolicy.isPassiveWaitAllowed("wait","","9999"),"unapproved wait time blocked");
+        check(!AppWorkflowPolicy.isPassiveWaitAllowed("tap","","400"),"tap cannot bypass foreground");
+        check(!AppWorkflowPolicy.isPassiveWaitAllowed("ime_search","id:com.android.chrome:id/url_bar","400"),"IME action cannot bypass foreground");
+        System.out.println("KAIRÓS generic workflow policy + passive wait guards PASS");
     }
 }
