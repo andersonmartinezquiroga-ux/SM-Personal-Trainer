@@ -36,6 +36,13 @@ public final class AppWorkflowPolicySelfTest {
         check(!AppWorkflowPolicy.isAllowedStep("youtube_search_play","desc:Buscar","Hosanna|Marco Barrientos"),"selector rejected");
         check(AppWorkflowPolicy.isAllowedStep("wait","","800"),"bounded wait");
         check(!AppWorkflowPolicy.isAllowedStep("wait","","80000"),"unbounded wait");
-        System.out.println("KAIRÓS generic workflow policy 17/17 PASS");
+        check(AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","ime_search","wait","","1200"),"Chrome IME bounded passive wait");
+        check(AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","ime_search","wait","","400"),"short approved delay");
+        check(!AppWorkflowPolicy.isSafePostImeWait("com.google.android.youtube","ime_search","wait","","1200"),"other app cannot bypass foreground");
+        check(!AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","tap","wait","","1200"),"only after IME");
+        check(!AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","ime_search","tap","text:Enviar",""),"tap never bypasses foreground");
+        check(!AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","ime_search","wait","","20000"),"long waits fail");
+        check(!AppWorkflowPolicy.isSafePostImeWait("com.android.chrome","ime_search","wait","text:Campo","1200"),"selector forbidden on wait");
+        System.out.println("KAIRÓS generic workflow + post-IME wait policy PASS");
     }
 }
