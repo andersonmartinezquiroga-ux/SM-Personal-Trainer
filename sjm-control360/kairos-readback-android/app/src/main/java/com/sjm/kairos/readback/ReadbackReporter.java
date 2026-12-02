@@ -82,4 +82,75 @@ final class ReadbackReporter {
       p.edit().putString("remote_state","ERROR: "+error.getClass().getSimpleName()).apply();
     }finally{if(conn!=null)conn.disconnect();}
   }
+
+  /** Reports a Chrome AccessibilityService click event followed by a fresh
+   *  pending->success transition. Cannot identify which actor initiated click. */
+  static void sendClickSequenceAsync(Context context,long clickAt,long observedAt) {
+    Context app=context.getApplicationContext();
+    if(clickAt<=0L||observedAt<clickAt||observedAt-clickAt>20000L)return;
+    SharedPreferences p=app.getSharedPreferences(ReadbackAccessibilityService.PREFS,Context.MODE_PRIVATE);
+    if(!p.getBoolean("remote_reporting_consent",false))return;
+    if(p.getLong("last_click_upload_ack_ms",0L)==clickAt)return;
+    String token=SecureDeviceToken.load(app);
+    if(token==null){
+      p.edit().putString("remote_click_state","SIN_VINCULAR").apply();
+      return;
+    }
+    p.edit().putString("remote_click_state","ENVIANDO_EVENTO_CLIC").apply();
+    WORK.execute(()->sendClickSequence(app,token,clickAt,observedAt));
+  }
+
+  private static void sendClickSequence(Context app,String token,long clickAt,long observedAt) {
+    SharedPreferences p=app.getSharedPreferences(ReadbackAccessibilityService.PREFS,Context.MODE_PRIVATE);
+    if(!p.getBoolean("remote_reporting_consent",false) ||
+       p.getLong("last_click_upload_ack_ms",0L)==clickAt)return;
+    HttpURLConnection conn=null;
+    try{
+      SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.ROOT);
+      format.setTimeZone(TimeZone.getTimeZone("UTC"));
+      JSONObject payload=new JSONObject();
+      payload.put("clickAt",format.format(new Date(clickAt)));
+      payload.put("observedAt",format.format(new Date(observedAt)));
+      byte[] body=payload.toString().getBytes(StandardCharsets.UTF_8);
+      conn=(HttpURLConnection)new URL(
+          "https://dfqjwlsgqetyxdrsuviy.supabase.co/functions/v1/kairos-click-proof-v1"
+          ).openConnection();
+      conn.setRequestMethod("POST");
+      conn.setConnectTimeout(8000);
+      conn.setReadTimeout(8000);
+      conn.setUseCaches(false);
+      conn.setDoOutput(true);
+      conn.setRequestProperty("Authorization","Bearer "+token);
+      conn.setRequestProperty("Content-Type","application/json");
+      conn.setFixedLengthStreamingMode(body.length);
+      try(OutputStream out=conn.getOutputStream()){out.write(body);}
+      int responseCode=conn.getResponseCode();
+      if(responseCode!=200){
+        p.edit().putString("remote_click_state","RECHAZADO_HTTP_"+responseCode).apply();
+        return;
+      }
+      byte[] response=new byte[4096];
+      int n;
+      try(InputStream in=conn.getInputStream()){
+        n=in.read(response);
+      }
+      if(n<=0)throw new org.json.JSONException("Missing receipt body");
+      JSONObject result=new JSONObject(new String(response,0,n,StandardCharsets.UTF_8));
+      if(result.optBoolean("accepted",false)){
+        String job=result.optString("jobId","");
+        p.edit().putLong("last_click_upload_ack_ms",clickAt)
+          .putString("remote_click_state",job.isEmpty() ?
+            "CLIC_Y_RESPUESTA_RECIBIDOS_SIN_ORDEN" :
+            "CLIC_Y_RESPUESTA_VINCULADOS_A_ORDEN")
+          .apply();
+      }else{
+        p.edit().putString("remote_click_state","SERVIDOR_RECHAZO_SECUENCIA").apply();
+      }
+    }catch(Exception error){
+      p.edit().putString("remote_click_state","ERROR: "+error.getClass().getSimpleName()).apply();
+    }finally{
+      if(conn!=null)conn.disconnect();
+    }
+  }
+
 }
