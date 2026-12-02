@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.AccessibilityEvent;
 import android.os.SystemClock;
 
@@ -419,8 +420,32 @@ final class AppWorkflowEngine {
     }
     private AccessibilityNodeInfo foreground(){
         AccessibilityNodeInfo root=service.getRootInActiveWindow();
-        return root!=null && root.getPackageName()!=null &&
-               target.equals(String.valueOf(root.getPackageName())) ? root:null;
+        // If Android supplies an active root from any other app, never use a
+        // secondary window to bypass that foreground decision.
+        if(root!=null)
+            return ForegroundProofPolicy.matches(target,
+                    root.getPackageName()==null?null:String.valueOf(root.getPackageName()))
+                    ? root:null;
+        // Android may temporarily return null for its active root during the
+        // transition from KAIRÓS to Chrome. Consult only the ACTIVE, FOCUSED,
+        // APPLICATION window, never a background tab, overlay or other app.
+        // Requires flagRetrieveInteractiveWindows in the service declaration.
+        if(android.os.Build.VERSION.SDK_INT>=21){
+            java.util.List<AccessibilityWindowInfo> windows=service.getWindows();
+            if(windows!=null){
+                for(AccessibilityWindowInfo window:windows){
+                    if(window==null || window.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION ||
+                       !window.isActive() || !window.isFocused())continue;
+                    AccessibilityNodeInfo visible=window.getRoot();
+                    if(visible!=null && ForegroundProofPolicy.matchesActiveAppWindow(
+                          target, visible.getPackageName()==null?null:
+                             String.valueOf(visible.getPackageName()),
+                          window.isActive(),window.isFocused(),true))
+                        return visible;
+                }
+            }
+        }
+        return null;
     }
     /**
      * Chrome's new-tab page and its focused omnibox have different Android
