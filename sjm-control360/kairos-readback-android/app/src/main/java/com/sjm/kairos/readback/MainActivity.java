@@ -28,11 +28,14 @@ public class MainActivity extends Activity {
     private Button saveCode;
     private Button consentButton;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
-        (prefs, key) -> { if ("remote_state".equals(key) || "last_upload_ack_ms".equals(key)) refreshState(false); };
+        (prefs, key) -> { if ("remote_state".equals(key) || "last_upload_ack_ms".equals(key) || "remote_click_state".equals(key) || "last_fresh_click_verified_at_ms".equals(key)) refreshState(false); };
 
     private void sendPending() {
         SharedPreferences prefs = getSharedPreferences(ReadbackAccessibilityService.PREFS, MODE_PRIVATE);
         ReadbackReporter.sendAsync(this, prefs.getLong("observed_at_ms", 0L), prefs.getString("state", ""));
+        ReadbackReporter.sendClickSequenceAsync(this,
+            prefs.getLong("last_target_click_at_ms",0L),
+            prefs.getLong("last_fresh_click_verified_at_ms",0L));
     }
 
     private int checkCount = 0;
@@ -45,7 +48,7 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(28,48,28,40);
         scroll.addView(content);
-        TextView title = label("KAIRÓS 360 · PUENTE V3",29,Color.rgb(9,47,83));
+        TextView title = label("KAIRÓS 360 · LECTOR DE CLIC V4",29,Color.rgb(9,47,83));
         title.setTypeface(null,1);
         content.addView(title);
         content.addView(label("DIAGNÓSTICO DE LECTURA EN CHROME",18,Color.rgb(35,93,138)));
@@ -197,7 +200,7 @@ public class MainActivity extends Activity {
             info.append("\nHora: ").append(formatDate(observedAt));
         } else if (!enabled) {
             info.append("PENDIENTE");
-            info.append("\nActive el servicio de esta versión V3 en Accesibilidad.");
+            info.append("\nActive el servicio de esta versión V4 en Accesibilidad.");
         } else if (chromeSeen == 0) {
             info.append("PENDIENTE");
             info.append("\nAbra Chrome y visite la página de prueba SJM.");
@@ -223,6 +226,14 @@ public class MainActivity extends Activity {
         info.append("\n\nSERVIDOR: ").append(paired ? "CÓDIGO GUARDADO" : "SIN VINCULAR");
         info.append("\nENVÍO AUTOMÁTICO: ").append(consent ? "AUTORIZADO" : "DESACTIVADO");
         info.append("\nÚLTIMO ENVÍO: ").append(p.getString("remote_state","SIN REPORTES"));
+        long lastClick=p.getLong("last_target_click_at_ms",0L);
+        long freshResponse=p.getLong("last_fresh_click_verified_at_ms",0L);
+        info.append("\n\nBOTÓN DE PRUEBA: ").append(lastClick>0 ? "EVENTO CLIC OBSERVADO" : "SIN CLIC DETECTADO");
+        if(lastClick>0)info.append("\nHora clic: ").append(formatDate(lastClick));
+        info.append("\nRESPUESTA TRAS CLIC: ").append(freshResponse>=lastClick && lastClick>0 ?
+              "CONFIRMADA" : "PENDIENTE");
+        info.append("\nACUSE CLIC+RESPUESTA: ").append(p.getString("remote_click_state","SIN REPORTES"));
+        info.append("\nAutor del clic: NO IDENTIFICABLE SOLO POR ACCESIBILIDAD");
         if (tapped) {
             ++checkCount;
             info.append("\n\nACTUALIZACIÓN #").append(checkCount)
