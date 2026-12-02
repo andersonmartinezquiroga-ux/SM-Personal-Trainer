@@ -53,6 +53,18 @@ public final class AppWorkflowPolicy {
                separator<=80 && request.length()-separator-1<=80;
     }
 
+    /**
+     * A passive bounded wait immediately after Chrome's IME submit may continue
+     * while Android transitions its active window. No other UI operation is
+     * allowed without independent foreground verification.
+     */
+    public static boolean isSafePostImeWait(String pkg,String previousAction,
+                                            String action,String selector,String value) {
+        return "com.android.chrome".equals(pkg) &&
+            "ime_search".equals(previousAction) &&
+            "wait".equals(action) && isAllowedStep(action,selector,value);
+    }
+
     public static boolean isAllowedStep(String action,String selector,String value){
         if(action==null)return false;
         switch(action){
