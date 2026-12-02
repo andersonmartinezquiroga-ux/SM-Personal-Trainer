@@ -22,6 +22,10 @@ public class ReadbackAccessibilityService extends AccessibilityService {
     private static final int MAX_CHARS = 14000;
     private long lastStoredAt = 0L;
     private long lastDiagnosticAt = 0L;
+    private long lastClickReportedAt = 0L;
+    private long lastTargetClickAt = 0L;
+    private boolean pendingAfterClick = false;
+    private static final long SEQUENCE_MAX_MS = 20000L;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -35,9 +39,32 @@ public class ReadbackAccessibilityService extends AccessibilityService {
         int type = event.getEventType();
         if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
                 type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                type != AccessibilityEvent.TYPE_VIEW_SCROLLED) return;
+                type != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+                type != AccessibilityEvent.TYPE_VIEW_CLICKED) return;
 
         long now = System.currentTimeMillis();
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (type == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            // The event source must itself identify our authorized test button.
+            // A click on another Chrome control must never become evidence.
+            StringBuilder clickedLabel = new StringBuilder();
+            if (event.getText() != null) {
+                for (CharSequence item : event.getText()) append(clickedLabel, item);
+            }
+            AccessibilityNodeInfo source = event.getSource();
+            if (source != null) {
+                append(clickedLabel, source.getText());
+                append(clickedLabel, source.getContentDescription());
+            }
+            if (normalize(clickedLabel.toString()).contains(BUTTON)) {
+                lastTargetClickAt = now;
+                pendingAfterClick = false;
+                prefs.edit().putLong("last_target_click_at_ms",now)
+                    .putBoolean("last_click_pending_detected",false).apply();
+            }
+            return;
+        }
+
         AccessibilityNodeInfo root = getRootInActiveWindow();
         String visible = root == null ? "" : normalize(collectVisibleText(root));
 
@@ -49,10 +76,36 @@ public class ReadbackAccessibilityService extends AccessibilityService {
         boolean failed = visible.contains("VERCEL NO CONECTADO") ||
                          visible.contains("ERROR AL COMPROBAR");
 
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         long priorPageAt = prefs.getLong("last_page_marker_at_ms", 0L);
         boolean recentPage = priorPageAt > 0 && now >= priorPageAt
             && now - priorPageAt <= 120000L;
+        // A previously visible VERCEL CONECTADO is not proof of a new click.
+        // Require a target-button click event, an intermediate pending state,
+        // and then success in the SAME short window.
+        if (lastTargetClickAt == 0L)
+            lastTargetClickAt = prefs.getLong("last_target_click_at_ms",0L);
+        if (!pendingAfterClick)
+            pendingAfterClick = prefs.getBoolean("last_click_pending_detected",false);
+        boolean freshClick = lastTargetClickAt>0 && now>=lastTargetClickAt
+            && now-lastTargetClickAt<=SEQUENCE_MAX_MS;
+        boolean pending = visible.contains("BOTON_ACTIVADO") ||
+            visible.contains("WEB_CONECTADA");
+        if (freshClick && pending && pageMarker) {
+            pendingAfterClick=true;
+            prefs.edit().putBoolean("last_click_pending_detected",true).apply();
+        }
+        if (freshClick && pendingAfterClick && success &&
+            (pageMarker || recentPage) && lastClickReportedAt!=lastTargetClickAt) {
+            lastClickReportedAt=lastTargetClickAt;
+            prefs.edit()
+                .putLong("last_fresh_click_verified_at_ms",now)
+                .putString("last_click_event_status","CLICK_EVENT_THEN_FRESH_RESPONSE")
+                .apply();
+            ReadbackReporter.sendClickSequenceAsync(this,lastTargetClickAt,now);
+            pendingAfterClick=false;
+            prefs.edit().putBoolean("last_click_pending_detected",false).apply();
+        }
+
         // Tie the result to SJM page context within two minutes, but do not
         // require button/title/result to be simultaneously on screen.
         if (success && (pageMarker || recentPage)) {
