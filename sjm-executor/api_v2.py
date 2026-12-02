@@ -252,6 +252,11 @@ class API(BaseHTTPRequestHandler):
         Requests carrying 'fields' to /jobs/prepare are gated separately,
         before the browser starts. They NEVER submit or persist to employers.
         """
+        if self.path == "/self-test":
+            token = os.environ.get("SELF_TEST_TOKEN", "")
+            return self.authorized_executor() or (bool(token) and secrets.compare_digest(
+                self.headers.get("Authorization", ""), "Bearer " + token
+            ))
         if self.path == "/jobs/prepare":
             return self.authorized() or self.authorized_draft_only()
         if self.path == "/jobs/inspect":
