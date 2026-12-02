@@ -2,7 +2,7 @@ name: KAIRÓS · compilar lector Android auxiliar
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'sjm/kairos-accessibility-click-v4-20261201']
     paths:
       - 'sjm-control360/kairos-readback-android/**'
       - '.github/workflows/kairos_android_readback.yml'
