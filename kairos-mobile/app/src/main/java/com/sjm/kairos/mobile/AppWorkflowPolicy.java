@@ -53,6 +53,14 @@ public final class AppWorkflowPolicy {
                separator<=80 && request.length()-separator-1<=80;
     }
 
+    /**
+     * A bounded wait never touches a window and is not evidence of foreground.
+     * The following action must verify the named app again before it touches UI.
+     */
+    static boolean isPassiveWaitAllowed(String action,String selector,String value){
+        return "wait".equals(action) && isAllowedStep(action,selector,value);
+    }
+
     public static boolean isAllowedStep(String action,String selector,String value){
         if(action==null)return false;
         switch(action){

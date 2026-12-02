@@ -694,6 +694,25 @@ final class AppWorkflowEngine {
         if(isCommunicationActive()){
             finish(false,"WORKFLOW_VOICE_BUSY_INTERRUPTED_SAFELY");return;
         }
+        // After ACTION_IME_ENTER, Android may briefly focus its keyboard or
+        // switch windows while Chrome navigates. A bounded wait performs NO
+        // screen interaction; it need not claim the app is in foreground.
+        // Only this explicitly approved passive step may advance without a
+        // window root. The NEXT step still requires exact-package foreground.
+        if(index<steps.length()){
+            JSONObject candidate=steps.optJSONObject(index);
+            if(candidate!=null && "wait".equals(candidate.optString("action",""))){
+                String delayText=candidate.optString("value","");
+                if(!AppWorkflowPolicy.isPassiveWaitAllowed(
+                    candidate.optString("action",""),
+                    candidate.optString("selector",""),delayText)){
+                    finish(false,"WORKFLOW_WAIT_POLICY_DENIED_STEP_"+index);return;
+                }
+                foregroundRetries=0;actionRetryStep=-1;actionRetries=0;
+                handler.postDelayed(()->executeStep(index+1),Long.parseLong(delayText));
+                return;
+            }
+        }
         AccessibilityNodeInfo root=foreground();
         if(root==null){
             // Window handoff is asynchronous. Never interact with another foreground app.
