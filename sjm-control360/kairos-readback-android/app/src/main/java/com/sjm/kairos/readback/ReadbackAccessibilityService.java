@@ -56,7 +56,7 @@ public class ReadbackAccessibilityService extends AccessibilityService {
         // Tie the result to SJM page context within two minutes, but do not
         // require button/title/result to be simultaneously on screen.
         if (success && (pageMarker || recentPage)) {
-            if (now - lastStoredAt >= 1500L) {
+            if (now - lastStoredAt >= 30000L) {
                 lastStoredAt = now;
                 prefs.edit().putString("state", "ANDROID_TEXT_OBSERVED")
                     .putString("observed_text", "VERCEL CONECTADO · API RESPONDIÓ")
@@ -65,7 +65,8 @@ public class ReadbackAccessibilityService extends AccessibilityService {
                     .apply();
                 ReadbackReporter.sendAsync(this, now, "ANDROID_TEXT_OBSERVED");
             }
-        } else if (failed && (pageMarker || recentPage)) {
+        } else if (failed && (pageMarker || recentPage) && now - lastStoredAt >= 30000L) {
+            lastStoredAt = now;
             prefs.edit().putString("state", "ANDROID_ERROR_TEXT_OBSERVED")
                 .putString("observed_text", "ERROR O FALLA EN LA COMPROBACIÓN")
                 .putLong("observed_at_ms", now)
