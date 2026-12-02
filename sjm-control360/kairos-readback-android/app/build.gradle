@@ -4,12 +4,12 @@ android {
  compileSdk 35
  defaultConfig {
   // Separate ID: GitHub debug builds use ephemeral signing certificates.
-  // V3 installs next to V2; there is no signature conflict and no uninstall.
-  applicationId 'com.sjm.kairos.readback.v3'
+  // V4 installs next to V3; there is no signature conflict and no uninstall.
+  applicationId 'com.sjm.kairos.readback.v4'
   minSdk 26
   targetSdk 34
-  versionCode 3
-  versionName '0.3.0'
+  versionCode 4
+  versionName '0.4.0'
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
