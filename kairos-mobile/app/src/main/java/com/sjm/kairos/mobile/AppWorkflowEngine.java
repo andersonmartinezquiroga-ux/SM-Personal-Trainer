@@ -418,6 +418,28 @@ final class AppWorkflowEngine {
         disarmChromeScroll();
         completion.onDone(ok,detail);
     }
+    /** Diagnose a failed foreground check without leaking any visible text or app identity. */
+    private String foregroundFailureKind() {
+        AccessibilityNodeInfo active=service.getRootInActiveWindow();
+        if(active==null) return "ACTIVE_ROOT_MISSING";
+        if(ForegroundProofPolicy.matches(target,
+                active.getPackageName()==null?null:String.valueOf(active.getPackageName())))
+            return "TARGET_WINDOW_TRANSIENT";
+        java.util.List<AccessibilityWindowInfo> windows=service.getWindows();
+        if(windows!=null){
+            for(AccessibilityWindowInfo window:windows){
+                if(window==null || window.getType()!=AccessibilityWindowInfo.TYPE_INPUT_METHOD ||
+                   !window.isActive())continue;
+                AccessibilityNodeInfo keyboard=window.getRoot();
+                if(keyboard!=null && keyboard.getPackageName()!=null &&
+                   active.getPackageName()!=null &&
+                   String.valueOf(keyboard.getPackageName()).equals(
+                       String.valueOf(active.getPackageName())))
+                    return "INPUT_METHOD_ACTIVE";
+            }
+        }
+        return "OTHER_APP_FOREGROUND";
+    }
     private AccessibilityNodeInfo foreground(){
         AccessibilityNodeInfo root=service.getRootInActiveWindow();
         // If Android supplies an active root from any other app, never use a
@@ -694,6 +716,23 @@ final class AppWorkflowEngine {
         if(isCommunicationActive()){
             finish(false,"WORKFLOW_VOICE_BUSY_INTERRUPTED_SAFELY");return;
         }
+        // A bounded wait following Chrome's IME Enter is passive: it cannot
+        // tap, type, change focus, navigate or interact with another app.
+        // Android may temporarily expose the keyboard/transition window.
+        // Every subsequent action still requires a VERIFIED Chrome foreground.
+        if(index>0 && index<steps.length()){
+            JSONObject next=steps.optJSONObject(index);
+            JSONObject previous=steps.optJSONObject(index-1);
+            if(next!=null && previous!=null &&
+               AppWorkflowPolicy.isSafePostImeWait(
+                   target,previous.optString("action",""),
+                   next.optString("action",""),next.optString("selector",""),
+                   next.optString("value",""))){
+                final long waitMs=Long.parseLong(next.optString("value",""));
+                handler.postDelayed(()->executeStep(index+1),waitMs);
+                return;
+            }
+        }
         AccessibilityNodeInfo root=foreground();
         if(root==null){
             // Window handoff is asynchronous. Never interact with another foreground app.
@@ -701,7 +740,9 @@ final class AppWorkflowEngine {
                 handler.postDelayed(()->executeStep(index),650L);
                 return;
             }
-            finish(false,"WORKFLOW_FOREGROUND_NOT_VERIFIED_STEP_"+index);
+            // Export only coarse state, never package names or screen contents.
+            finish(false,"WORKFLOW_FOREGROUND_NOT_VERIFIED_STEP_"+index+"_"+
+                foregroundFailureKind());
             return;
         }
         foregroundRetries=0;
