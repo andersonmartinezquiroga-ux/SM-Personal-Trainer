@@ -1,0 +1,48 @@
+name: KAIRÓS · laboratorio espera pasiva tras Enter
+on:
+  push:
+    branches: [sjm/kairos-passive-wait-after-ime-0344-20261202]
+permissions:
+  contents: read
+jobs:
+  safe-wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: kairos-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validar guardas de código y política sin Android
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('app/src/main/java/com/sjm/kairos/mobile')
+          code=(root/'AppWorkflowEngine.java').read_text()
+          method=code[code.index('private void executeStep(int index)'):]
+          assert method.index('CommandReceiptStore.isPaused(service)')<method.index('if(index<steps.length())')
+          assert method.index('isCommunicationActive()')<method.index('if(index<steps.length())')
+          assert method.index('AppWorkflowPolicy.isPassiveWaitAllowed(')<method.index('AccessibilityNodeInfo root=foreground();')
+          assert 'handler.postDelayed(()->executeStep(index+1),Long.parseLong(delayText))' in method
+          assert 'WORKFLOW_FOREGROUND_NOT_VERIFIED_STEP_' in method
+          assert 'WORKFLOW_WAIT_POLICY_DENIED_STEP_' in method
+          assert 'window.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION' in code
+          assert 'window.isActive()' in code and 'window.isFocused()' in code
+          assert 'ForegroundProofPolicy.matchesActiveAppWindow' in code
+          print('SOURCE_GUARDS_PASS: voice, pause, bounded wait, next-step foreground')
+          PY
+          mkdir -p build/policy-test
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/AppWorkflowPolicy.java app/src/test/java/com/sjm/kairos/mobile/AppWorkflowPolicySelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.AppWorkflowPolicySelfTest
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/ForegroundProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/ForegroundProofPolicySelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar fuente Android sin instalar
+        run: gradle --no-daemon :app:compileDebugJavaWithJavac
