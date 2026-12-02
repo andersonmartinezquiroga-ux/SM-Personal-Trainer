@@ -1,0 +1,44 @@
+name: KAIRÓS · Chrome después de teclado, seguridad 0.3.44
+on:
+  push:
+    branches: [sjm/kairos-post-ime-wait-0344-20261202]
+permissions:
+  contents: read
+jobs:
+  post-ime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: kairos-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verificar reglas de espera pasiva y protecciones
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/policy-test
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/AppWorkflowPolicy.java app/src/test/java/com/sjm/kairos/mobile/AppWorkflowPolicySelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.AppWorkflowPolicySelfTest
+          python3 - <<'PY'
+          from pathlib import Path
+          code=Path('app/src/main/java/com/sjm/kairos/mobile/AppWorkflowEngine.java').read_text()
+          assert 'isSafePostImeWait(' in code
+          assert code.index('isSafePostImeWait(')<code.index('AccessibilityNodeInfo root=foreground();', code.index('private void executeStep(int index)'))
+          assert 'WORKFLOW_OWNER_PAUSED' in code
+          assert 'WORKFLOW_VOICE_BUSY_INTERRUPTED_SAFELY' in code
+          assert 'WORKFLOW_FOREGROUND_NOT_VERIFIED_STEP_' in code
+          assert 'INPUT_METHOD_ACTIVE' in code and 'OTHER_APP_FOREGROUND' in code
+          assert 'if(root!=null)' in code and 'window.isActive()' in code and 'window.isFocused()' in code
+          assert 'isSensitiveClick' in Path('app/src/main/java/com/sjm/kairos/mobile/AppWorkflowPolicy.java').read_text()
+          print('Guardas del teléfono y espera pasiva 0.3.44: aprobadas')
+          PY
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar KAIRÓS sin instalar ni publicar
+        run: gradle --no-daemon :app:compileDebugJavaWithJavac
