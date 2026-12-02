@@ -25,6 +25,16 @@ import java.util.Date;
 public class MainActivity extends Activity {
     private TextView result;
     private EditText pairingCode;
+    private Button saveCode;
+    private Button consentButton;
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener =
+        (prefs, key) -> { if ("remote_state".equals(key) || "last_upload_ack_ms".equals(key)) refreshState(false); };
+
+    private void sendPending() {
+        SharedPreferences prefs = getSharedPreferences(ReadbackAccessibilityService.PREFS, MODE_PRIVATE);
+        ReadbackReporter.sendAsync(this, prefs.getLong("observed_at_ms", 0L), prefs.getString("state", ""));
+    }
+
     private int checkCount = 0;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -81,20 +91,24 @@ public class MainActivity extends Activity {
             try {
                 SecureDeviceToken.save(this,pairingCode.getText().toString().trim());
                 pairingCode.setText("");
+                sendPending();
                 Toast.makeText(this,"Código guardado en AndroidKeyStore",Toast.LENGTH_SHORT).show();
             } catch(Exception ex) {
                 Toast.makeText(this,"Código incorrecto; debe contener 64 caracteres",Toast.LENGTH_LONG).show();
             }
             refreshState(true);
         });
+        saveCode = save;
         content.addView(save);
         Button consent=button("4. AUTORIZAR / PAUSAR ENVÍO AUTOMÁTICO");
         consent.setOnClickListener(v -> {
             SharedPreferences p=getSharedPreferences(ReadbackAccessibilityService.PREFS,MODE_PRIVATE);
             boolean next=!p.getBoolean("remote_reporting_consent",false);
             p.edit().putBoolean("remote_reporting_consent",next).apply();
+            if (next) sendPending();
             refreshState(true);
         });
+        consentButton = consent;
         content.addView(consent);
         Button send = button("5. ENVIAR ÚLTIMO RESULTADO A CONTROL 360");
         send.setOnClickListener(v -> {
@@ -122,7 +136,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        getSharedPreferences(ReadbackAccessibilityService.PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(listener);
         if (result != null) refreshState(false);
+    }
+
+    @Override protected void onPause() {
+        getSharedPreferences(ReadbackAccessibilityService.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(listener);
+        super.onPause();
     }
 
     private boolean accessibilityServiceEnabled() {
@@ -196,6 +216,10 @@ public class MainActivity extends Activity {
 
         boolean paired=SecureDeviceToken.load(this)!=null;
         boolean consent=p.getBoolean("remote_reporting_consent",false);
+        boolean rejected = "REPORTE_RECHAZADO_401".equals(p.getString("remote_state","")) || "REPORTE_RECHAZADO_403".equals(p.getString("remote_state",""));
+        pairingCode.setVisibility(!paired || rejected ? View.VISIBLE : View.GONE);
+        saveCode.setVisibility(pairingCode.getVisibility());
+        consentButton.setText(consent ? "Pausar envío automático" : "Autorizar envío automático");
         info.append("\n\nSERVIDOR: ").append(paired ? "CÓDIGO GUARDADO" : "SIN VINCULAR");
         info.append("\nENVÍO AUTOMÁTICO: ").append(consent ? "AUTORIZADO" : "DESACTIVADO");
         info.append("\nÚLTIMO ENVÍO: ").append(p.getString("remote_state","SIN REPORTES"));
