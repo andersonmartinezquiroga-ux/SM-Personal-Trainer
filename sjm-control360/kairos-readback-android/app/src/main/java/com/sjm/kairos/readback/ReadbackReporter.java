@@ -42,6 +42,7 @@ final class ReadbackReporter {
   private static void send(Context app,String token,long observedAt,String status) {
     HttpURLConnection conn=null;
     SharedPreferences p=app.getSharedPreferences(ReadbackAccessibilityService.PREFS,Context.MODE_PRIVATE);
+    if(!p.getBoolean("remote_reporting_consent",false) || p.getLong("last_upload_ack_ms",0L)==observedAt)return;
     try{
       SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.ROOT);
       df.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -63,18 +64,22 @@ final class ReadbackReporter {
       boolean accepted=false;
       if(statusCode==200){
         try(InputStream in=conn.getInputStream()){
-          byte[] buf=new byte[2048];
-          int n=in.read(buf);
-          if(n>0)accepted=new JSONObject(new String(buf,0,n,StandardCharsets.UTF_8))
-            .optBoolean("accepted",false);
+          java.io.ByteArrayOutputStream response=new java.io.ByteArrayOutputStream();
+          byte[] buf=new byte[1024];
+          int n;
+          while((n=in.read(buf))!=-1){
+            if(response.size()+n>8192)throw new org.json.JSONException("Oversized response");
+            response.write(buf,0,n);
+          }
+          accepted=new JSONObject(response.toString("UTF-8")).optBoolean("accepted",false);
         }
       }
       if(accepted)p.edit()
           .putLong("last_upload_ack_ms",observedAt)
           .putString("remote_state","REPORTE_ACEPTADO_SIN_PRUEBA_FISICA").apply();
       else p.edit().putString("remote_state","REPORTE_RECHAZADO_"+statusCode).apply();
-    }catch(Exception ignored){
-      p.edit().putString("remote_state","SIN_CONEXION_AL_SERVIDOR").apply();
+    }catch(Exception error){
+      p.edit().putString("remote_state","ERROR: "+error.getClass().getSimpleName()).apply();
     }finally{if(conn!=null)conn.disconnect();}
   }
 }
