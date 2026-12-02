@@ -1,0 +1,46 @@
+name: KAIRÓS · laboratorio ventana activa segura
+on:
+  push:
+    branches: [sjm/kairos-foreground-proof-0343-20261202]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foreground-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: kairos-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verificar guardas de seguridad de ventana activa y de voz
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base=Path('app/src/main')
+          xml=(base/'res/xml/kairos_accessibility.xml').read_text()
+          code=(base/'java/com/sjm/kairos/mobile/AppWorkflowEngine.java').read_text()
+          assert 'flagRetrieveInteractiveWindows' in xml
+          assert 'typeWindowsChanged' in xml
+          assert 'window.isActive()' in code and 'window.isFocused()' in code
+          assert 'window.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION' in code
+          assert 'if(root!=null)' in code and 'return null;' in code
+          assert 'isCommunicationActive()' in code
+          assert 'CommandReceiptStore.isPaused(service)' in code
+          assert 'WORKFLOW_FOREGROUND_NOT_VERIFIED_STEP_' in code
+          print('Guardas de ventana activa, pausa y voz OK')
+          PY
+          mkdir -p build/policy-test
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/ForegroundProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/ForegroundProofPolicySelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar fuente Android en laboratorio sin firmar ni instalar
+        run: gradle --no-daemon :app:compileDebugJavaWithJavac
