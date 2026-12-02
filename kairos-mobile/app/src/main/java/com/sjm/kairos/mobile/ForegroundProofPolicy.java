@@ -14,4 +14,9 @@ final class ForegroundProofPolicy {
     static boolean matches(String expected,String visible) {
         return isAllowedExpected(expected) && expected.equals(visible);
     }
+    // No usar una ventana de fondo o una superposición, aunque el paquete coincida.
+    static boolean matchesActiveAppWindow(String expected,String visible,
+                                          boolean active,boolean focused,boolean appWindow) {
+        return active && focused && appWindow && matches(expected,visible);
+    }
 }
