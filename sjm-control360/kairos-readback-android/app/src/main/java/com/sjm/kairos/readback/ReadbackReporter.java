@@ -129,13 +129,17 @@ final class ReadbackReporter {
         p.edit().putString("remote_click_state","RECHAZADO_HTTP_"+responseCode).apply();
         return;
       }
-      byte[] response=new byte[4096];
-      int n;
+      java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
       try(InputStream in=conn.getInputStream()){
-        n=in.read(response);
+        byte[] chunk=new byte[512];
+        int n;
+        while((n=in.read(chunk))!=-1){
+          if(bytes.size()+n>4096)throw new org.json.JSONException("Oversized receipt");
+          bytes.write(chunk,0,n);
+        }
       }
-      if(n<=0)throw new org.json.JSONException("Missing receipt body");
-      JSONObject result=new JSONObject(new String(response,0,n,StandardCharsets.UTF_8));
+      if(bytes.size()==0)throw new org.json.JSONException("Missing receipt body");
+      JSONObject result=new JSONObject(bytes.toString("UTF-8"));
       if(result.optBoolean("accepted",false)){
         String job=result.optString("jobId","");
         p.edit().putLong("last_click_upload_ack_ms",clickAt)
