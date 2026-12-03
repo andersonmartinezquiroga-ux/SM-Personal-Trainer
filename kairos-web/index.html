@@ -3243,6 +3243,12 @@ async function voiceSay(text,token){
  });
  voiceCall.currentSpeechFinish=null;voiceCall.speaking=false;
 }
+/* Honor the MODEL explicitly selected in chat during voice turns.
+   Independent cloud requires fresh consent for EVERY question. Do not silently
+   replace a model failure with an old Mentor response. */
+function voiceModelRoute(localSelected,independentSelected){
+ return localSelected?"local":independentSelected?"independent":"mentor";
+}
 async function voiceProcess(utterance){
  const token=voiceCall.token;
  let q=String(utterance).trim().slice(0,700);
@@ -3252,18 +3258,40 @@ async function voiceProcess(utterance){
  if(/^(?:terminar|finalizar|colgar|cortar|salir)(?:\s+(?:la\s+)?llamada)?[.!?]?$/i.test(q)){
   endVoiceCall();return;
  }
- voiceStatus("Procesando tu mensaje…",preview?"Demostración local: no hay consultas privadas ni IA conectada.":"Consultando el Mentor autorizado…","processing");
+ const route=voiceModelRoute(localModelSelected,standaloneSelected);
+ voiceStatus("Procesando tu mensaje…",preview?"Demostración local: no hay consultas privadas ni IA conectada.":
+  route==="local"?"Consultando IA local activada…":
+  route==="independent"?"Consultando IA independiente con consentimiento para esta pregunta…":
+  "Consultando el Mentor autorizado…","processing");
  try{
-  if(!preview&&!authorized)throw Error("El servidor requiere una sesión autorizada.");
-  await sendMessage(q,true);
+  if(!preview&&!authorized&&route!=="local")throw Error("El servidor requiere una sesión autorizada.");
+  if(route==="local"&&!localModelEngine)throw Error("La IA local no está cargada. Actívala primero desde el panel.");
+  if(route==="independent"&&(preview||!authorized||!standaloneModelReady||
+      !$("brainExternalConsent")?.checked))
+   throw Error("La IA independiente requiere una sesión autorizada, modelo configurado y consentimiento para esta pregunta.");
+  const before=active()?.messages?.length||0;
+  await sendMessage(q,route==="mentor");
   if(!voiceCall.active||voiceCall.token!==token)return;
   const messages=active()?.messages||[];
-  const reply=messages.length&&messages[messages.length-1]?.role==="assistant"?String(messages[messages.length-1].text||""):"No recibí una respuesta.";
+  const last=messages[messages.length-1];
+  if(messages.length<before+2||last?.role!=="assistant"||last?.mode==="error")
+   throw Error("No se recibió una respuesta nueva y válida. No se repitió ninguna respuesta anterior.");
+  const reply=String(last.text||"").trim();
+  if(!reply)throw Error("El modelo no devolvió texto; no se inventó una respuesta.");
   voiceCall.lastResponse=reply;$("voiceReply").textContent="COMTROL: "+reply;
   await voiceSay(reply,token);
+  if(route==="independent"&&voiceCall.active&&voiceCall.token===token){
+   // sendMessage consumes the per-question checkbox; do not stream further
+   // utterances to the provider without fresh consent.
+   voiceCall.muted=true;voiceUpdateControls();
+   voiceStatus("Autorización consumida","Para otra consulta en nube, autoriza la siguiente pregunta. El micrófono queda pausado.");
+  }
  }catch(e){
   const reason="La consulta no pudo completarse: "+String(e.message||e).slice(0,130);
   voiceCall.lastResponse=reason;$("voiceReply").textContent="COMTROL: "+reason;
+  if(route==="independent"&&voiceCall.active&&voiceCall.token===token){
+   voiceCall.muted=true;voiceUpdateControls();
+  }
   if(voiceCall.active&&voiceCall.token===token)await voiceSay(reason,token);
  }finally{
   if(voiceCall.active&&voiceCall.token===token){
