@@ -2,7 +2,7 @@ name: KAIRÓS browser CPU genuine inference
 on:
   push:
     branches: [feature/kairos-local-cpu-20261204]
-    paths: ['.github/workflows/kairos-cpu-browser-20261204.yml']
+    paths: ['.github/workflows/kairos-cpu-browser-20261204.yml', 'kairos-web/index.html']
 permissions:
   contents: read
 jobs:
