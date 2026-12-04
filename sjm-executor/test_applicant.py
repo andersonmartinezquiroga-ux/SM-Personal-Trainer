@@ -4,6 +4,29 @@ from applicant import checked_url,inspect,is_security_challenge_title,is_source_
 import json
 
 class SecurityTests(unittest.TestCase):
+    def test_three_registered_instructor_pages_readonly(self):
+        for url in (
+            "https://preply.com/en/online/sportsfitness-tutoring-jobs",
+            "https://fitclass.com/trainer",
+            "https://teach.udemy.com/teaching-on-udemy/how-to-become-an-instructor-on-udemy/",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(checked_url(url),url)
+                self.assertTrue(is_safe_readonly_asset(url,"GET"))
+                self.assertTrue(is_safe_readonly_asset(url,"HEAD"))
+                self.assertFalse(is_safe_readonly_asset(url,"POST"))
+                with self.assertRaises(ValueError):
+                    inspect(url,{"name":"NEVER_SEND_PRIVATE_DATA"})
+                for bad in (url.rstrip("/")+"/submit",url+"?token=x",url+"#apply"):
+                    with self.assertRaises(ValueError):
+                        checked_url(bad)
+                    self.assertFalse(is_safe_readonly_asset(bad,"GET"))
+        for bad in ("https://preply.com/login","https://fitclass.com/account",
+                    "https://teach.udemy.com/other","https://fitclass.com@127.0.0.1/trainer"):
+            with self.assertRaises(ValueError):
+                checked_url(bad)
+            self.assertFalse(is_safe_readonly_asset(bad,"GET"))
+
     def test_skulearn_exact_public_route_only(self):
         url="https://skulearn.com/become-a-coach"
         self.assertEqual(checked_url(url),url)
