@@ -45,16 +45,20 @@ jobs:
             const status=await page.locator('#brainLocalStatus').innerText();
             console.log('CPU_LOAD',status);
             if(!status.startsWith('Modelo CPU cargado'))throw Error(status);
-            for(const question of ['Name a color of the sky.','Complete: A dog is an animal. A cat is an']) {
+            for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.']) {
               const before=await page.locator('.message.assistant:not(.pending) .bubble').count();
               await page.locator('#prompt').fill(question);
               await page.locator('#send').click();
               await page.waitForFunction(n=>document.querySelectorAll('.message.assistant:not(.pending) .bubble').length>n,before,{timeout:90000});
               const answer=await page.locator('.message.assistant:not(.pending) .bubble').last().innerText();
-              if(!answer.trim()||/no se pudo|error|no devolvió/i.test(answer))throw Error(answer);
+              if(!answer.trim()||/no se pudo|error|no devolvió|consulta no disponible/i.test(answer))throw Error(answer);
+              const expected=question.includes('cielo')?/azul/i:question.includes('dos más dos')?/\\b4\\b|cuatro/i:/perro/i;
+              if(!expected.test(answer))throw Error('Quality check failed: '+question+' => '+answer);
+              const words=answer.toLowerCase().match(/[\\p{L}\\p{N}]+/gu)||[];
+              if(words.length>12&&new Set(words).size/words.length<0.35)throw Error('Repetitive answer: '+answer);
               console.log('BROWSER_GENERATED',JSON.stringify({question,answer}));
             }
-            console.log('REAL_BROWSER_WASM_INFERENCE_PASS');
+            console.log('REAL_BROWSER_WASM_SPANISH_QUALITY_PASS');
           } finally {await browser.close();server.close()}
           EOF
           node test.mjs
