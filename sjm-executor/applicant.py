@@ -39,6 +39,10 @@ ALLOWED={
  "www.instruimos.com": re.compile(r"^/TrabajeNosotros[.]awp$"),
  # Four EXISTING Supabase-vetted Magneto public listings. READ-ONLY EXACT URLs only.
  "www.magneto365.com": re.compile(r"^/co/empleos/(?:asesor-comercial-sin-experiencia-partime-1144830|asistente-de-ventas-con-o-sin-experiencia-fusagasuga-1141783|auxiliar-de-servicio-al-cliente-sin-experiencia-por-temporada-manizales-1141475|operador-de-tienda-ara-fusagasuga-cundinamarca-1140758)/?$"),
+ # Three exact public instructor pages; no account, payment or submission.
+ "preply.com": re.compile(r"^/en/online/sportsfitness-tutoring-jobs/?$"),
+ "fitclass.com": re.compile(r"^/trainer/?$"),
+ "teach.udemy.com": re.compile(r"^/teaching-on-udemy/how-to-become-an-instructor-on-udemy/?$"),
  "mantra.fit": re.compile(r"^/careers/fitness-expert-job-in-spain/?$"),
  # Exact SJM tracked public listings. No account/session access or submissions.
  "co.linkedin.com": re.compile(r"^/jobs/view/data-annotator-spanish-colombia-audio-es-co-at-lemon-r-4467880155/?$"),
@@ -119,6 +123,8 @@ def is_safe_readonly_asset(url,method):
         return False
     if p.hostname in ("job-boards.greenhouse.io","job-boards.eu.greenhouse.io"):
         return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path) or p.path.startswith("/_next/static/"))
+    if p.hostname in ("preply.com","fitclass.com","teach.udemy.com"):
+        return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path))
     if p.hostname=="skulearn.com":
         # Exact public application page only; no account or API routes.
         return not p.query and bool(ALLOWED[p.hostname].fullmatch(p.path))
