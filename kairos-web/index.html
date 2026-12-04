@@ -1305,14 +1305,15 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 </div>
 <div id="brainLocalControls" class="brain-local-controls hidden">
  <strong>IA local experimental · modelo abierto pequeño</strong>
- <p>Funciona dentro del navegador cuando el dispositivo admite WebGPU. La primera carga descarga archivos grandes y puede consumir batería, memoria y datos de internet. <strong>No equivale a ChatGPT.</strong></p>
+ <p>Funciona dentro del navegador por GPU compatible o por CPU (modo experimental más lento). La primera carga descarga archivos grandes y puede consumir batería, memoria y datos de internet. <strong>No equivale a ChatGPT.</strong></p>
  <div class="brain-local-actions">
   <button type="button" id="brainCheckGpu">Comprobar mi dispositivo</button>
   <button type="button" id="brainLoadLocal">Descargar e iniciar IA local</button>
+  <button type="button" id="brainLoadCpu">Descargar e iniciar IA por CPU</button>
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelo de prueba: SmolLM2-360M Instruct, de MLC/WebLLM. No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: SmolLM2-360M (GPU) y SmolLM2-135M (CPU). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1394,16 +1395,19 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
+const localCpuModelId="onnx-community/SmolLM2-135M-Instruct-ONNX-MHA";
+let localModelBackend="";
 function updateLocalModelStatus(message){
- const status=$("brainLocalStatus"),load=$("brainLoadLocal"),unload=$("brainUnloadLocal");
+ const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
  if(status&&message)status.textContent=String(message);
  if(load)load.disabled=localModelLoading||!!localModelEngine;
+ if(cpu)cpu.disabled=localModelLoading||!!localModelEngine;
  if(unload)unload.disabled=localModelLoading||!localModelEngine;
 }
 async function releaseLocalModel(){
  localModelEpoch++;
  localModelLoading=false;
- const engine=localModelEngine;localModelEngine=null;
+ const engine=localModelEngine;localModelEngine=null;localModelBackend="";
  if(engine){try{await engine.unload?.()}catch{}}
  updateLocalModelStatus("Modelo local descargado de memoria. Los archivos descargados pueden seguir en la caché del navegador.");
  updateStandaloneControls();
@@ -1414,11 +1418,11 @@ function initLocalBrowserModel(){
  const check=$("brainCheckGpu"),load=$("brainLoadLocal"),unload=$("brainUnloadLocal");
  if(!check||!load||!unload)return;
  check.onclick=async()=>{
-  if(!navigator.gpu){updateLocalModelStatus("Este navegador no ofrece WebGPU. El modelo local no puede cargarse aquí; no se descargó nada.");return}
+  if(!navigator.gpu){updateLocalModelStatus("Este navegador no ofrece WebGPU. Puedes intentar el modo CPU sin tarjeta gráfica.");return}
   check.disabled=true;updateLocalModelStatus("Comprobando acceso a la tarjeta gráfica del dispositivo…");
   try{
    const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
-   if(!adapter)throw Error("No hay una tarjeta gráfica accesible mediante WebGPU.");
+   if(!adapter)throw Error("No hay GPU accesible mediante WebGPU. Prueba la opción CPU.");
    updateLocalModelStatus("WebGPU disponible: compatibilidad preliminar, todavía sin cargar el modelo. Se necesitará internet para descargar archivos grandes.");
   }catch(e){updateLocalModelStatus("WebGPU no disponible o incompatible: "+String(e?.message||e).slice(0,160))}
   finally{check.disabled=false}
@@ -1448,15 +1452,52 @@ function initLocalBrowserModel(){
     }
    });
    if(epoch!==localModelEpoch){try{await engine.unload?.()}catch{}return}
-   localModelEngine=engine;
+   localModelEngine=engine;localModelBackend="webgpu";
    updateLocalModelStatus("Modelo local cargado. Puedes escribir una pregunta en el chat sin enviarla a un proveedor de IA. Resultados experimentales; no se ejecutan herramientas.");
    $("mode").textContent="IA local experimental · sin nube generativa";
   }catch(e){
    updateLocalModelStatus("No se pudo cargar el modelo en este dispositivo: "+String(e?.message||e).slice(0,170)+". No se contrató ningún servicio.");
   }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
  };
+ const cpu=$("brainLoadCpu");
+ if(cpu)cpu.onclick=async()=>{
+  if(localModelLoading||localModelEngine)return;
+  if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
+  if(!window.confirm("¿Descargar el modelo abierto pequeño para CPU? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
+  updateLocalModelStatus("Preparando IA local por CPU…");
+  try{
+   const hf=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+   if(epoch!==localModelEpoch)return;
+   hf.env.allowLocalModels=false;
+   hf.env.backends.onnx.wasm.numThreads=1;
+   hf.env.backends.onnx.wasm.proxy=true;
+   generator=await hf.pipeline("text-generation",localCpuModelId,{
+    device:"wasm",dtype:"q4",progress_callback:p=>{
+     if(epoch!==localModelEpoch)return;
+     const n=Number(p?.progress);
+     updateLocalModelStatus("Preparando CPU"+(Number.isFinite(n)?" · "+Math.round(Math.max(0,Math.min(100,n)))+" %":""));
+    }
+   });
+   if(epoch!==localModelEpoch){await generator.dispose();return}
+   const g=generator;
+   const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
+    const results=await g(messages,{max_new_tokens:Math.min(96,Math.max(1,Number(max_tokens)||64)),do_sample:false,return_full_text:false});
+    const generated=results?.[0]?.generated_text;
+    const answer=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
+    if(typeof answer!=="string"||!answer.trim())throw Error("La IA CPU no devolvió texto nuevo.");
+    return {choices:[{message:{content:answer}}]};
+   }}}};
+   localModelEngine=adapter;localModelBackend="wasm";generator=null;
+   updateLocalModelStatus("Modelo CPU cargado. Las respuestas se generan localmente; aún falta comprobar calidad y velocidad.");
+   $("mode").textContent="IA local CPU experimental";
+  }catch(e){
+   if(generator){try{await generator.dispose()}catch{}}
+   if(epoch===localModelEpoch)updateLocalModelStatus("No se pudo cargar IA CPU: "+String(e?.message||e).slice(0,160)+". No se contrató ningún servicio.");
+  }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
+ };
  unload.onclick=()=>void releaseLocalModel();
- updateLocalModelStatus("IA local no cargada. Requiere WebGPU y descarga voluntaria.");
+ updateLocalModelStatus("IA local no cargada. Elige GPU o CPU; la descarga es voluntaria.");
 }
 async function askLocalBrowserModel(q,chat){
  if(!localModelEngine)throw Error("Primero descarga y activa la IA local.");
@@ -1477,7 +1518,7 @@ async function askLocalBrowserModel(q,chat){
  const result=await localModelEngine.chat.completions.create({messages,temperature:0.4,max_tokens:320});
  const text=String(result?.choices?.[0]?.message?.content||"").trim();
  if(!text)throw Error("El modelo local no devolvió una respuesta válida.");
- return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length};
+ return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length,localBackend:localModelBackend};
 }
 
 function updateStandaloneControls(){
