@@ -3563,7 +3563,7 @@ $("loginForm").onsubmit=e=>{e.preventDefault();loginWithPassword()};
 $("previewButton").onclick=previewLogin;$("previewCode").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();previewLogin()}};
 document.addEventListener("click",e=>{if(!e.target.closest(".top-workspace,.top-more,.composer-anchor"))closePanels()});
 document.addEventListener("visibilitychange",voiceVisibility);
-if("speechSynthesis" in window)try{speechSynthesis.addEventListener("voiceschanged",()=>{if(!$("#voiceScreen").classList.contains("hidden"))voiceReadOptions()})}catch{}
+if("speechSynthesis" in window)try{speechSynthesis.addEventListener("voiceschanged",()=>{if($("voiceScreen")&&!$("voiceScreen").classList.contains("hidden"))voiceReadOptions()})}catch{}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closePanels();closeDrawer()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.body.classList.add("drawer");$("menu").setAttribute("aria-expanded","true");$("search").focus()}});
 }
 async function start(){navBuild();events();initWritingModes();initBrainSelector();initLocalBrowserModel();initIndependentTools();initCloudChatBackups();applyFontSizePreference();try{const mod=await import("https://esm.sh/@supabase/supabase-js@2.76.1");sb=mod.createClient(BASE,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});await signedIn();sb.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){session=null;authorized=false;$("layout").classList.add("hidden");$("auth").classList.remove("hidden")}})}catch(e){authInfo("No se pudo cargar Supabase. Abre Chrome con internet: "+String(e.message||e).slice(0,100))}}
