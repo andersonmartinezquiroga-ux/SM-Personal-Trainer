@@ -19,7 +19,7 @@ jobs:
           mkdir -p /tmp/kairos-cpu-smoke
           cd /tmp/kairos-cpu-smoke
           npm init -y
-          npm install --no-audit --no-fund @huggingface/transformers@3.8.1
+          npm install --no-audit --no-fund --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
           cat > smoke.mjs <<'EOF'
           import { pipeline, env } from '@huggingface/transformers';
           env.allowLocalModels = false;
