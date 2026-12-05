@@ -1354,7 +1354,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar, usa el dictado o la llamada manos libres con el modo local seleccionado. El reconocimiento de voz depende del navegador.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -3400,8 +3400,8 @@ async function voiceProcess(utterance){
   endVoiceCall();return;
  }
  const route=voiceModelRoute(localModelSelected,standaloneSelected);
- voiceStatus("Procesando tu mensaje…",preview?"Demostración local: no hay consultas privadas ni IA conectada.":
-  route==="local"?"Consultando IA local activada…":
+ voiceStatus("Procesando tu mensaje…",route==="local"?"Consultando IA local activada…":
+  preview?"Demostración: no hay consultas privadas ni IA en nube.":
   route==="independent"?"Consultando IA independiente con consentimiento para esta pregunta…":
   "Consultando el Mentor autorizado…","processing");
  try{
