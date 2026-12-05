@@ -50,7 +50,13 @@ jobs:
             const status=await page.locator('#brainLocalStatus').textContent();
             console.log('CPU_LOAD',status);
             if(!status.startsWith('Modelo CPU cargado'))throw Error(status);
+            // Simulated recognized utterance; actual local response, mocked speech output.
+            const voice=await page.evaluate(()=>globalThis.__kairosTest.voiceTurn('¿Cuánto es dos más dos?'));
+            if(!/Resultado: 4/.test(voice.reply)||!voice.spoken.some(t=>/Resultado: 4/.test(t)))throw Error('Voice route failed: '+JSON.stringify(voice));
+            console.log('VOICE_ROUTING_PASS_SIMULATED_AUDIO',JSON.stringify(voice));
+            const failures=[];
             for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.','Calcula (17+5)*3','Traduce al inglés la palabra gracias.','Traduce al inglés la frase buenos días.','¿Qué es la inteligencia artificial?','Explica cómo funciona un panel solar.']) {
+              try {
               const before=await page.locator('.message.assistant:not(.pending) .bubble').count();
               await page.locator('#prompt').fill(question);
               await page.locator('#send').click();
@@ -67,8 +73,9 @@ jobs:
               if(/inteligencia artificial|panel solar/.test(question)&&words.length<20)throw Error('Explanation too short: '+answer);
               if(words.length>12&&new Set(words).size/words.length<0.35)throw Error('Repetitive answer: '+answer);
               console.log(isCalculation?'BROWSER_CALCULATOR':'BROWSER_GENERATED',JSON.stringify({question,answer,note}));
+              } catch (e) { failures.push(question+': '+String(e.message||e)); console.log('CASE_FAILED',failures[failures.length-1]); }
             }
-            console.log('REAL_BROWSER_WASM_AND_CALCULATOR_SMOKE_PASS');
+            if(!failures.length)console.log('REAL_BROWSER_WASM_AND_CALCULATOR_SMOKE_PASS');
             // Inject only the observed GPU error in the test browser; CPU fallback is genuine.
             await page.evaluate(()=>globalThis.__kairosTest.simulateGpuFailure());
             const beforeRecovery=await page.locator('.message.assistant:not(.pending) .bubble').count();
@@ -79,10 +86,8 @@ jobs:
             const backend=await page.evaluate(()=>globalThis.__kairosTest.backend());
             if(backend!=="wasm"||!/thank/i.test(recovered)||/consulta no disponible/i.test(recovered))throw Error('Fallback failed: '+backend+' '+recovered);
             console.log('SIMULATED_GPU_FAILURE_REAL_CPU_RECOVERY_PASS',JSON.stringify({backend,recovered}));
-            // Simulated recognized utterance; actual local response, mocked speech output.
-            const voice=await page.evaluate(()=>globalThis.__kairosTest.voiceTurn('¿Cuánto es dos más dos?'));
-            if(!/Resultado: 4/.test(voice.reply)||!voice.spoken.some(t=>/Resultado: 4/.test(t)))throw Error('Voice route failed: '+JSON.stringify(voice));
-            console.log('VOICE_ROUTING_PASS_SIMULATED_AUDIO',JSON.stringify(voice));
+            if(failures.length)throw Error('Quality suite failed: '+failures.join(' | '));
+
 
           } finally {await browser.close();server.close()}
           EOF
