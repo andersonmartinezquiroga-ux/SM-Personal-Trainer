@@ -101,6 +101,8 @@ public class MainActivity extends Activity {
             } catch(RuntimeException ex){noticeFeedback.setText("No se pudo comprobar la configuración local.");}
         }));
         layout.addView(noticeFeedback);
+        layout.addView(button("AJUSTAR TONO NORMAL EN ANDROID",v -> openNoticeChannelSettings("kairos_alert_1")));
+        layout.addView(button("AJUSTAR AVISOS DURANTE CONVERSACIONES",v -> openNoticeChannelSettings("kairos_voice_silent_1")));
         layout.addView(text("PRUEBA REAL · Pulsación de un botón propio",19));
         layout.addView(text("La prueba verifica Accesibilidad sin entrar en Gmail, bancos ni otras aplicaciones. Primero active KAIRÓS en Accesibilidad.",14));
         TextView tapFeedback = text("Prueba de pulsación pendiente",17);
@@ -318,6 +320,18 @@ public class MainActivity extends Activity {
         );
         lastResultFeedback.setText(message);
         lastResultFeedback.announceForAccessibility(message);
+    }
+    /** Opens the native settings screen only after a local user tap; never changes settings. */
+    private void openNoticeChannelSettings(String channel){
+        if(!"kairos_alert_1".equals(channel)&&!"kairos_voice_silent_1".equals(channel))return;
+        try {
+            Intent intent=new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID,channel);
+            startActivity(intent);
+        }catch(RuntimeException ex){
+            Toast.makeText(this,"Abra Ajustes de Android > Aplicaciones > KAIRÓS > Notificaciones.",Toast.LENGTH_LONG).show();
+        }
     }
     private void refreshLocalState() {
         if (status == null || localProof == null) return;

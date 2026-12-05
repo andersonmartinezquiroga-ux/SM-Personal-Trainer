@@ -43,6 +43,19 @@ jobs:
           java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
           javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/NoticeSoundStatus.java app/src/test/java/com/sjm/kairos/mobile/NoticeSoundStatusSelfTest.java
           java -cp build/policy-test com.sjm.kairos.mobile.NoticeSoundStatusSelfTest
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('app/src/main/java/com/sjm/kairos/mobile')
+          service=(src/'KairosAccessibility.java').read_text()
+          activity=(src/'MainActivity.java').read_text()
+          assert 'if(manager.getNotificationChannel(SILENT_ALERT_CHANNEL)==null)' in service
+          assert 'quiet.setSound(null,null)' in service and 'quiet.enableVibration(false)' in service
+          assert '.setOnlyAlertOnce(true)' in service and '.setVisibility(Notification.VISIBILITY_PRIVATE)' in service
+          assert '.setPublicVersion(' in service
+          assert 'Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS' in activity
+          assert 'Settings.EXTRA_APP_PACKAGE,getPackageName()' in activity
+          print('NOTICE_PRIVACY_AND_OWNER_SETTINGS_GUARDS_PASS')
+          PY
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

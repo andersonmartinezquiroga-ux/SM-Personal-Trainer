@@ -328,8 +328,15 @@ public class KairosAccessibility extends AccessibilityService {
         manager.createNotificationChannel(new NotificationChannel(ALERT_CHANNEL,
             "Avisos de KAIRÓS",NotificationManager.IMPORTANCE_HIGH));
         // Mientras hay una llamada o conversación de voz, entregar avisos sin tono.
-        manager.createNotificationChannel(new NotificationChannel(SILENT_ALERT_CHANNEL,
-            "Avisos silenciosos durante conversaciones",NotificationManager.IMPORTANCE_LOW));
+        // Preserve any existing owner-configured channel. Only set defaults on first creation.
+        if(manager.getNotificationChannel(SILENT_ALERT_CHANNEL)==null){
+            NotificationChannel quiet=new NotificationChannel(SILENT_ALERT_CHANNEL,
+                "Avisos silenciosos durante conversaciones",NotificationManager.IMPORTANCE_LOW);
+            quiet.setSound(null,null);
+            quiet.enableVibration(false);
+            quiet.enableLights(false);
+            manager.createNotificationChannel(quiet);
+        }
         Notification notification=new Notification.Builder(this,SERVICE_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("KAIRÓS Móvil activo")
@@ -651,6 +658,13 @@ public class KairosAccessibility extends AccessibilityService {
             .setContentTitle("KAIRÓS 360 · Aviso")
             .setContentText(message)
             .setStyle(new Notification.BigTextStyle().bigText(message))
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(new Notification.Builder(this,channel)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("KAIRÓS 360 · Aviso")
+                .setContentText("Abra el dispositivo para consultar el aviso.")
+                .build())
             .setAutoCancel(true).build();
         verifyingForeground=true;
         try{
