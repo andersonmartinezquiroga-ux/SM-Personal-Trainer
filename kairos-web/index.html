@@ -1474,7 +1474,7 @@ function initLocalBrowserModel(){
    hf.env.backends.onnx.wasm.proxy=true;
    generator=await hf.pipeline("text-generation",localCpuModelId,{
     device:"wasm",dtype:"q4",progress_callback:p=>{
-     if(epoch!==localModelEpoch)return;
+     if(epoch!==localModelEpoch||!localModelLoading||localModelEngine)return;
      const n=Number(p?.progress);
      updateLocalModelStatus("Preparando CPU"+(Number.isFinite(n)?" · "+Math.round(Math.max(0,Math.min(100,n)))+" %":""));
     }
@@ -1496,6 +1496,7 @@ function initLocalBrowserModel(){
    updateLocalModelStatus("Modelo CPU cargado. Las respuestas se generan localmente; aún falta comprobar calidad y velocidad.");
    $("mode").textContent="IA local CPU experimental";
   }catch(e){
+   if(epoch===localModelEpoch)localModelLoading=false;
    if(generator){try{await generator.dispose()}catch{}}
    if(epoch===localModelEpoch)updateLocalModelStatus("No se pudo cargar IA CPU: "+String(e?.message||e).slice(0,160)+". No se contrató ningún servicio.");
   }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
