@@ -3395,7 +3395,10 @@ async function voiceSay(text,token){
    const spanish=speechSynthesis.getVoices().filter(x=>(x.lang||"").toLowerCase().startsWith("es"));
    utter.voice=spanish.find(x=>x.voiceURI===voiceCall.voiceUri)||
      spanish.find(x=>/male|mascul|juan|jorge|pablo|diego/i.test(x.name))||spanish[0]||null;
-   utter.onend=finish;utter.onerror=finish;
+   utter.onend=finish;utter.onerror=()=>{
+    if(!done&&voiceCall.active&&voiceCall.token===token)voiceStatus("Audio no disponible","La respuesta sigue visible en subtítulos. No se confirmó la reproducción.");
+    finish();
+   };
    voiceCall.currentSpeechFinish=finish;
    // Android may never deliver onend. Bound the wait using the spoken length.
    timer=setTimeout(()=>{
@@ -3407,7 +3410,10 @@ async function voiceSay(text,token){
     finish();
    },Math.max(15000,Math.min(180000,10000+spokenText.length*150)));
    speechSynthesis.speak(utter);
-  }catch(e){finish()}
+  }catch(e){
+   if(!done&&voiceCall.active&&voiceCall.token===token)voiceStatus("Audio no disponible","La respuesta sigue visible en subtítulos. No se confirmó la reproducción.");
+   finish();
+  }
  });
  if(voiceCall.token===token)voiceCall.speaking=false;
 }
@@ -3470,6 +3476,7 @@ async function voiceProcess(utterance){
 }
 function startVoiceCall(){
  if(voiceCall.active)return;
+ if("speechSynthesis" in window){try{speechSynthesis.cancel()}catch{}}
  stopFieldDictation(true);
  closePanels();closeDrawer();
  voiceCall.active=true;voiceCall.token++;voiceCall.muted=false;voiceCall.captions=false;
@@ -3523,7 +3530,7 @@ function voiceVisibility(){
  }
 }
 
-function speak(){if(!lastAnswer){info("Primero solicita una respuesta");return}if(!("speechSynthesis" in window)){info("El navegador no admite lectura de voz");return}speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(lastAnswer.slice(0,3000));utter.lang="es-CO";utter.rate=.95;utter.pitch=.9;const vv=speechSynthesis.getVoices().filter(v=>(v.lang||"").toLowerCase().startsWith("es"));utter.voice=vv.find(v=>/male|mascul|jorge|juan|pablo|diego/i.test(v.name))||vv[0]||null;speechSynthesis.speak(utter);info("Reproducción con la voz disponible en Android; aún no es el motor de voz premium")}
+function speak(){if(voiceCall.active){info("Usa los controles de audio de la llamada activa");return}if(!lastAnswer){info("Primero solicita una respuesta");return}if(!("speechSynthesis" in window)){info("El navegador no admite lectura de voz");return}speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(lastAnswer.slice(0,3000));utter.lang="es-CO";utter.rate=.95;utter.pitch=.9;const vv=speechSynthesis.getVoices().filter(v=>(v.lang||"").toLowerCase().startsWith("es"));utter.voice=vv.find(v=>/male|mascul|jorge|juan|pablo|diego/i.test(v.name))||vv[0]||null;speechSynthesis.speak(utter);info("Reproducción con la voz disponible en Android; aún no es el motor de voz premium")}
 
 /* Dictado universal COMTROL v2.4 · transforma voz en texto editable; NO envía respuestas. */
 const dictation={recognition:null,field:null,button:null,heard:false,session:0};
@@ -3628,7 +3635,7 @@ function initWritingModes(){
 }
 
 function mic(){startFieldDictation($("prompt"),$("mic"))}
-async function logout(){stopFieldDictation(true);endVoiceCall();await releaseLocalModel();localModelSelected=false;attachments=[];renderAttachments();closePanels();if(sb&&!preview){try{await sb.auth.signOut()}catch{}}preview=false;standaloneModelReady=false;standaloneName="";$("previewBanner").classList.add("hidden");session=null;authorized=false;updateStandaloneControls();chats=[];current=null;$("layout").classList.add("hidden");$("auth").classList.remove("hidden");authInfo("Sesión cerrada. Entra de nuevo con tu clave privada.")}
+async function logout(){stopFieldDictation(true);endVoiceCall();if("speechSynthesis" in window){try{speechSynthesis.cancel()}catch{}}await releaseLocalModel();localModelSelected=false;attachments=[];renderAttachments();closePanels();if(sb&&!preview){try{await sb.auth.signOut()}catch{}}preview=false;standaloneModelReady=false;standaloneName="";$("previewBanner").classList.add("hidden");session=null;authorized=false;updateStandaloneControls();chats=[];current=null;$("layout").classList.add("hidden");$("auth").classList.remove("hidden");authInfo("Sesión cerrada. Entra de nuevo con tu clave privada.")}
 async function signedIn(){const {data}=await sb.auth.getSession();if(preview)return;session=data?.session||null;if(!session){authorized=false;$("layout").classList.add("hidden");$("auth").classList.remove("hidden");authInfo("Pega tu clave privada para entrar a CONTROL 360.");return}
 preview=false;$("previewBanner").classList.add("hidden");attachments=[];renderAttachments();const ok=await checkStatus();if(preview)return;if(!ok){$("layout").classList.add("hidden");$("auth").classList.remove("hidden");authInfo("Tu cuenta tiene sesión, pero no se verificó su autorización al Mentor. Comprueba internet o permisos.");return}
 $("auth").classList.add("hidden");$("layout").classList.remove("hidden");restore();messagesRender();show("chat")}
