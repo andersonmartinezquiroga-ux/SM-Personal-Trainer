@@ -1533,8 +1533,9 @@ function initLocalBrowserModel(){
    if(epoch!==localModelEpoch){await generator.dispose();return}
    const g=generator;
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
-    // Qwen3 CPU template already disables thinking; do not append a slash command to the text being translated.
-    const turns=messages;
+    // Preserve the tested general-inference prompt. Translation text is isolated from the slash command.
+    const isTranslation=messages[0]?.role==="system"&&messages[0]?.content.startsWith("Eres un traductor profesional.");
+    const turns=isTranslation?messages:messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
     const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
     const results=await g(prompt,{max_new_tokens:Math.min(224,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
     const generated=results?.[0]?.generated_text;
