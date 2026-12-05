@@ -1,7 +1,7 @@
 name: KAIRÓS PC - Windows heartbeat pilot
 on:
   push:
-    branches: [sjm/kairos-passive-wait-after-ime-0344-20261202]
+    branches: [sjm/kairos-passive-wait-after-ime-0344-20261202, fix/kairos-pc-local-login-20261205]
     paths: ['kairos-pc/**', '.github/workflows/kairos-pc-heartbeat.yml']
 permissions:
   contents: read
