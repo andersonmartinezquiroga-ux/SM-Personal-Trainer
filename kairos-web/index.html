@@ -1583,17 +1583,22 @@ async function askLocalBrowserModel(q,chat){
  // Explicit translation requests use their requested language, not the Spanish default.
  const translation=/\b(?:traduce|traducir|traduzca|traducci[oó]n|translate)\b/i.test(q);
  const system=translation
-  ?"Traduce al idioma solicitado usando el significado natural y habitual del texto, no una palabra de sonido parecido. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
+  ?"You are a translator. Translate the source text into the requested language. Use the ordinary meaning in everyday conversation. Return only the natural translation, with no explanation."
   :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
  const context=history.slice(-4);
  // A detailed response must add information, not simply echo the question.
  const detailed=!translation&&/^\s*[¿¡]?\s*(?:expl[ií]ca(?:me)?|define|describe|qu[eé]\s+es|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve|por\s+qu[eé])\b/i.test(q)&&!/\b(?:una palabra|un n[uú]mero|solo el resultado|una frase)\b/i.test(q);
  const question=String(q).slice(0,700);
+ // Give short explicit translations a structured source/target prompt. No fixed answers.
+ const explicitTranslation=translation?question.match(/^\s*(?:traduce|traducir|traduzca)\s+(?:al|a(?:l idioma)?|a la lengua)\s+([\p{L}]+)\s+(?:(?:la palabra|la frase|el texto)\s+)?(.+?)\s*[.!?]?$/iu):null;
+ const languages={"inglés":"English","ingles":"English","español":"Spanish","espanol":"Spanish","francés":"French","frances":"French","alemán":"German","aleman":"German","italiano":"Italian","portugués":"Portuguese","portugues":"Portuguese"};
+ const target=explicitTranslation?languages[explicitTranslation[1].toLowerCase()]:null;
+ const translationPrompt=target?"Target language: "+target+"\nSource text: "+JSON.stringify(explicitTranslation[2])+"\nNatural translation in "+target+":":question;
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
   ...(detailed||translation?[]:context),
-  {role:"user",content:question+instruction}
+  {role:"user",content:translation?translationPrompt:question+instruction}
  ];
  const generate=async turns=>{
   const request=()=>localModelEngine.chat.completions.create({messages:turns,temperature:0.4,max_tokens:detailed?224:96});
