@@ -1,0 +1,9 @@
+KAIRÓS PC — conexión inicial de Windows
+
+1. Extraiga los archivos juntos en una carpeta del PC Windows.
+2. Necesita Python 3 instalado; no se requiere instalar librerías adicionales.
+3. Abra Conectar-Kairos-PC.cmd y confirme S si autoriza la conexión.
+4. Introduzca en la ventana local el correo y la contraseña de su cuenta KAIRÓS. No los envíe por chat.
+5. Compruebe que aparece connected:true y last_seen_at. El servidor debe confirmar el mismo identificador.
+
+El programa solo registra un identificador aleatorio del equipo y envía un latido. No guarda credenciales, no habilita control remoto, no comprueba CPU/GPU, no instala tareas en segundo plano y no altera el Motorola. Si falla, puede repetir la conexión con el mismo identificador. No borre device-id.txt para reintentar.
