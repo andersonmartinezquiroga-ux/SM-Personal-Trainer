@@ -1527,9 +1527,15 @@ async function askLocalBrowserModel(q,chat){
      {role:"assistant",content:String(a.text||"").slice(0,450)});
   }
  }
+ // Explicit translation requests use their requested language, not the Spanish default.
+ const translation=/\b(?:traduce|traducir|traduzca|traducci[oó]n|translate)\b/i.test(q);
+ const system=translation
+  ?"Traduce el texto al idioma solicitado. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
+  :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
+ const context=history.slice(-4);
  const messages=[
-  {role:"system",content:localModelBackend==="wasm"?"Responde de forma breve y correcta. Usa español por defecto, pero cuando se solicite traducir, escribe la traducción en el idioma de destino solicitado. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro por defecto; para traducir, usa el idioma de destino solicitado. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360."},
-  ...history.slice(-4),
+  {role:"system",content:system},
+  ...context,
   {role:"user",content:String(q).slice(0,700)}
  ];
  const result=await localModelEngine.chat.completions.create({messages,temperature:0.4,max_tokens:320});
