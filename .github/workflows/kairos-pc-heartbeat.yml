@@ -1,0 +1,19 @@
+name: KAIRÓS PC - Windows heartbeat pilot
+on:
+  push:
+    branches: [sjm/kairos-passive-wait-after-ime-0344-20261202]
+    paths: ['kairos-pc/**', '.github/workflows/kairos-pc-heartbeat.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run offline Windows tests
+        working-directory: kairos-pc
+        run: python -m unittest -v test_pc_heartbeat
