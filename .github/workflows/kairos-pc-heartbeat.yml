@@ -27,3 +27,26 @@ jobs:
           node-version: '22'
       - name: Verify Edge authentication and response contract without network
         run: node --experimental-strip-types --test kairos-pc/edge/handler.test.mjs
+  database-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-disposable-only
+          POSTGRES_DB: kairos_contract
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify registry privileges and owner isolation on disposable database
+        env:
+          PGPASSWORD: ci-disposable-only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d kairos_contract -v ON_ERROR_STOP=1 -f kairos-pc/sql_test_fixture.sql -f kairos-pc/server_contract.sql -f kairos-pc/sql_contract_test.sql
