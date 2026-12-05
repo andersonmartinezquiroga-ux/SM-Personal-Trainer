@@ -1,0 +1,17 @@
+KAIRÓS PC — PRUEBA DE CONEXIÓN
+
+1. Extraer todo el ZIP en una carpeta del computador Windows.
+2. Abrir CONECTAR-KAIROS.cmd. No requiere permisos de administrador.
+3. Autorizar la señal de estado y el registro inicial si es el primer uso.
+4. Entrar con el correo y contraseña de la cuenta existente de KAIRÓS.
+5. Debe mostrar "connected": true y un horario de recepción.
+
+Solo verifica la señal de conexión. No instala servicios, no se inicia automáticamente,
+no lee documentos ni habilita control remoto. No guarda la contraseña ni tokens.
+El identificador aleatorio se conserva en LOCALAPPDATA\SJM-Kairos\device-id.txt.
+Si ya está registrado, responder N al registro inicial; no borrar el identificador.
+
+El ejecutable es un piloto sin firma de código. Si Windows o el antivirus lo bloquean,
+no desactive las protecciones: informe el mensaje. El código fuente está incluido.
+Como alternativa, si ya tiene Python 3.11, use python pc_heartbeat.py en esta carpeta.
+No comparta contraseña ni sesión en el chat. No se crea una cuenta nueva.
