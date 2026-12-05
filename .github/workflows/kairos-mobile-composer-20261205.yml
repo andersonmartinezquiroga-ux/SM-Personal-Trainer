@@ -39,6 +39,7 @@ jobs:
             for(const height of [640,480,350]){
               await page.setViewportSize({width:360,height});
               for(const mode of ['brainMentorMode','brainLocalMode']){
+                await page.locator('#chatToolsDisclosure').evaluate(e=>e.open=true);
                 await page.locator('.composer-controls-scroll').evaluate(e=>e.scrollTop=0);
                 await page.locator('#'+mode).click();
                 await page.waitForTimeout(250);
@@ -52,6 +53,10 @@ jobs:
                 await page.locator('#prompt').fill('Prueba de escritura');
                 if(await page.locator('#prompt').inputValue()!=='Prueba de escritura')throw Error('Cannot type');
                 await page.locator('#prompt').fill('');
+                await page.locator('#chatToolsDisclosure').evaluate(e=>e.open=false);
+                if(await page.locator('.composer-controls-scroll').isVisible())throw Error('Tools remain visible when collapsed');
+                const box=await page.locator('#messages').boundingBox();
+                if(!box||box.height<100)throw Error('Conversation space too small: '+JSON.stringify(box));
               }
             }
             console.log('MOBILE_COMPOSER_REGRESSION_PASS_EMULATED_ONLY');
