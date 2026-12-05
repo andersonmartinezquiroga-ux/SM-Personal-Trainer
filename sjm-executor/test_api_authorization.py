@@ -186,6 +186,34 @@ class ApiAuthorizationTests(unittest.TestCase):
             from api_v2 import release_commit
             self.assertEqual(release_commit(), "unversioned")
 
+    def test_runtime_self_test_missing_credential_never_calls_network(self):
+        from api_v2 import isolated_runtime_self_test
+        with patch.dict("os.environ", {}, clear=True), patch("api_v2.build_opener") as opener:
+            result = isolated_runtime_self_test(10000)
+            opener.assert_not_called()
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["reason"], "missing_authorized_credential")
+
+    def test_runtime_self_test_requires_actual_local_receipt(self):
+        from api_v2 import isolated_runtime_self_test
+        import json
+        payload = {"inspection_kind": "self_test", "navigation": {"forms": 1, "submitted": False},
+                   "form": {"confirmation": "RECIBIDO"}, "simulated_local_form_submission": True,
+                   "submitted": False, "external_submission": False}
+        with patch.dict("os.environ", {"SELF_TEST_TOKEN": "synthetic-unit-token"}, clear=True), patch("api_v2.build_opener") as make:
+            opener = make.return_value
+            response = opener.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(payload).encode()
+            self.assertTrue(isolated_runtime_self_test(10000)["passed"])
+            request = opener.open.call_args.args[0]
+            self.assertEqual(request.full_url, "http://127.0.0.1:10000/self-test")
+            self.assertEqual(request.get_method(), "POST")
+            self.assertEqual(opener.open.call_args.kwargs["timeout"], 90)
+            for invalid in ({**payload, "external_submission": True}, {**payload, "form": {}}):
+                response.read.return_value = json.dumps(invalid).encode()
+                self.assertFalse(isolated_runtime_self_test(10000)["passed"])
+
     @patch.dict("os.environ", {
         "INSPECTOR_TOKEN": "inspector-unit-secret",
     }, clear=True)

@@ -1,6 +1,6 @@
 """SJM browser executor: public inspection plus explicitly gated role submissions."""
 import json, os, secrets, threading, tempfile, re, hashlib
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from executor import run
@@ -453,9 +453,43 @@ class API(BaseHTTPRequestHandler):
         finally:
             lock.release()
 
+def isolated_runtime_self_test(port):
+    """Optional local-only HTTP proof; never exports a runtime credential."""
+    token = os.environ.get("SELF_TEST_TOKEN") or os.environ.get("EXECUTOR_TOKEN")
+    outcome = {"event": "executor_local_runtime_self_test", "release_commit": release_commit(),
+               "external_submission": False, "passed": False}
+    if not token:
+        outcome["reason"] = "missing_authorized_credential"
+    else:
+        try:
+            opener = build_opener(ProxyHandler({}), _NoRedirect())
+            request = Request(f"http://127.0.0.1:{port}/self-test", data=b"{}",
+                              headers={"Authorization": "Bearer " + token,
+                                       "Content-Type": "application/json",
+                                       "X-Request-ID": "runtime-local-self-test"}, method="POST")
+            with opener.open(request, timeout=90) as response:
+                payload = json.loads(response.read(32768))
+                outcome["passed"] = (
+                    response.status == 200 and payload.get("inspection_kind") == "self_test"
+                    and payload.get("navigation", {}).get("forms") == 1
+                    and payload.get("navigation", {}).get("submitted") is False
+                    and payload.get("form", {}).get("confirmation") == "RECIBIDO"
+                    and payload.get("simulated_local_form_submission") is True
+                    and payload.get("submitted") is False
+                    and payload.get("external_submission") is False
+                )
+                outcome["reason"] = "verified_local_receipt" if outcome["passed"] else "invalid_local_receipt"
+        except Exception as exc:
+            outcome["reason"] = type(exc).__name__
+    print(json.dumps(outcome), flush=True)
+    return outcome
+
 if __name__ == "__main__":
     demo = ThreadingHTTPServer(("127.0.0.1", 8765), H)
     threading.Thread(target=demo.serve_forever, daemon=True).start()
     if os.environ.get("RUN_BOOT_DIAGNOSTIC", "0") == "1":
         threading.Thread(target=boot_diagnostic, daemon=True).start()
-    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), API).serve_forever()
+    api = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), API)
+    if os.environ.get("RUN_LOCAL_SELF_TEST", "0") == "1":
+        threading.Thread(target=isolated_runtime_self_test, args=(api.server_port,), daemon=True).start()
+    api.serve_forever()
