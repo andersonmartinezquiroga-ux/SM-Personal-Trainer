@@ -1533,7 +1533,8 @@ function initLocalBrowserModel(){
    if(epoch!==localModelEpoch){await generator.dispose();return}
    const g=generator;
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
-    const turns=messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
+    // Qwen3 CPU template already disables thinking; do not append a slash command to the text being translated.
+    const turns=messages;
     const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
     const results=await g(prompt,{max_new_tokens:Math.min(224,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
     const generated=results?.[0]?.generated_text;
@@ -1585,7 +1586,7 @@ async function askLocalBrowserModel(q,chat){
  // Explicit translation requests use their requested language, not the Spanish default.
  const translation=/\b(?:traduce|traducir|traduzca|traducci[oó]n|translate)\b/i.test(q);
  const system=translation
-  ?"You are a translator. Translate the source text into the requested language. Use the ordinary meaning in everyday conversation. Return only the natural translation, with no explanation."
+  ?"Eres un traductor profesional. Traduce el texto al idioma solicitado según su significado habitual, no palabra por palabra. Escribe únicamente la traducción natural, sin etiquetas ni explicación."
   :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
  const context=history.slice(-4);
  // A detailed response must add information, not simply echo the question.
@@ -1595,7 +1596,7 @@ async function askLocalBrowserModel(q,chat){
  const explicitTranslation=translation?question.match(/^\s*(?:traduce|traducir|traduzca)\s+(?:al|a(?:l idioma)?|a la lengua)\s+([\p{L}]+)\s+(?:(?:la palabra|la frase|el texto)\s+)?(.+?)\s*[.!?]?$/iu):null;
  const languages={"inglés":"English","ingles":"English","español":"Spanish","espanol":"Spanish","francés":"French","frances":"French","alemán":"German","aleman":"German","italiano":"Italian","portugués":"Portuguese","portugues":"Portuguese"};
  const target=explicitTranslation?languages[explicitTranslation[1].toLowerCase()]:null;
- const translationPrompt=target?"Target language: "+target+"\nSource text: "+JSON.stringify(explicitTranslation[2])+"\nNatural translation in "+target+":":question;
+ const translationPrompt=target?"Translate the following text into "+target+" using natural everyday language: "+JSON.stringify(explicitTranslation[2])+". Output only the translation.":question;
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
@@ -1623,10 +1624,15 @@ async function askLocalBrowserModel(q,chat){
   }
  };
  const insufficient=a=>detailed&&(a.match(/[\p{L}\p{N}]+/gu)||[]).length<12;
+ const malformedTranslation=a=>translation&&(!a.trim()||/^\s*\/|\/no_think\b|<think>|<\/think>/i.test(a));
  let text=await generate(messages);
  if(insufficient(text)){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
+ if(malformedTranslation(text)&&target){
+  text=await generate([{role:"system",content:system},{role:"user",content:"¿Cómo se dice "+JSON.stringify(explicitTranslation[2])+" en "+target+" de manera natural? Responde solo en "+target+"."}]);
+ }
+ if(malformedTranslation(text))throw Error("El modelo local no produjo una traducción válida. Prueba otro modo autorizado.");
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
  return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:detailed||translation?0:context.length,localBackend:localModelBackend};
 }
