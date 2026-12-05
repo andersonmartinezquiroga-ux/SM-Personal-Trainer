@@ -1256,6 +1256,10 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 }
 @media(max-width:800px) and (max-height:540px){
  .composer-controls-scroll{max-height:12dvh}
+ .composer-foot,.attached-help{display:none!important}
+ #form{min-height:48px}
+ #prompt{min-height:38px!important;max-height:70px!important}
+ #chat{overflow:visible}
  #previewBanner{font-size:12px!important;padding:4px 8px!important}
 }
 </style>
@@ -1559,7 +1563,7 @@ async function askLocalBrowserModel(q,chat){
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
-  ...context,
+  ...(detailed?[]:context),
   {role:"user",content:question+instruction}
  ];
  const generate=async turns=>String((await localModelEngine.chat.completions.create({messages:turns,temperature:0.4,max_tokens:detailed?224:96}))?.choices?.[0]?.message?.content||"").trim();
@@ -1569,7 +1573,7 @@ async function askLocalBrowserModel(q,chat){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
- return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length,localBackend:localModelBackend};
+ return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:detailed?0:context.length,localBackend:localModelBackend};
 }
 
 function updateStandaloneControls(){
@@ -3172,7 +3176,7 @@ async function removePrivateFile(path){
 function connection(ok,message){$("status").className="status "+(ok?"ok":"bad");$("status").textContent=message;$("connection").textContent=ok?"Mentor verificado · acceso autorizado":"Sin conexión verificada"}
 async function api(body,url=ENDPOINT){if(!session?.access_token)throw Error("Inicia sesión");const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),26000);try{const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+session.access_token,"apikey":KEY},body:JSON.stringify(body),signal:ctrl.signal});const d=await r.json().catch(()=>({ok:false,error:"Respuesta inválida"}));if(!r.ok||d.ok!==true)throw Error(String(d.error||"Servidor no disponible")+" ("+r.status+")");return d}finally{clearTimeout(timer)}}
 async function checkStatus(){if(preview){connection(false,"Vista previa");return false}if(!session)return false;if(checking)return authorized;checking=true;connection(false,"Verificando…");try{const r=await api({action:"status"});authorized=true;standaloneModelReady=r.independent_model_configured===true;standaloneName=String(r.independent_model_name||"").slice(0,80);updateStandaloneControls();connection(true,r.cloud_model_configured?"Mentor + nube":"Mentor activo");$("mode").textContent=r.cloud_model_configured?"Nube configurada · consentimiento requerido":"Mentor guiado · IA generativa no conectada";if(view!=="chat")moduleRender(view);return true}catch(e){authorized=false;connection(false,"Sin verificar");info("Conexión o permisos: "+e.message);return false}finally{checking=false}}
-function grow(){const t=$("prompt");t.style.height="auto";t.style.height=Math.min(155,t.scrollHeight)+"px"}
+function grow(){const t=$("prompt");t.style.height="auto";const cap=window.innerWidth<=800?Math.max(44,Math.min(90,Math.floor(window.innerHeight*.16))):155;t.style.height=(t.value.trim()?Math.min(cap,t.scrollHeight):44)+"px"}
 async function sendMessage(text,forceMentor=false){const q=String(text||"").trim();if(!q||busy)return;if(q.length>700){info("Máximo 700 caracteres");return}
 const independent=standaloneSelected&&!forceMentor;
 const local=localModelSelected&&!forceMentor;
