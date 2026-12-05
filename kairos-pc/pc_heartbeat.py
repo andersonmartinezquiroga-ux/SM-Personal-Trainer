@@ -3,6 +3,8 @@ import argparse
 from datetime import datetime
 import getpass
 import json
+import os
+from pathlib import Path
 import sys
 import uuid
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -72,9 +74,28 @@ def sign_in(email, password, opener=None):
         raise ValueError("invalid_session")
     return token
 
+def local_device_id(directory, enroll):
+    """Persist only the random device identifier, never session credentials."""
+    if type(enroll) is not bool:
+        raise ValueError("invalid_consent")
+    path = Path(directory) / "device-id.txt"
+    if enroll:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("x", encoding="ascii") as handle:
+                handle.write(str(uuid.uuid4()))
+        except FileExistsError:
+            pass
+    with path.open("r", encoding="ascii") as handle:
+        value = handle.read(37)
+    parsed = uuid.UUID(value)
+    if parsed.version != 4 or str(parsed) != value:
+        raise ValueError("invalid_local_device_id")
+    return value
+
 def main():
     parser=argparse.ArgumentParser(description="KAIRÓS PC: conexión inicial, sin control remoto")
-    parser.add_argument("--device-id",required=True)
+    parser.add_argument("--device-id", help="Optional existing device UUID")
     parser.add_argument("--enroll",action="store_true")
     parser.add_argument("--consent",action="store_true")
     args=parser.parse_args()
@@ -82,13 +103,19 @@ def main():
         print("Conexión no iniciada: requiere Windows y autorización local expresa.")
         return 2
     try:
+        device_id=args.device_id
+        if device_id is None:
+            local_dir=os.environ.get("LOCALAPPDATA")
+            if not local_dir:
+                raise ValueError("local_appdata_required")
+            device_id=local_device_id(Path(local_dir) / "SJM" / "KairosPC", args.enroll)
         email=input("Correo del propietario: ").strip()
         password=getpass.getpass("Contraseña (solo en este PC): ")
         try:
             token=sign_in(email,password)
         finally:
             del password
-        print(json.dumps(heartbeat(args.device_id,token,args.enroll),ensure_ascii=False))
+        print(json.dumps(heartbeat(device_id,token,args.enroll),ensure_ascii=False))
         return 0
     except Exception:
         print("Conexión no confirmada. No se guardaron credenciales.")
