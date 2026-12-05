@@ -1583,7 +1583,7 @@ async function askLocalBrowserModel(q,chat){
  // Explicit translation requests use their requested language, not the Spanish default.
  const translation=/\b(?:traduce|traducir|traduzca|traducci[oó]n|translate)\b/i.test(q);
  const system=translation
-  ?"Traduce el texto al idioma solicitado. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
+  ?"Traduce al idioma solicitado usando el significado natural y habitual del texto, no una palabra de sonido parecido. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
   :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
  const context=history.slice(-4);
  // A detailed response must add information, not simply echo the question.
@@ -1592,7 +1592,7 @@ async function askLocalBrowserModel(q,chat){
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
-  ...(detailed?[]:context),
+  ...(detailed||translation?[]:context),
   {role:"user",content:question+instruction}
  ];
  const generate=async turns=>{
@@ -1610,8 +1610,7 @@ async function askLocalBrowserModel(q,chat){
     $("chatToolsDisclosure").open=true;
     throw Error("La GPU falló. Activa CPU para volver a intentar");
    }
-   // Preserve the successful CPU translation prompt and bounded local-only context.
-   // A backend change must not silently alter the translation task or language.
+   // Translation uses an isolated turn; do not carry unrelated chat context across backends.
    const safeTurns=translation?turns:turns.map(m=>m.role==="system"?{...m,content:"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones."}:m);
    return String((await localModelEngine.chat.completions.create({messages:safeTurns,temperature:0.4,max_tokens:detailed?224:96}))?.choices?.[0]?.message?.content||"").trim();
   }
@@ -1622,7 +1621,7 @@ async function askLocalBrowserModel(q,chat){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
- return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:detailed?0:context.length,localBackend:localModelBackend};
+ return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:detailed||translation?0:context.length,localBackend:localModelBackend};
 }
 
 function updateStandaloneControls(){
