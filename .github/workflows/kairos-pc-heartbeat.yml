@@ -17,6 +17,16 @@ jobs:
       - name: Run offline Windows tests
         working-directory: kairos-pc
         run: python -m unittest -v test_pc_heartbeat
+      - name: Package tested Windows client
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kairos-PC-Windows
+          path: |
+            kairos-pc/pc_heartbeat.py
+            kairos-pc/Conectar-Kairos-PC.cmd
+            kairos-pc/LEEME.txt
+          if-no-files-found: error
+          retention-days: 14
   edge-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
