@@ -1238,6 +1238,26 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 .brain-local-controls small{display:block;color:#496a7f;font-size:13px;line-height:1.52}
 @media(max-width:600px){.brain-model-bar .brain-mode-choice{font-size:12px;min-width:93px;padding:8px 6px}.brain-local-actions button{font-size:13px}}
 
+
+/* Mobile composer must remain reachable even when settings are expanded. */
+.composer-controls-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:min(36dvh,330px);scrollbar-width:thin}
+.composer-controls-scroll:focus-visible{outline:2px solid #84bce4}
+#previewBanner{flex:0 0 auto}
+@media(max-width:800px){
+ #previewBanner{font-size:13px!important;line-height:1.35!important;padding:6px 10px!important}
+ #chat{min-height:0;overflow:hidden}
+ #messages{min-height:0;flex:1 1 0}
+ .composer-area{flex:0 0 auto;min-height:0;padding:5px 8px max(8px,env(safe-area-inset-bottom))}
+ .composer-controls-scroll{max-height:min(30dvh,220px);margin-bottom:5px}
+ .composer-anchor{flex:none}
+ .composer-foot{font-size:11px;line-height:1.2;margin:4px 3px 0}
+ .composer textarea{min-width:0;min-height:44px}
+ .composer-inner{min-width:0}
+}
+@media(max-width:800px) and (max-height:540px){
+ .composer-controls-scroll{max-height:12dvh}
+ #previewBanner{font-size:12px!important;padding:4px 8px!important}
+}
 </style>
 </head>
 <body>
@@ -1289,9 +1309,9 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 <button type="button" id="menuFont">Aa &nbsp; Texto extra grande</button><button type="button" id="menuSettings">⚙ &nbsp; Configuración</button>
 </div></div>
 </header>
-<section id="chat"><div id="previewBanner" class="hidden" role="status" style="padding:11px 16px;background:#203c60;color:#e3effc;border-bottom:1px solid #729ac0;font-size:13px"><b>VISTA PREVIA:</b> sin datos privados de Supabase ni IA en nube. Las herramientas locales y la IA experimental del dispositivo pueden usarse si el navegador es compatible.</div><div id="messages"></div>
+<section id="chat"><div id="previewBanner" class="hidden" role="status" style="padding:11px 16px;background:#203c60;color:#e3effc;border-bottom:1px solid #729ac0;font-size:13px"><b>VISTA PREVIA:</b> sin datos privados ni IA en nube. IA local experimental si el dispositivo es compatible.</div><div id="messages"></div>
 <div class="composer-area"><div class="composer-inner">
-<div class="brain-model-bar" id="brainModelBar" role="group" aria-label="Selecciona el tipo de conversación">
+<div class="composer-controls-scroll" tabindex="0" aria-label="Configuración y herramientas de conversación; desplaza para ver más"><div class="brain-model-bar" id="brainModelBar" role="group" aria-label="Selecciona el tipo de conversación">
  <button id="brainMentorMode" type="button" class="brain-mode-choice selected" aria-pressed="true">◈ CONTROL · Supervisión</button>
  <button id="brainIndependentMode" type="button" class="brain-mode-choice" aria-pressed="false">✦ COMTROL · IA en nube</button>
  <button id="brainLocalMode" type="button" class="brain-mode-choice" aria-pressed="false">◉ COMTROL · IA local</button>
@@ -1338,7 +1358,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button id="cloudChatDelete" type="button" class="cloud-chat-delete">Eliminar respaldo de nube</button>
  </div>
  <p id="cloudChatStatus" role="status" aria-live="polite">Función disponible con tu sesión privada; no funciona en vista previa.</p>
-</details>
+</details></div>
 <div id="attachment" class="attachment-list hidden" aria-live="polite"></div>
 <div class="composer-anchor">
 <div class="attach-pop hidden" id="attachPanel" role="menu">
