@@ -1313,7 +1313,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen2.5-0.5B (CPU). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen2.5-1.5B (CPU, experimental; descarga aproximada de 1,8 GB). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1395,7 +1395,7 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
-const localCpuModelId="onnx-community/Qwen2.5-0.5B-Instruct-ONNX-MHA";
+const localCpuModelId="onnx-community/Qwen2.5-1.5B-Instruct";
 let localModelBackend="";
 function updateLocalModelStatus(message){
  const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
@@ -1463,7 +1463,7 @@ function initLocalBrowserModel(){
  if(cpu)cpu.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
-  if(!window.confirm("¿Descargar el modelo abierto pequeño para CPU? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  if(!window.confirm("¿Descargar el modelo abierto para CPU (aproximadamente 1,8 GB)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
   localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
   updateLocalModelStatus("Preparando IA local por CPU…");
   try{
