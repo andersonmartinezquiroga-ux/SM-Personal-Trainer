@@ -9,6 +9,9 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 URL = "https://dfqjwlsgqetyxdrsuviy.supabase.co/functions/v1/sjm_device6_pc_heartbeat"
 
+AUTH_URL = "https://dfqjwlsgqetyxdrsuviy.supabase.co/auth/v1/token?grant_type=password"
+PUBLISHABLE_KEY = "sb_publishable_P2OnnQQ1JBHfDRRKut-trg_V-2isCjX"
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -44,6 +47,31 @@ def heartbeat(device_id, token, enroll, opener=None):
     return {"connected":True,"device_id":device_id,"last_seen_at":payload["last_seen_at"],
             "scope":"heartbeat_only","hardware_verified":False,"remote_execution":False}
 
+def sign_in(email, password, opener=None):
+    """Obtain a short-lived owner session in memory; no storage or logging."""
+    if not isinstance(email, str) or "@" not in email or len(email)>320:
+        raise ValueError("invalid_email")
+    if not isinstance(password, str) or not password or len(password)>4096:
+        raise ValueError("invalid_password")
+    req = Request(AUTH_URL, data=json.dumps({"email":email.strip(),"password":password}).encode(),
+                  headers={"apikey":PUBLISHABLE_KEY,"Content-Type":"application/json"}, method="POST")
+    client = opener or build_opener(NoRedirect())
+    with client.open(req,timeout=15) as response:
+        if response.status != 200:
+            raise ValueError("login_rejected")
+        raw = response.read(32769)
+        if len(raw)>32768:
+            raise ValueError("invalid_session")
+        payload = json.loads(raw)
+    if not isinstance(payload,dict):
+        raise ValueError("invalid_session")
+    token = payload.get("access_token")
+    if (not isinstance(token,str) or not token or len(token)>8192
+        or any(c.isspace() for c in token)
+        or str(payload.get("token_type","")).lower()!="bearer"):
+        raise ValueError("invalid_session")
+    return token
+
 def main():
     parser=argparse.ArgumentParser(description="KAIRÓS PC: conexión inicial, sin control remoto")
     parser.add_argument("--device-id",required=True)
@@ -54,8 +82,12 @@ def main():
         print("Conexión no iniciada: requiere Windows y autorización local expresa.")
         return 2
     try:
-        # Future local sign-in UI provides a short-lived owner session; never ask for this in chat.
-        token=getpass.getpass("Sesión temporal del propietario (solo local): ")
+        email=input("Correo del propietario: ").strip()
+        password=getpass.getpass("Contraseña (solo en este PC): ")
+        try:
+            token=sign_in(email,password)
+        finally:
+            del password
         print(json.dumps(heartbeat(args.device_id,token,args.enroll),ensure_ascii=False))
         return 0
     except Exception:
