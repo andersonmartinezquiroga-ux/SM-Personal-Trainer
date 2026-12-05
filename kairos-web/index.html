@@ -3373,22 +3373,37 @@ async function voiceSay(text,token){
  }
  voiceCall.speaking=true;voiceStatus("COMTROL responde…","Escucharé nuevamente cuando termine la respuesta.","speaking");
  await new Promise(resolve=>{
-  let done=false;
-  const finish=()=>{if(!done){done=true;resolve()}};
+  let done=false,timer=null;
+  const finish=()=>{
+   if(done)return;
+   done=true;
+   if(timer!==null)clearTimeout(timer);
+   if(voiceCall.currentSpeechFinish===finish)voiceCall.currentSpeechFinish=null;
+   resolve();
+  };
   try{
    speechSynthesis.cancel();
-   const utter=new SpeechSynthesisUtterance(String(text).slice(0,1800));
+   const spokenText=String(text).slice(0,1800);
+   const utter=new SpeechSynthesisUtterance(spokenText);
    utter.lang="es-CO";utter.rate=.97;utter.pitch=.94;
    const spanish=speechSynthesis.getVoices().filter(x=>(x.lang||"").toLowerCase().startsWith("es"));
    utter.voice=spanish.find(x=>x.voiceURI===voiceCall.voiceUri)||
      spanish.find(x=>/male|mascul|juan|jorge|pablo|diego/i.test(x.name))||spanish[0]||null;
    utter.onend=finish;utter.onerror=finish;
+   voiceCall.currentSpeechFinish=finish;
+   // Android may never deliver onend. Bound the wait using the spoken length.
+   timer=setTimeout(()=>{
+    if(done)return;
+    if(voiceCall.active&&voiceCall.token===token){
+     try{speechSynthesis.cancel()}catch{}
+     voiceStatus("Lectura interrumpida","La respuesta permanece en el chat. Se reanudará el micrófono si está autorizado.");
+    }
+    finish();
+   },Math.max(15000,Math.min(180000,10000+spokenText.length*150)));
    speechSynthesis.speak(utter);
-   // On some Android WebViews, synthesis reports success without ending: allow manual stop.
   }catch(e){finish()}
-  voiceCall.currentSpeechFinish=finish;
  });
- voiceCall.currentSpeechFinish=null;voiceCall.speaking=false;
+ if(voiceCall.token===token)voiceCall.speaking=false;
 }
 /* Honor the MODEL explicitly selected in chat during voice turns.
    Independent cloud requires fresh consent for EVERY question. Do not silently
