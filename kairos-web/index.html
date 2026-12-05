@@ -1313,7 +1313,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen3-1.7B Q4 (CPU, experimental; requiere más memoria). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1395,7 +1395,7 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
-const localCpuModelId="onnx-community/Qwen3-1.7B-ONNX";
+const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
 let localModelBackend="";
 function updateLocalModelStatus(message){
  const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
@@ -1463,7 +1463,7 @@ function initLocalBrowserModel(){
  if(cpu)cpu.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
-  if(!window.confirm("¿Descargar el modelo abierto Qwen3 1.7B para CPU (descarga de gran tamaño)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  if(!window.confirm("¿Descargar el modelo abierto Qwen3 0.6B para CPU (618 MB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
   localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
   updateLocalModelStatus("Preparando IA local por CPU…");
   try{
@@ -1473,7 +1473,7 @@ function initLocalBrowserModel(){
    hf.env.backends.onnx.wasm.numThreads=1;
    hf.env.backends.onnx.wasm.proxy=true;
    generator=await hf.pipeline("text-generation",localCpuModelId,{
-    device:"wasm",dtype:"q4",progress_callback:p=>{
+    device:"wasm",dtype:"int8",progress_callback:p=>{
      if(epoch!==localModelEpoch||!localModelLoading||localModelEngine)return;
      const n=Number(p?.progress);
      updateLocalModelStatus("Preparando CPU"+(Number.isFinite(n)?" · "+Math.round(Math.max(0,Math.min(100,n)))+" %":""));
