@@ -1534,7 +1534,7 @@ function initLocalBrowserModel(){
    const g=generator;
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
     // Preserve the tested general-inference prompt. Translation text is isolated from the slash command.
-    const isTranslation=messages[0]?.role==="system"&&messages[0]?.content.startsWith("Eres un traductor profesional.");
+    const isTranslation=messages[0]?.role==="system"&&/^(?:Eres un traductor profesional\.|You are a professional translator\.)/.test(messages[0]?.content||"");
     const turns=isTranslation?messages:messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
     const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
     const results=await g(prompt,{max_new_tokens:Math.min(224,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
@@ -1589,7 +1589,9 @@ async function askLocalBrowserModel(q,chat){
  const system=translation
   ?"Eres un traductor profesional. Traduce el texto al idioma solicitado según su significado habitual, no palabra por palabra. Escribe únicamente la traducción natural, sin etiquetas ni explicación."
   :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
- const context=history.slice(-4);
+ // Explicit short-answer questions are independent unless they refer to prior turns.
+ const shortIndependent=/\b(?:responde|contesta)\s+(?:brevemente|con una palabra|con un n[uú]mero|en una palabra)\b/i.test(q)&&! /\b(?:anterior|eso|ello|dicho|mencionado|esa respuesta)\b/i.test(q);
+ const context=shortIndependent?[]:history.slice(-4);
  // A detailed response must add information, not simply echo the question.
  const detailed=!translation&&/^\s*[¿¡]?\s*(?:expl[ií]ca(?:me)?|define|describe|qu[eé]\s+es|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve|por\s+qu[eé])\b/i.test(q)&&!/\b(?:una palabra|un n[uú]mero|solo el resultado|una frase)\b/i.test(q);
  const question=String(q).slice(0,700);
@@ -1633,7 +1635,7 @@ async function askLocalBrowserModel(q,chat){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
  if(malformedTranslation(text)&&target){
-  text=await generate([{role:"system",content:"You are a professional translator. Output only the translation, not the original text."},{role:"user",content:"Translate from Spanish to "+target+": "+JSON.stringify(explicitTranslation[2])}]);
+  text=await generate([{role:"system",content:"You are a professional translator. Output only the translation, not the original text."},{role:"user",content:"Translate the meaning of this Spanish expression into "+target+". Return only the natural equivalent, without quotes or explanation.\nSpanish: "+explicitTranslation[2]+"\n"+target+":"}]);
  }
  if(malformedTranslation(text))throw Error("El modelo local no produjo una traducción válida. Prueba otro modo autorizado.");
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
