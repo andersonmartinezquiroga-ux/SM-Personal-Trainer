@@ -41,6 +41,8 @@ jobs:
           java -cp build/policy-test com.sjm.kairos.mobile.AppWorkflowPolicySelfTest
           javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/ForegroundProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/ForegroundProofPolicySelfTest.java
           java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/NoticeSoundStatus.java app/src/test/java/com/sjm/kairos/mobile/NoticeSoundStatusSelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.NoticeSoundStatusSelfTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

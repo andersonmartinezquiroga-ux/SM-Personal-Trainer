@@ -84,6 +84,23 @@ public class MainActivity extends Activity {
         layout.addView(button("Ver último resultado de KAIRÓS", v -> showLastResultNearButton()));
         lastResultFeedback = text("Aquí aparecerá el último resultado justo debajo del botón. No envía órdenes nuevas.",17);
         layout.addView(lastResultFeedback);
+        TextView noticeFeedback=text("Compruebe los avisos sin emitir sonido ni enviar órdenes.",16);
+        layout.addView(button("COMPROBAR TONO Y AVISOS",v -> {
+            android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+            if(nm==null){noticeFeedback.setText("Estado de avisos no disponible.");return;}
+            try {
+                android.app.NotificationChannel normal=nm.getNotificationChannel("kairos_alert_1");
+                android.app.NotificationChannel silent=nm.getNotificationChannel("kairos_voice_silent_1");
+                String result=NoticeSoundStatus.describe(nm.areNotificationsEnabled(),
+                    normal==null?-1:normal.getImportance(),normal!=null&&normal.getSound()!=null,
+                    normal!=null&&normal.shouldVibrate(),
+                    silent==null?-1:silent.getImportance(),silent!=null&&silent.getSound()!=null,
+                    silent!=null&&silent.shouldVibrate());
+                noticeFeedback.setText(result);
+                noticeFeedback.announceForAccessibility(result);
+            } catch(RuntimeException ex){noticeFeedback.setText("No se pudo comprobar la configuración local.");}
+        }));
+        layout.addView(noticeFeedback);
         layout.addView(text("PRUEBA REAL · Pulsación de un botón propio",19));
         layout.addView(text("La prueba verifica Accesibilidad sin entrar en Gmail, bancos ni otras aplicaciones. Primero active KAIRÓS en Accesibilidad.",14));
         TextView tapFeedback = text("Prueba de pulsación pendiente",17);
