@@ -1313,7 +1313,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen2.5-1.5B (CPU, experimental; descarga aproximada de 1,8 GB). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen3-0.6B INT8 (CPU, experimental; pesos de 618 MB más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1395,7 +1395,7 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
-const localCpuModelId="onnx-community/Qwen2.5-1.5B-Instruct";
+const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
 let localModelBackend="";
 function updateLocalModelStatus(message){
  const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
@@ -1463,7 +1463,7 @@ function initLocalBrowserModel(){
  if(cpu)cpu.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
-  if(!window.confirm("¿Descargar el modelo abierto para CPU (aproximadamente 1,8 GB)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  if(!window.confirm("¿Descargar el modelo abierto Qwen3 para CPU (618 MB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
   localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
   updateLocalModelStatus("Preparando IA local por CPU…");
   try{
@@ -1473,7 +1473,7 @@ function initLocalBrowserModel(){
    hf.env.backends.onnx.wasm.numThreads=1;
    hf.env.backends.onnx.wasm.proxy=true;
    generator=await hf.pipeline("text-generation",localCpuModelId,{
-    device:"wasm",dtype:"q4",progress_callback:p=>{
+    device:"wasm",dtype:"int8",progress_callback:p=>{
      if(epoch!==localModelEpoch)return;
      const n=Number(p?.progress);
      updateLocalModelStatus("Preparando CPU"+(Number.isFinite(n)?" · "+Math.round(Math.max(0,Math.min(100,n)))+" %":""));
@@ -1482,9 +1482,13 @@ function initLocalBrowserModel(){
    if(epoch!==localModelEpoch){await generator.dispose();return}
    const g=generator;
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
-    const results=await g(messages,{max_new_tokens:Math.min(96,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.12,return_full_text:false});
+    const turns=messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
+    const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
+    const results=await g(prompt,{max_new_tokens:Math.min(128,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
     const generated=results?.[0]?.generated_text;
-    const answer=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
+    const raw=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
+    const answer=String(raw||"").replace(/<think>[\s\S]*?<\/think>/g,"").trim();
+    if(/<think>|<\/think>/.test(answer))throw Error("El modelo devolvió razonamiento incompleto; no se presenta como respuesta.");
     if(typeof answer!=="string"||!answer.trim())throw Error("La IA CPU no devolvió texto nuevo.");
     return {choices:[{message:{content:answer}}]};
    }}}};
