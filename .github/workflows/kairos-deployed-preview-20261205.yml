@@ -1,0 +1,57 @@
+name: KAIRÓS deployed preview Android emulation
+on:
+  push:
+    branches: [feature/kairos-local-cpu-20261204]
+    paths: ['.github/workflows/kairos-deployed-preview-20261205.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify deployed bytes and mobile interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://sjm-kairos-cerebro-2kqwu2jcs-sjm-pruebas.vercel.app
+          curl --fail --silent --show-error --location --max-time 30 "$url/" -o /tmp/kairos-deployed.html
+          cmp /tmp/kairos-deployed.html kairos-web/index.html
+          echo DEPLOYED_BYTES_MATCH_TESTED_SOURCE
+          mkdir -p /tmp/kairos-mobile
+          cd /tmp/kairos-mobile
+          npm init -y
+          npm install --no-audit --no-fund playwright@1.58.2
+          npx playwright install chromium
+          cat > check.mjs <<'EOF'
+          import {chromium,devices} from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-gpu']});
+          try{
+            const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:390,height:844}});
+            page.on('dialog',d=>d.accept());
+            await page.goto('https://sjm-kairos-cerebro-2kqwu2jcs-sjm-pruebas.vercel.app/');
+            await page.locator('#previewCode').fill('SJM-360-VISTA');
+            await page.locator('#previewButton').click();
+            await page.locator('#brainLocalMode').click();
+            await page.locator('#brainLoadCpu').click();
+            await page.waitForFunction(()=>/Modelo CPU cargado|No se pudo cargar IA CPU/.test(document.querySelector('#brainLocalStatus').textContent),{},{timeout:180000});
+            const status=await page.locator('#brainLocalStatus').innerText();
+            console.log('EMULATED_CPU_LOAD',status);
+            if(!status.startsWith('Modelo CPU cargado'))throw Error(status);
+            for(const [q,expected] of [['¿De qué color es el cielo despejado durante el día? Responde brevemente.',/azul/i],['¿Cuánto es dos más dos? Responde con un número.',/Resultado: 4/],['¿Qué animal doméstico ladra? Responde con una palabra.',/perro/i],['Calcula (17+5)*3',/Resultado: 66/],['Traduce al inglés la palabra gracias.',/thank/i]]){
+              const before=await page.locator('.message.assistant:not(.pending) .bubble').count();
+              await page.locator('#prompt').fill(q);
+              await page.locator('#send').click();
+              await page.waitForFunction(n=>document.querySelectorAll('.message.assistant:not(.pending) .bubble').length>n,before,{timeout:90000});
+              const answer=await page.locator('.message.assistant:not(.pending) .bubble').last().innerText();
+              if(!expected.test(answer))throw Error('Incorrect answer: '+answer);
+              console.log('EMULATED_ANSWER',q,answer);
+            }
+            console.log('DEPLOYED_ANDROID_EMULATION_PASS_NOT_PHYSICAL_DEVICE');
+          }finally{await browser.close()}
+          EOF
+          node check.mjs
