@@ -54,6 +54,9 @@ jobs:
             const voice=await page.evaluate(()=>globalThis.__kairosTest.voiceTurn('¿Cuánto es dos más dos?'));
             if(!/Resultado: 4/.test(voice.reply)||!voice.spoken.some(t=>/Resultado: 4/.test(t)))throw Error('Voice route failed: '+JSON.stringify(voice));
             console.log('VOICE_ROUTING_PASS_SIMULATED_AUDIO',JSON.stringify(voice));
+            const generatedVoice=await page.evaluate(()=>globalThis.__kairosTest.voiceTurn('¿De qué color es el cielo despejado durante el día? Responde brevemente.'));
+            if(!/\bazul\b/i.test(generatedVoice.reply)||!generatedVoice.spoken.some(t=>t===generatedVoice.reply))throw Error('Generative voice route failed: '+JSON.stringify(generatedVoice));
+            console.log('GENERATIVE_VOICE_ROUTING_PASS_SIMULATED_AUDIO',JSON.stringify(generatedVoice));
             const failures=[];
             for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.','Calcula (17+5)*3','Traduce al inglés la palabra gracias.','Traduce al inglés la frase buenos días.','¿Qué es la inteligencia artificial?','Explica cómo funciona un panel solar.']) {
               try {
