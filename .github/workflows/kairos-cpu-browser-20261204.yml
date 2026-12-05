@@ -50,7 +50,7 @@ jobs:
             const status=await page.locator('#brainLocalStatus').textContent();
             console.log('CPU_LOAD',status);
             if(!status.startsWith('Modelo CPU cargado'))throw Error(status);
-            for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.','Calcula (17+5)*3','Traduce al inglés la palabra gracias.','¿Qué es la inteligencia artificial?','Explica cómo funciona un panel solar.']) {
+            for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.','Calcula (17+5)*3','Traduce al inglés la palabra gracias.','Traduce al inglés la frase buenos días.','¿Qué es la inteligencia artificial?','Explica cómo funciona un panel solar.']) {
               const before=await page.locator('.message.assistant:not(.pending) .bubble').count();
               await page.locator('#prompt').fill(question);
               await page.locator('#send').click();
@@ -58,7 +58,7 @@ jobs:
               const answer=await page.locator('.message.assistant:not(.pending) .bubble').last().innerText();
               if(!answer.trim()||/no se pudo|error|no devolvió|consulta no disponible/i.test(answer))throw Error(answer);
               const isCalculation=question.includes('dos más dos')||question.startsWith('Calcula');
-              const expected=question.includes('cielo')?/\bazul\b/i:question.includes('dos más dos')?/\b4\b/:question.startsWith('Calcula')?/\b66\b/:question.includes('ladra')?/\bperro\b/i:question.includes('panel solar')?/(luz|radiaci[oó]n).*(electricidad|energ[ií]a)|(electricidad|energ[ií]a).*(luz|radiaci[oó]n)/is:question.includes('inteligencia artificial')?/(m[aá]quinas|computadoras?|sistemas?|algoritmos?|programas?).*(aprend|datos|tareas|resolver|decisiones)|(aprend|datos|tareas|resolver|decisiones).*(m[aá]quinas|computadoras?|sistemas?|algoritmos?|programas?)/is:/thank/i;
+              const expected=question.includes('cielo')?/\bazul\b/i:question.includes('dos más dos')?/\b4\b/:question.startsWith('Calcula')?/\b66\b/:question.includes('ladra')?/\bperro\b/i:question.includes('panel solar')?/(luz|radiaci[oó]n).*(electricidad|energ[ií]a)|(electricidad|energ[ií]a).*(luz|radiaci[oó]n)/is:question.includes('inteligencia artificial')?/(m[aá]quinas|computadoras?|sistemas?|algoritmos?|programas?).*(aprend|datos|tareas|resolver|decisiones)|(aprend|datos|tareas|resolver|decisiones).*(m[aá]quinas|computadoras?|sistemas?|algoritmos?|programas?)/is:question.includes('buenos días')?/good\s+morning/i:/thank/i;
               const note=await page.locator('.message.assistant:not(.pending) .note').last().innerText();
               if(isCalculation&&!note.includes('cálculo local verificado'))throw Error('Missing calculator provenance: '+note);
               if(!isCalculation&&!note.includes('IA local experimental'))throw Error('Missing model provenance: '+note);
