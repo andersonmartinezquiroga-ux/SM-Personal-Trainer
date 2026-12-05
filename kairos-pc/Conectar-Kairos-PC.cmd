@@ -2,8 +2,7 @@
 setlocal
 cd /d "%~dp0"
 if not defined LOCALAPPDATA goto missing
-set "mode="
-if not exist "%LOCALAPPDATA%\SJM\KairosPC\device-id.txt" set "mode=--enroll"
+set "mode=--enroll"
 echo KAIRÓS PC - Conexion de presencia, sin control remoto.
 choice /C SN /N /M "Autoriza conectar este PC a su cuenta SJM? [S/N] "
 if errorlevel 2 exit /b 2
