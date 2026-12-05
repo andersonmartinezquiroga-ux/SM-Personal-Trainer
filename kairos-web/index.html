@@ -1625,13 +1625,15 @@ async function askLocalBrowserModel(q,chat){
   }
  };
  const insufficient=a=>detailed&&(a.match(/[\p{L}\p{N}]+/gu)||[]).length<12;
- const malformedTranslation=a=>translation&&(!a.trim()||/^\s*\/|\/no_think\b|<think>|<\/think>/i.test(a));
+ const normalizeTranslation=s=>String(s||"").normalize("NFKC").toLocaleLowerCase("es").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const malformedTranslation=a=>translation&&(!a.trim()||/^\s*\/|\/no_think\b|<think>|<\/think>/i.test(a)||
+   (target&&target!=="Spanish"&&explicitTranslation&&normalizeTranslation(a)===normalizeTranslation(explicitTranslation[2])));
  let text=await generate(messages);
  if(insufficient(text)){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
  if(malformedTranslation(text)&&target){
-  text=await generate([{role:"system",content:system},{role:"user",content:"¿Cómo se dice "+JSON.stringify(explicitTranslation[2])+" en "+target+" de manera natural? Responde solo en "+target+"."}]);
+  text=await generate([{role:"system",content:"You are a professional translator. Output only the translation, not the original text."},{role:"user",content:"Translate from Spanish to "+target+": "+JSON.stringify(explicitTranslation[2])}]);
  }
  if(malformedTranslation(text))throw Error("El modelo local no produjo una traducción válida. Prueba otro modo autorizado.");
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
