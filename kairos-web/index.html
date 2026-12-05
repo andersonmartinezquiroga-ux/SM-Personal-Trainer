@@ -1504,7 +1504,7 @@ function initLocalBrowserModel(){
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
     const turns=messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
     const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
-    const results=await g(prompt,{max_new_tokens:Math.min(128,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
+    const results=await g(prompt,{max_new_tokens:Math.min(224,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
     const generated=results?.[0]?.generated_text;
     const raw=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
     const answer=String(raw||"").replace(/<think>[\s\S]*?<\/think>/g,"").trim();
@@ -1553,14 +1553,22 @@ async function askLocalBrowserModel(q,chat){
   ?"Traduce el texto al idioma solicitado. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
   :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
  const context=history.slice(-4);
+ // A detailed response must add information, not simply echo the question.
+ const detailed=!translation&&/^\s*[¿¡]?\s*(?:expl[ií]ca(?:me)?|define|describe|qu[eé]\s+es|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve|por\s+qu[eé])\b/i.test(q)&&!/\b(?:una palabra|un n[uú]mero|solo el resultado|una frase)\b/i.test(q);
+ const question=String(q).slice(0,700);
+ const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
   ...context,
-  {role:"user",content:String(q).slice(0,700)}
+  {role:"user",content:question+instruction}
  ];
- const result=await localModelEngine.chat.completions.create({messages,temperature:0.4,max_tokens:320});
- const text=String(result?.choices?.[0]?.message?.content||"").trim();
- if(!text)throw Error("El modelo local no devolvió una respuesta válida.");
+ const generate=async turns=>String((await localModelEngine.chat.completions.create({messages:turns,temperature:0.4,max_tokens:detailed?224:96}))?.choices?.[0]?.message?.content||"").trim();
+ const insufficient=a=>detailed&&(a.match(/[\p{L}\p{N}]+/gu)||[]).length<12;
+ let text=await generate(messages);
+ if(insufficient(text)){
+  text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
+ }
+ if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
  return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length,localBackend:localModelBackend};
 }
 
