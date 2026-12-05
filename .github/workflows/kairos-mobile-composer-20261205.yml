@@ -2,7 +2,7 @@ name: KAIRÓS mobile composer regression
 on:
   push:
     branches: [feature/kairos-local-cpu-20261204]
-    paths: ['.github/workflows/kairos-mobile-composer-20261205.yml']
+    paths: ['.github/workflows/kairos-mobile-composer-20261205.yml', 'kairos-web/index.html']
 permissions:
   contents: read
 jobs:
@@ -39,11 +39,13 @@ jobs:
             for(const height of [640,480,350]){
               await page.setViewportSize({width:360,height});
               for(const mode of ['brainMentorMode','brainLocalMode']){
+                await page.locator('.composer-controls-scroll').evaluate(e=>e.scrollTop=0);
                 await page.locator('#'+mode).click();
+                await page.waitForTimeout(250);
                 await page.locator('#cloudChatBackups').evaluate(e=>e.open=true);
                 const info=await page.evaluate(()=>{
                   const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
-                  return {height:innerHeight,prompt:rect('prompt'),send:rect('send'),tools:document.querySelector('.composer-controls-scroll').clientHeight,scroll:document.querySelector('.composer-controls-scroll').scrollHeight};
+                  return {height:innerHeight,prompt:rect('prompt'),send:rect('send'),visibility:getComputedStyle(document.getElementById('prompt')).visibility,display:getComputedStyle(document.getElementById('prompt')).display,tools:document.querySelector('.composer-controls-scroll').clientHeight,scroll:document.querySelector('.composer-controls-scroll').scrollHeight};
                 });
                 console.log('MOBILE_LAYOUT',height,mode,JSON.stringify(info));
                 if(info.prompt.height<32||info.prompt.width<60||info.prompt.top<0||info.prompt.bottom>info.height+1||info.send.bottom>info.height+1)throw Error('Composer clipped at '+height+' '+mode);
