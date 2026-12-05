@@ -39,6 +39,65 @@ jobs:
         working-directory: sjm-executor
         run: |
           python -m unittest -v test_executor_safety test_api_authorization test_applicant test_form_adapter test_submit_ypai test_pulse_ack test_workflow_engine.WorkflowTests
+      - name: Install Chromium for isolated browser test
+        run: python -m playwright install --with-deps chromium
+      - name: Verify authenticated browser execution and receipt (loopback only)
+        working-directory: sjm-executor
+        run: |
+          python - <<'PY'
+          import json, os, secrets, threading
+          from http.server import ThreadingHTTPServer
+          from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
+          from urllib.error import HTTPError
+          from unittest.mock import patch
+          from api_v2 import API
+          from test_form import H
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          # Synthetic per-run credential only. No production token, secret export or external endpoint.
+          token = secrets.token_hex(32)
+          with patch.dict(os.environ, {"EXECUTOR_TOKEN": "", "INSPECTOR_TOKEN": "",
+              "C360_DRAFT_ONLY_TOKEN": "", "SUBMISSION_TOKEN": "",
+              "SELF_TEST_TOKEN": token, "RUN_BOOT_DIAGNOSTIC": "0"}):
+              fixture = ThreadingHTTPServer(("127.0.0.1", 8765), H)
+              api = ThreadingHTTPServer(("127.0.0.1", 0), API)
+              threads = [threading.Thread(target=s.serve_forever, daemon=True) for s in (fixture, api)]
+              for t in threads:
+                  t.start()
+              opener = build_opener(ProxyHandler({}), NoRedirect())
+              def post(path, credential=None):
+                  headers = {"Content-Type": "application/json", "X-Request-ID": "ci-local-browser"}
+                  if credential:
+                      headers["Authorization"] = "Bearer " + credential
+                  request = Request(f"http://127.0.0.1:{api.server_port}" + path,
+                                    data=b"{}", headers=headers, method="POST")
+                  try:
+                      with opener.open(request, timeout=90) as response:
+                          return response.status, json.load(response)
+                  except HTTPError as error:
+                      return error.code, json.load(error)
+              try:
+                  assert post("/self-test")[0] == 401, "Unauthenticated self-test accepted"
+                  assert post("/self-test", "invalid")[0] == 401, "Invalid credential accepted"
+                  for path in ("/jobs/inspect", "/jobs/prepare", "/jobs/draft"):
+                      assert post(path, token)[0] == 401, "Self-test credential escaped scope"
+                  status, result = post("/self-test", token)
+                  assert status == 200, f"Self-test HTTP {status}"
+                  assert result["inspection_kind"] == "self_test"
+                  assert result["navigation"]["forms"] == 1
+                  assert result["navigation"]["submitted"] is False
+                  assert result["form"]["confirmation"] == "RECIBIDO"
+                  assert result["simulated_local_form_submission"] is True
+                  assert result["submitted"] is False and result["external_submission"] is False
+                  print("AUTHENTICATED_LOCAL_BROWSER_RECEIPT_PASS; external_submission=false")
+              finally:
+                  for s in (api, fixture):
+                      s.shutdown()
+                      s.server_close()
+          PY
       - name: Record non-submission evidence
         if: success()
         run: |
