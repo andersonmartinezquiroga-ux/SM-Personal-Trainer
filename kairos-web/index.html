@@ -1478,12 +1478,14 @@ function initLocalBrowserModel(){
  load.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(!navigator.gpu){updateLocalModelStatus("WebGPU no disponible; no se inició ninguna descarga.");return}
-  const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"}).catch(()=>null);
-  if(!adapter){updateLocalModelStatus("El dispositivo no permite ejecutar WebGPU ahora. No se descargó el modelo.");return}
-  if(!window.confirm("¿Descargar un modelo abierto de IA de varios cientos de MB? Puede consumir datos móviles, memoria y batería. Usa Wi-Fi y suficiente espacio. No hay cobro de ChatGPT, pero el rendimiento no está garantizado."))return;
   localModelLoading=true;const epoch=++localModelEpoch;
-  updateLocalModelStatus("Preparando módulo WebLLM… No cierres la pestaña si deseas completar la carga.");
+  updateLocalModelStatus("Comprobando disponibilidad de GPU…");
   try{
+   const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"}).catch(()=>null);
+   if(epoch!==localModelEpoch)return;
+   if(!adapter){updateLocalModelStatus("El dispositivo no permite ejecutar WebGPU ahora. No se descargó el modelo.");return}
+   if(!window.confirm("¿Descargar un modelo abierto de IA de varios cientos de MB? Puede consumir datos móviles, memoria y batería. Usa Wi-Fi y suficiente espacio. No hay cobro de ChatGPT, pero el rendimiento no está garantizado."))return;
+   updateLocalModelStatus("Preparando módulo WebLLM… No cierres la pestaña si deseas completar la carga.");
    // Import only on explicit click: normal COMTROL remains light and unchanged.
    const webllm=await import("https://esm.run/@mlc-ai/web-llm");
    if(epoch!==localModelEpoch)return;
