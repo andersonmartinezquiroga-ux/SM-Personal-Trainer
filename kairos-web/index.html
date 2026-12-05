@@ -1607,7 +1607,8 @@ async function askLocalBrowserModel(q,chat){
     $("chatToolsDisclosure").open=true;
     throw Error("La GPU falló. Activa CPU para volver a intentar");
    }
-   const safeTurns=turns.map(m=>m.role==="system"?{...m,content:translation?system:"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones."}:m);
+   const retryTurns=translation?[turns[0],turns[turns.length-1]]:turns;
+   const safeTurns=retryTurns.map(m=>m.role==="system"?{...m,content:translation?"Translate the user text into the requested target language. Output only the natural translation, without explanation.":"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones."}:m);
    return String((await localModelEngine.chat.completions.create({messages:safeTurns,temperature:0.4,max_tokens:detailed?224:96}))?.choices?.[0]?.message?.content||"").trim();
   }
  };
