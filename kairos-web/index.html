@@ -1262,6 +1262,23 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
  #chat{overflow:visible}
  #previewBanner{font-size:12px!important;padding:4px 8px!important}
 }
+
+/* Conversation-first layout. Settings only take space when deliberately expanded. */
+.chat-tools-disclosure{margin:0 0 5px;color:#bcd4e6}
+.chat-tools-disclosure>summary{cursor:pointer;font-size:12px!important;line-height:1.4;padding:5px 9px;border:1px solid #52677c;border-radius:9px;list-style-position:inside}
+.chat-tools-disclosure[open]>.composer-controls-scroll{margin-top:5px}
+@media(max-width:800px){
+ #previewBanner{font-size:11px!important;padding:4px 9px!important}
+ .composer-foot,#attachmentHelp{display:none!important}
+ .composer textarea{font-size:16px!important;line-height:1.35!important;padding:9px 2px!important}
+ #form{align-items:center}
+ .bubble{font-size:18px!important;line-height:1.45!important}
+ .message .tools{gap:4px}
+ .message .toolbtn{font-size:12px!important;padding:4px 7px}
+ .message .note{font-size:11px!important;line-height:1.35}
+ #messages{gap:12px;padding:12px}
+ .chat-tools-disclosure>summary{font-size:12px!important}
+}
 </style>
 </head>
 <body>
@@ -1313,9 +1330,9 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 <button type="button" id="menuFont">Aa &nbsp; Texto extra grande</button><button type="button" id="menuSettings">⚙ &nbsp; Configuración</button>
 </div></div>
 </header>
-<section id="chat"><div id="previewBanner" class="hidden" role="status" style="padding:11px 16px;background:#203c60;color:#e3effc;border-bottom:1px solid #729ac0;font-size:13px"><b>VISTA PREVIA:</b> sin datos privados ni IA en nube. IA local experimental si el dispositivo es compatible.</div><div id="messages"></div>
+<section id="chat"><div id="previewBanner" class="hidden" role="status" style="padding:11px 16px;background:#203c60;color:#e3effc;border-bottom:1px solid #729ac0;font-size:13px"><b>Vista previa</b> · Sin acceso privado ni IA en nube.</div><div id="messages"></div>
 <div class="composer-area"><div class="composer-inner">
-<div class="composer-controls-scroll" tabindex="0" aria-label="Configuración y herramientas de conversación; desplaza para ver más"><div class="brain-model-bar" id="brainModelBar" role="group" aria-label="Selecciona el tipo de conversación">
+<details id="chatToolsDisclosure" class="chat-tools-disclosure"><summary><span id="chatToolsSummary">Modo y herramientas · Supervisión</span></summary><div class="composer-controls-scroll" tabindex="0" aria-label="Configuración y herramientas de conversación; desplaza para ver más"><div class="brain-model-bar" id="brainModelBar" role="group" aria-label="Selecciona el tipo de conversación">
  <button id="brainMentorMode" type="button" class="brain-mode-choice selected" aria-pressed="true">◈ CONTROL · Supervisión</button>
  <button id="brainIndependentMode" type="button" class="brain-mode-choice" aria-pressed="false">✦ COMTROL · IA en nube</button>
  <button id="brainLocalMode" type="button" class="brain-mode-choice" aria-pressed="false">◉ COMTROL · IA local</button>
@@ -1362,7 +1379,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button id="cloudChatDelete" type="button" class="cloud-chat-delete">Eliminar respaldo de nube</button>
  </div>
  <p id="cloudChatStatus" role="status" aria-live="polite">Función disponible con tu sesión privada; no funciona en vista previa.</p>
-</details></div>
+</details></div></details>
 <div id="attachment" class="attachment-list hidden" aria-live="polite"></div>
 <div class="composer-anchor">
 <div class="attach-pop hidden" id="attachPanel" role="menu">
@@ -1376,7 +1393,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 <input id="photos" type="file" multiple accept="image/*" class="hidden" aria-label="Elegir fotografías">
 <input id="camera" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Tomar fotografía">
 <button id="attach" type="button" class="round attachment-trigger" aria-label="Agregar archivo o foto" aria-expanded="false">＋</button>
-<textarea id="prompt" rows="1" maxlength="700" placeholder="Pregunta lo que necesites…" aria-label="Mensaje a KAIRÓS"></textarea>
+<textarea id="prompt" rows="1" maxlength="700" placeholder="Escribe aquí…" aria-label="Mensaje a KAIRÓS"></textarea>
 <button id="mic" type="button" class="round" aria-label="Dictar mensaje por voz" title="Hablar y escribir automáticamente"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg></button><button id="keyboardChat" type="button" class="round" aria-label="Escribir mensaje con el teclado" title="Escribir con teclado"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10"/></svg></button><button id="callVoiceComposer" type="button" class="round voice-launch" aria-label="Iniciar modo voz, llamada manos libres" title="Hablar con COMTROL 360"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4m4-5v6"/></svg></button>
 <button id="send" type="submit" class="round primary" aria-label="Enviar mensaje">↑</button>
 </form></div>
@@ -1421,12 +1438,17 @@ let localModelSelected=false,localModelEngine=null,localModelLoading=false,local
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
 const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
 let localModelBackend="";
+function refreshChatToolsSummary(){
+ const el=$("chatToolsSummary");if(!el)return;
+ el.textContent="Modo y herramientas · "+(localModelSelected?(localModelLoading?"Cargando IA":localModelEngine?"IA local "+(localModelBackend==="wasm"?"CPU":"GPU")+" lista":"IA local sin cargar"):standaloneSelected?"IA en nube":"Supervisión");
+}
 function updateLocalModelStatus(message){
  const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
  if(status&&message)status.textContent=String(message);
  if(load)load.disabled=localModelLoading||!!localModelEngine;
  if(cpu)cpu.disabled=localModelLoading||!!localModelEngine;
  if(unload)unload.disabled=localModelLoading||!localModelEngine;
+ refreshChatToolsSummary();
 }
 async function releaseLocalModel(){
  localModelEpoch++;
@@ -1442,12 +1464,14 @@ function initLocalBrowserModel(){
  const check=$("brainCheckGpu"),load=$("brainLoadLocal"),unload=$("brainUnloadLocal");
  if(!check||!load||!unload)return;
  check.onclick=async()=>{
+  if(localModelEngine){updateLocalModelStatus("IA local activa ("+(localModelBackend==="wasm"?"CPU":"GPU")+"). Libera memoria antes de comprobar otro motor.");return}
+  if(localModelLoading)return;
   if(!navigator.gpu){updateLocalModelStatus("Este navegador no ofrece WebGPU. Puedes intentar el modo CPU sin tarjeta gráfica.");return}
   check.disabled=true;updateLocalModelStatus("Comprobando acceso a la tarjeta gráfica del dispositivo…");
   try{
    const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
    if(!adapter)throw Error("No hay GPU accesible mediante WebGPU. Prueba la opción CPU.");
-   updateLocalModelStatus("WebGPU disponible: compatibilidad preliminar, todavía sin cargar el modelo. Se necesitará internet para descargar archivos grandes.");
+   if(!localModelEngine&&!localModelLoading)updateLocalModelStatus("WebGPU disponible: compatibilidad preliminar. El modelo GPU aún no se ha probado.");
   }catch(e){updateLocalModelStatus("WebGPU no disponible o incompatible: "+String(e?.message||e).slice(0,160))}
   finally{check.disabled=false}
  };
@@ -1478,6 +1502,7 @@ function initLocalBrowserModel(){
    if(epoch!==localModelEpoch){try{await engine.unload?.()}catch{}return}
    localModelEngine=engine;localModelBackend="webgpu";
    updateLocalModelStatus("Modelo local cargado. Puedes escribir una pregunta en el chat sin enviarla a un proveedor de IA. Resultados experimentales; no se ejecutan herramientas.");
+   $("chatToolsDisclosure").open=false;
    $("mode").textContent="IA local experimental · sin nube generativa";
   }catch(e){
    updateLocalModelStatus("No se pudo cargar el modelo en este dispositivo: "+String(e?.message||e).slice(0,170)+". No se contrató ningún servicio.");
@@ -1518,6 +1543,7 @@ function initLocalBrowserModel(){
    }}}};
    localModelEngine=adapter;localModelBackend="wasm";generator=null;
    updateLocalModelStatus("Modelo CPU cargado. Las respuestas se generan localmente; aún falta comprobar calidad y velocidad.");
+   $("chatToolsDisclosure").open=false;
    $("mode").textContent="IA local CPU experimental";
   }catch(e){
    if(epoch===localModelEpoch)localModelLoading=false;
@@ -1589,6 +1615,7 @@ function updateStandaloneControls(){
  standaloneModelReady?"Modelo independiente configurado"+(standaloneName?" ("+standaloneName+")":"")+". Solo se enviará tu pregunta si autorizas esta consulta. No se envía el historial.":
  "Modelo independiente aún no configurado en el servidor. Usa CONTROL · Supervisión mientras conectamos el motor de IA.";
  if(!standaloneModelReady||preview){consent.checked=false;context.checked=false;}
+ refreshChatToolsSummary();
 }
 
 /* COMTROL · Respaldo privado voluntario de conversaciones v3.0
