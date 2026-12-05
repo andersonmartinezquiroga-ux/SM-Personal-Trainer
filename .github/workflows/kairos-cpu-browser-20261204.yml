@@ -31,7 +31,7 @@ jobs:
           const marker='start();\n</script></body></html>';
           if(!source.includes(marker))throw Error('Test injection anchor missing');
           // Instrument only the ephemeral localhost fixture, never deployed source.
-          const html=source.replace(marker,`globalThis.__kairosTest={simulateGpuFailure:async()=>{await releaseLocalModel();localModelEngine={unload:async()=>{},chat:{completions:{create:async()=>{throw Error("Failed to execute mapAsync on GPUBuffer: A valid external Instance reference no longer exists")}}}};localModelBackend="webgpu";updateLocalModelStatus("GPU simulated for failure test");},backend:()=>localModelBackend};\n`+marker);
+          const html=source.replace(marker,`globalThis.__kairosTest={simulateGpuFailure:async()=>{await releaseLocalModel();localModelEngine={unload:async()=>{},chat:{completions:{create:async()=>{throw Error("Failed to execute mapAsync on GPUBuffer: A valid external Instance reference no longer exists")}}}};localModelBackend="webgpu";updateLocalModelStatus("GPU simulated for failure test");},backend:()=>localModelBackend,voiceTurn:async q=>{const spoken=[];const original=voiceSay;const resume=voiceResumeSoon;voiceSay=async t=>{spoken.push(t)};voiceResumeSoon=()=>{};voiceCall.active=true;voiceCall.token++;voiceCall.busy=true;try{await voiceProcess(q);return {reply:voiceCall.lastResponse,spoken}}finally{voiceCall.active=false;voiceCall.busy=false;voiceSay=original;voiceResumeSoon=resume}}};\n`+marker);
           const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)});
           await new Promise(resolve=>server.listen(8765,'127.0.0.1',resolve));
           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-gpu']});
@@ -79,6 +79,10 @@ jobs:
             const backend=await page.evaluate(()=>globalThis.__kairosTest.backend());
             if(backend!=="wasm"||!/thank/i.test(recovered)||/consulta no disponible/i.test(recovered))throw Error('Fallback failed: '+backend+' '+recovered);
             console.log('SIMULATED_GPU_FAILURE_REAL_CPU_RECOVERY_PASS',JSON.stringify({backend,recovered}));
+            // Simulated recognized utterance; actual local response, mocked speech output.
+            const voice=await page.evaluate(()=>globalThis.__kairosTest.voiceTurn('¿Cuánto es dos más dos?'));
+            if(!/Resultado: 4/.test(voice.reply)||!voice.spoken.some(t=>/Resultado: 4/.test(t)))throw Error('Voice route failed: '+JSON.stringify(voice));
+            console.log('VOICE_ROUTING_PASS_SIMULATED_AUDIO',JSON.stringify(voice));
 
           } finally {await browser.close();server.close()}
           EOF
