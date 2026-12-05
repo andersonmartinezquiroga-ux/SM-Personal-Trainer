@@ -27,7 +27,11 @@ jobs:
           import { chromium } from 'playwright';
           import { createServer } from 'node:http';
           import { readFileSync } from 'node:fs';
-          const html=readFileSync('index.html');
+          const source=readFileSync('index.html','utf8');
+          const marker='start();\n</script></body></html>';
+          if(!source.includes(marker))throw Error('Test injection anchor missing');
+          // Instrument only the ephemeral localhost fixture, never deployed source.
+          const html=source.replace(marker,`globalThis.__kairosTest={simulateGpuFailure:async()=>{await releaseLocalModel();localModelEngine={unload:async()=>{},chat:{completions:{create:async()=>{throw Error("Failed to execute mapAsync on GPUBuffer: A valid external Instance reference no longer exists")}}}};localModelBackend="webgpu";updateLocalModelStatus("GPU simulated for failure test");},backend:()=>localModelBackend};\n`+marker);
           const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)});
           await new Promise(resolve=>server.listen(8765,'127.0.0.1',resolve));
           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-gpu']});
@@ -66,18 +70,13 @@ jobs:
             }
             console.log('REAL_BROWSER_WASM_AND_CALCULATOR_SMOKE_PASS');
             // Inject only the observed GPU error in the test browser; CPU fallback is genuine.
-            await page.evaluate(async()=>{
-              await releaseLocalModel();
-              localModelEngine={unload:async()=>{},chat:{completions:{create:async()=>{throw Error("Failed to execute mapAsync on GPUBuffer: A valid external Instance reference no longer exists")}}}};
-              localModelBackend="webgpu";
-              updateLocalModelStatus("GPU simulated for failure test");
-            });
+            await page.evaluate(()=>globalThis.__kairosTest.simulateGpuFailure());
             const beforeRecovery=await page.locator('.message.assistant:not(.pending) .bubble').count();
             await page.locator('#prompt').fill('Traduce al inglés la palabra gracias.');
             await page.locator('#send').click();
             await page.waitForFunction(n=>document.querySelectorAll('.message.assistant:not(.pending) .bubble').length>n,beforeRecovery,{timeout:240000});
             const recovered=await page.locator('.message.assistant:not(.pending) .bubble').last().innerText();
-            const backend=await page.evaluate(()=>localModelBackend);
+            const backend=await page.evaluate(()=>globalThis.__kairosTest.backend());
             if(backend!=="wasm"||!/thank/i.test(recovered)||/consulta no disponible/i.test(recovered))throw Error('Fallback failed: '+backend+' '+recovered);
             console.log('SIMULATED_GPU_FAILURE_REAL_CPU_RECOVERY_PASS',JSON.stringify({backend,recovered}));
 
