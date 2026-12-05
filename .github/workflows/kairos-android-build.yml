@@ -40,7 +40,7 @@ jobs:
           gradle=(root/'build.gradle').read_text()
           version=re.search(r"versionName\s+'([^']+)'",gradle).group(1)
           code=re.search(r"versionCode\s+(\d+)",gradle).group(1)
-          assert version=='0.3.44' and int(code)==47, (version,code)
+          assert version=='0.3.45' and int(code)==48, (version,code)
           files=[
               root/'src/main/java/com/sjm/kairos/mobile/MainActivity.java',
               root/'src/main/java/com/sjm/kairos/mobile/KairosAccessibility.java'
@@ -49,7 +49,7 @@ jobs:
               text=f.read_text()
               assert 'getPackageManager().getPackageInfo(getPackageName(),0).versionName' in text, f
               assert not re.search(r'\.put\("appVersion","[0-9.]+?"\)',text), f
-          assert 'VERSIÓN '+version in files[0].read_text()
+          assert 'VERSIÓN "+version+' in files[0].read_text()
           engine=(root/'src/main/java/com/sjm/kairos/mobile/AppWorkflowEngine.java').read_text()
           worker=files[1].read_text()
           assert 'safeClickableAncestor' in engine and 'foregroundRetries' in engine and 'actionRetries' in engine
@@ -117,6 +117,21 @@ jobs:
           java -cp build/policy-test com.sjm.kairos.mobile.LocalInteractionPolicySelfTest
           java -cp build/policy-test com.sjm.kairos.mobile.NavigationPolicySelfTest
           java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/NoticeSoundStatus.java app/src/test/java/com/sjm/kairos/mobile/NoticeSoundStatusSelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.NoticeSoundStatusSelfTest
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('app/src/main/java/com/sjm/kairos/mobile')
+          service=(src/'KairosAccessibility.java').read_text()
+          activity=(src/'MainActivity.java').read_text()
+          assert 'if(manager.getNotificationChannel(SILENT_ALERT_CHANNEL)==null)' in service
+          assert 'quiet.setSound(null,null)' in service and 'quiet.enableVibration(false)' in service
+          assert '.setOnlyAlertOnce(true)' in service and '.setVisibility(Notification.VISIBILITY_PRIVATE)' in service
+          assert '.setPublicVersion(' in service
+          assert 'Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS' in activity
+          assert 'Settings.EXTRA_APP_PACKAGE,getPackageName()' in activity
+          print('NOTICE_PRIVACY_AND_OWNER_SETTINGS_GUARDS_PASS')
+          PY
       - name: Obtener firma privada mediante GitHub OIDC y Render
         shell: bash
         run: |
@@ -168,7 +183,7 @@ jobs:
         run: rm -f release-signing.p12 build/signing-response.json
       - uses: actions/upload-artifact@v4
         with:
-          name: KairosMobile-release-APK-V0344
+          name: KairosMobile-release-APK-V0345
           path: kairos-mobile/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
@@ -179,12 +194,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='kairos-mobile-v0.3.44-supabase'
+          tag='kairos-mobile-v0.3.45-supabase'
           apk='app/build/outputs/apk/release/app-release.apk'
           test -s "$apk"
-          cp "$apk" 'app/build/outputs/apk/release/KAIROS-Movil-0.3.44-SUPABASE.apk'
+          cp "$apk" 'app/build/outputs/apk/release/KAIROS-Movil-0.3.45-SUPABASE.apk'
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Publicación de esta versión ya existente; no duplicar."
           else
-            gh release create "$tag"               'app/build/outputs/apk/release/KAIROS-Movil-0.3.44-SUPABASE.apk'               --repo "$GITHUB_REPOSITORY"               --target "$GITHUB_SHA"               --title 'KAIRÓS Móvil 0.3.44 · espera segura tras Enter'               --notes 'Versión 0.3.44 (versionCode 47): prueba única en página SJM exacta, verifica marcador inicial y marcador de desplazamiento. Validación física pendiente.'               --prerelease
+            gh release create "$tag"               'app/build/outputs/apk/release/KAIROS-Movil-0.3.45-SUPABASE.apk'               --repo "$GITHUB_REPOSITORY"               --target "$GITHUB_SHA"               --title 'KAIRÓS Móvil 0.3.45 · diagnóstico y privacidad de avisos'               --notes 'Versión 0.3.45 (versionCode 48): Conserva 0.3.44 y añade diagnóstico de avisos, ajustes nativos de tono y privacidad. Pruebas de laboratorio aprobadas; validación física pendiente.'               --prerelease
           fi

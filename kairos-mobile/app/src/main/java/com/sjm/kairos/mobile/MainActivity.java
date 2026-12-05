@@ -56,7 +56,10 @@ public class MainActivity extends Activity {
         layout.setPadding(24,38,24,24);
         scroll.addView(layout);
         layout.addView(text("KAIRÓS MÓVIL · SJM CONTROL 360",23));
-        layout.addView(text("VERSIÓN 0.3.44 · MOTOR DE ACCIONES",17));
+        String version;
+        try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch(Exception ex){version="no comprobada";}
+        layout.addView(text("VERSIÓN "+version+" · MOTOR DE ACCIONES",17));
         TextView immediateTapStatus=text("PRUEBA DE BOTÓN: aún no iniciada.",18);
         layout.addView(immediateTapStatus);
         layout.addView(text("Ejecutor privado para el Motorola. Motor de tareas en aplicaciones autorizadas: buscar, tocar, escribir, desplazarse y volver. Bloquea pagos, envíos, permisos, contraseñas y otras acciones sensibles.",16));
@@ -84,6 +87,25 @@ public class MainActivity extends Activity {
         layout.addView(button("Ver último resultado de KAIRÓS", v -> showLastResultNearButton()));
         lastResultFeedback = text("Aquí aparecerá el último resultado justo debajo del botón. No envía órdenes nuevas.",17);
         layout.addView(lastResultFeedback);
+        TextView noticeFeedback=text("Compruebe los avisos sin emitir sonido ni enviar órdenes.",16);
+        layout.addView(button("COMPROBAR TONO Y AVISOS",v -> {
+            android.app.NotificationManager nm=getSystemService(android.app.NotificationManager.class);
+            if(nm==null){noticeFeedback.setText("Estado de avisos no disponible.");return;}
+            try {
+                android.app.NotificationChannel normal=nm.getNotificationChannel("kairos_alert_1");
+                android.app.NotificationChannel silent=nm.getNotificationChannel("kairos_voice_silent_1");
+                String result=NoticeSoundStatus.describe(nm.areNotificationsEnabled(),
+                    normal==null?-1:normal.getImportance(),normal!=null&&normal.getSound()!=null,
+                    normal!=null&&normal.shouldVibrate(),
+                    silent==null?-1:silent.getImportance(),silent!=null&&silent.getSound()!=null,
+                    silent!=null&&silent.shouldVibrate());
+                noticeFeedback.setText(result);
+                noticeFeedback.announceForAccessibility(result);
+            } catch(RuntimeException ex){noticeFeedback.setText("No se pudo comprobar la configuración local.");}
+        }));
+        layout.addView(noticeFeedback);
+        layout.addView(button("AJUSTAR TONO NORMAL EN ANDROID",v -> openNoticeChannelSettings("kairos_alert_1")));
+        layout.addView(button("AJUSTAR AVISOS DURANTE CONVERSACIONES",v -> openNoticeChannelSettings("kairos_voice_silent_1")));
         layout.addView(text("PRUEBA REAL · Pulsación de un botón propio",19));
         layout.addView(text("La prueba verifica Accesibilidad sin entrar en Gmail, bancos ni otras aplicaciones. Primero active KAIRÓS en Accesibilidad.",14));
         TextView tapFeedback = text("Prueba de pulsación pendiente",17);
@@ -301,6 +323,18 @@ public class MainActivity extends Activity {
         );
         lastResultFeedback.setText(message);
         lastResultFeedback.announceForAccessibility(message);
+    }
+    /** Opens the native settings screen only after a local user tap; never changes settings. */
+    private void openNoticeChannelSettings(String channel){
+        if(!"kairos_alert_1".equals(channel)&&!"kairos_voice_silent_1".equals(channel))return;
+        try {
+            Intent intent=new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
+                .putExtra(Settings.EXTRA_CHANNEL_ID,channel);
+            startActivity(intent);
+        }catch(RuntimeException ex){
+            Toast.makeText(this,"Abra Ajustes de Android > Aplicaciones > KAIRÓS > Notificaciones.",Toast.LENGTH_LONG).show();
+        }
     }
     private void refreshLocalState() {
         if (status == null || localProof == null) return;
