@@ -1305,14 +1305,15 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
 </div>
 <div id="brainLocalControls" class="brain-local-controls hidden">
  <strong>IA local experimental · modelo abierto pequeño</strong>
- <p>Funciona dentro del navegador cuando el dispositivo admite WebGPU. La primera carga descarga archivos grandes y puede consumir batería, memoria y datos de internet. <strong>No equivale a ChatGPT.</strong></p>
+ <p>Funciona dentro del navegador por GPU compatible o por CPU (modo experimental más lento). La primera carga descarga archivos grandes y puede consumir batería, memoria y datos de internet. <strong>No equivale a ChatGPT.</strong></p>
  <div class="brain-local-actions">
   <button type="button" id="brainCheckGpu">Comprobar mi dispositivo</button>
   <button type="button" id="brainLoadLocal">Descargar e iniciar IA local</button>
+  <button type="button" id="brainLoadCpu">Descargar e iniciar IA por CPU</button>
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelo de prueba: SmolLM2-360M Instruct, de MLC/WebLLM. No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1394,16 +1395,19 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
+const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
+let localModelBackend="";
 function updateLocalModelStatus(message){
- const status=$("brainLocalStatus"),load=$("brainLoadLocal"),unload=$("brainUnloadLocal");
+ const status=$("brainLocalStatus"),load=$("brainLoadLocal"),cpu=$("brainLoadCpu"),unload=$("brainUnloadLocal");
  if(status&&message)status.textContent=String(message);
  if(load)load.disabled=localModelLoading||!!localModelEngine;
+ if(cpu)cpu.disabled=localModelLoading||!!localModelEngine;
  if(unload)unload.disabled=localModelLoading||!localModelEngine;
 }
 async function releaseLocalModel(){
  localModelEpoch++;
  localModelLoading=false;
- const engine=localModelEngine;localModelEngine=null;
+ const engine=localModelEngine;localModelEngine=null;localModelBackend="";
  if(engine){try{await engine.unload?.()}catch{}}
  updateLocalModelStatus("Modelo local descargado de memoria. Los archivos descargados pueden seguir en la caché del navegador.");
  updateStandaloneControls();
@@ -1414,11 +1418,11 @@ function initLocalBrowserModel(){
  const check=$("brainCheckGpu"),load=$("brainLoadLocal"),unload=$("brainUnloadLocal");
  if(!check||!load||!unload)return;
  check.onclick=async()=>{
-  if(!navigator.gpu){updateLocalModelStatus("Este navegador no ofrece WebGPU. El modelo local no puede cargarse aquí; no se descargó nada.");return}
+  if(!navigator.gpu){updateLocalModelStatus("Este navegador no ofrece WebGPU. Puedes intentar el modo CPU sin tarjeta gráfica.");return}
   check.disabled=true;updateLocalModelStatus("Comprobando acceso a la tarjeta gráfica del dispositivo…");
   try{
    const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
-   if(!adapter)throw Error("No hay una tarjeta gráfica accesible mediante WebGPU.");
+   if(!adapter)throw Error("No hay GPU accesible mediante WebGPU. Prueba la opción CPU.");
    updateLocalModelStatus("WebGPU disponible: compatibilidad preliminar, todavía sin cargar el modelo. Se necesitará internet para descargar archivos grandes.");
   }catch(e){updateLocalModelStatus("WebGPU no disponible o incompatible: "+String(e?.message||e).slice(0,160))}
   finally{check.disabled=false}
@@ -1448,17 +1452,71 @@ function initLocalBrowserModel(){
     }
    });
    if(epoch!==localModelEpoch){try{await engine.unload?.()}catch{}return}
-   localModelEngine=engine;
+   localModelEngine=engine;localModelBackend="webgpu";
    updateLocalModelStatus("Modelo local cargado. Puedes escribir una pregunta en el chat sin enviarla a un proveedor de IA. Resultados experimentales; no se ejecutan herramientas.");
    $("mode").textContent="IA local experimental · sin nube generativa";
   }catch(e){
    updateLocalModelStatus("No se pudo cargar el modelo en este dispositivo: "+String(e?.message||e).slice(0,170)+". No se contrató ningún servicio.");
   }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
  };
+ const cpu=$("brainLoadCpu");
+ if(cpu)cpu.onclick=async()=>{
+  if(localModelLoading||localModelEngine)return;
+  if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
+  if(!window.confirm("¿Descargar el modelo abierto Qwen3 0.6B para CPU (618 MB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
+  updateLocalModelStatus("Preparando IA local por CPU…");
+  try{
+   const hf=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+   if(epoch!==localModelEpoch)return;
+   hf.env.allowLocalModels=false;
+   hf.env.backends.onnx.wasm.numThreads=1;
+   hf.env.backends.onnx.wasm.proxy=true;
+   generator=await hf.pipeline("text-generation",localCpuModelId,{
+    device:"wasm",dtype:"int8",progress_callback:p=>{
+     if(epoch!==localModelEpoch||!localModelLoading||localModelEngine)return;
+     const n=Number(p?.progress);
+     updateLocalModelStatus("Preparando CPU"+(Number.isFinite(n)?" · "+Math.round(Math.max(0,Math.min(100,n)))+" %":""));
+    }
+   });
+   if(epoch!==localModelEpoch){await generator.dispose();return}
+   const g=generator;
+   const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
+    const turns=messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
+    const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
+    const results=await g(prompt,{max_new_tokens:Math.min(128,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
+    const generated=results?.[0]?.generated_text;
+    const raw=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
+    const answer=String(raw||"").replace(/<think>[\s\S]*?<\/think>/g,"").trim();
+    if(/<think>|<\/think>/.test(answer))throw Error("El modelo devolvió razonamiento incompleto; no se presenta como respuesta.");
+    if(typeof answer!=="string"||!answer.trim())throw Error("La IA CPU no devolvió texto nuevo.");
+    return {choices:[{message:{content:answer}}]};
+   }}}};
+   localModelEngine=adapter;localModelBackend="wasm";generator=null;
+   updateLocalModelStatus("Modelo CPU cargado. Las respuestas se generan localmente; aún falta comprobar calidad y velocidad.");
+   $("mode").textContent="IA local CPU experimental";
+  }catch(e){
+   if(epoch===localModelEpoch)localModelLoading=false;
+   if(generator){try{await generator.dispose()}catch{}}
+   if(epoch===localModelEpoch)updateLocalModelStatus("No se pudo cargar IA CPU: "+String(e?.message||e).slice(0,160)+". No se contrató ningún servicio.");
+  }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
+ };
  unload.onclick=()=>void releaseLocalModel();
- updateLocalModelStatus("IA local no cargada. Requiere WebGPU y descarga voluntaria.");
+ updateLocalModelStatus("IA local no cargada. Elige GPU o CPU; la descarga es voluntaria.");
+}
+// Deterministic math routing. Only complete, explicitly arithmetic requests are accepted.
+function tryLocalArithmetic(question){
+ const input=String(question||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ let s=input.replace(/^[¿¡]+/,"").replace(/^(?:cuanto es|cuanto da|calcula|calcular|resuelve|resultado de)\s+/,"").replace(/[?!.]+\s*(?:responde (?:brevemente|con un numero|solo con el resultado)\.?|$)/,"").trim();
+ const words={"cero":"0","uno":"1","una":"1","un":"1","dos":"2","tres":"3","cuatro":"4","cinco":"5","seis":"6","siete":"7","ocho":"8","nueve":"9","diez":"10","once":"11","doce":"12","trece":"13","catorce":"14","quince":"15","dieciseis":"16","diecisiete":"17","dieciocho":"18","diecinueve":"19","veinte":"20","treinta":"30","cuarenta":"40","cincuenta":"50","sesenta":"60","setenta":"70","ochenta":"80","noventa":"90","cien":"100","mil":"1000"};
+ s=s.replace(/\b(?:multiplicado por|multiplicada por|por)\b/g,"*").replace(/\b(?:dividido entre|dividido por|entre)\b/g,"/").replace(/\bmas\b/g,"+").replace(/\bmenos\b/g,"-").replace(/\b[a-z]+\b/g,w=>words[w]??w).trim();
+ // Do not merge adjacent number words or accept prose, dates or single values.
+ if(!/^[\d\s()+*/.%,-]+$/.test(s)||/\d\s+\d/.test(s)||!/[+*/%()-]/.test(s))return null;
+ if(!/^(?:cuanto es|cuanto da|calcula|calcular|resuelve|resultado de)\b/.test(input.replace(/^[¿¡]+/,""))&&!/^[\d\s()+*/.%,-]+$/.test(input))return null;
+ try{return {answer:"Resultado: "+new Intl.NumberFormat("es-CO",{maximumFractionDigits:10}).format(localCalculate(s))+"\nCálculo verificado por la calculadora local; no generado por el modelo de lenguaje.",mode:"local_calculation",ok:true,executedActions:0,externalProcessing:false,contextMessagesUsed:0}}catch{return null}
 }
 async function askLocalBrowserModel(q,chat){
+ const calculation=tryLocalArithmetic(q);if(calculation)return calculation;
  if(!localModelEngine)throw Error("Primero descarga y activa la IA local.");
  const history=[],records=Array.isArray(chat?.messages)?chat.messages:[];
  // Only prior local-model exchanges, never CONTROL reports, cloud sessions or secrets.
@@ -1469,15 +1527,21 @@ async function askLocalBrowserModel(q,chat){
      {role:"assistant",content:String(a.text||"").slice(0,450)});
   }
  }
+ // Explicit translation requests use their requested language, not the Spanish default.
+ const translation=/\b(?:traduce|traducir|traduzca|traducci[oó]n|translate)\b/i.test(q);
+ const system=translation
+  ?"Traduce el texto al idioma solicitado. Escribe solo la traducción. No uses internet ni herramientas, ni afirmes ejecutar acciones."
+  :localModelBackend==="wasm"?"Responde en español, de forma breve y correcta. Si no sabes, dilo. No tienes acceso a internet, datos privados ni herramientas. No afirmes haber ejecutado acciones.":"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360.";
+ const context=history.slice(-4);
  const messages=[
-  {role:"system",content:"Eres COMTROL 360 Local, asistente experimental de SJM. Responde en español claro. No afirmes navegar, verificar datos recientes, enviar mensajes, ejecutar tareas ni crear archivos. Si desconoces algo, dilo. Trabajas únicamente dentro de este dispositivo y no tienes acceso a datos privados de CONTROL 360."},
-  ...history.slice(-4),
+  {role:"system",content:system},
+  ...context,
   {role:"user",content:String(q).slice(0,700)}
  ];
  const result=await localModelEngine.chat.completions.create({messages,temperature:0.4,max_tokens:320});
  const text=String(result?.choices?.[0]?.message?.content||"").trim();
  if(!text)throw Error("El modelo local no devolvió una respuesta válida.");
- return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length};
+ return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:history.slice(-4).length,localBackend:localModelBackend};
 }
 
 function updateStandaloneControls(){
@@ -1915,7 +1979,7 @@ function welcome(){
  return home;
 }
 function decorate(target,value){const re=/https:\/\/[^\s<>"']+/g;let p=0;for(const m of value.matchAll(re)){target.append(document.createTextNode(value.slice(p,m.index)));try{const u=new URL(m[0]);const link=document.createElement("a");link.href=u.href;link.rel="noopener noreferrer";link.target="_blank";link.textContent=m[0];target.append(link)}catch{target.append(document.createTextNode(m[0]))}p=m.index+m[0].length}target.append(document.createTextNode(value.slice(p)))}
-function bubble(m,pending=false){const wrap=document.createElement("div");wrap.className="message "+m.role+(pending?" pending":"");if(m.role==="assistant"){const a=document.createElement("div");a.className="avatar";a.textContent="C";a.setAttribute("aria-label","COMTROL 360");wrap.append(a)}const b=document.createElement("div");b.className="msg-body";const text=document.createElement("div");text.className="bubble";decorate(text,m.text);b.append(text);if(!pending){const note=document.createElement("div");note.className="note";note.textContent=m.role==="assistant"?(m.mode==="demo"?"COMTROL 360 · demostración sin IA":m.mode==="supabase_live"?"COMTROL 360 · lectura técnica de Supabase":"COMTROL 360 · Mentor protegido"):"Tu consulta";b.append(note);const actions=document.createElement("div");actions.className="tools";const copy=document.createElement("button");copy.className="toolbtn";copy.textContent="Copiar";copy.onclick=async()=>{try{await navigator.clipboard.writeText(m.text);info("Texto copiado")}catch{info("No se pudo copiar")}};actions.append(copy);if(m.role==="user"){const edit=document.createElement("button");edit.className="toolbtn";edit.textContent="Editar";edit.onclick=()=>{$("prompt").value=m.text;grow();$("prompt").focus()};actions.append(edit)}else{const regen=document.createElement("button");regen.className="toolbtn";regen.textContent="Regenerar";regen.onclick=()=>{const c=active();const i=c?.messages.indexOf(m);const prev=c?.messages.slice(0,i).reverse().find(v=>v.role==="user");if(prev)sendMessage(prev.text)};actions.append(regen)}b.append(actions)}wrap.append(b);$("messages").append(wrap);$("messages").scrollTop=$("messages").scrollHeight;return wrap}
+function bubble(m,pending=false){const wrap=document.createElement("div");wrap.className="message "+m.role+(pending?" pending":"");if(m.role==="assistant"){const a=document.createElement("div");a.className="avatar";a.textContent="C";a.setAttribute("aria-label","COMTROL 360");wrap.append(a)}const b=document.createElement("div");b.className="msg-body";const text=document.createElement("div");text.className="bubble";decorate(text,m.text);b.append(text);if(!pending){const note=document.createElement("div");note.className="note";note.textContent=m.role==="assistant"?(m.mode==="local_calculation"?"COMTROL 360 · cálculo local verificado":m.mode==="local_browser_llm"?"COMTROL 360 · IA local experimental":m.mode==="demo"?"COMTROL 360 · demostración sin IA":m.mode==="supabase_live"?"COMTROL 360 · lectura técnica de Supabase":"COMTROL 360 · Mentor protegido"):"Tu consulta";b.append(note);const actions=document.createElement("div");actions.className="tools";const copy=document.createElement("button");copy.className="toolbtn";copy.textContent="Copiar";copy.onclick=async()=>{try{await navigator.clipboard.writeText(m.text);info("Texto copiado")}catch{info("No se pudo copiar")}};actions.append(copy);if(m.role==="user"){const edit=document.createElement("button");edit.className="toolbtn";edit.textContent="Editar";edit.onclick=()=>{$("prompt").value=m.text;grow();$("prompt").focus()};actions.append(edit)}else{const regen=document.createElement("button");regen.className="toolbtn";regen.textContent="Regenerar";regen.onclick=()=>{const c=active();const i=c?.messages.indexOf(m);const prev=c?.messages.slice(0,i).reverse().find(v=>v.role==="user");if(prev)sendMessage(prev.text)};actions.append(regen)}b.append(actions)}wrap.append(b);$("messages").append(wrap);$("messages").scrollTop=$("messages").scrollHeight;return wrap}
 function messagesRender(){const box=$("messages");box.replaceChildren();const c=active();if(!c||!c.messages.length)box.append(welcome());else for(const m of c.messages)bubble(m)}
 function show(id){closePanels();view=id;$("chat").classList.toggle("hidden",id!=="chat");$("module").classList.toggle("hidden",id==="chat");$("pageTitle").textContent=id==="chat"?"COMTROL 360":infos[id][0];$("pageSub").textContent=id==="chat"?"Conversación privada y supervisión":"Consulta y verificación de operaciones";for(const b of $("nav").querySelectorAll("[data-view]"))b.classList.toggle("active",b.dataset.view===id);if(id!=="chat")moduleRender(id);closeDrawer()}
 function heading(root,id){const k=document.createElement("div");k.className="eyebrow";k.textContent=["enterprise","builder","infra","research","creative","tasks","companies"].includes(id)?"COMTROL 360 · SJM EMPRESA 360 IA":"SJM HUMAN PERFORMANCE 360";const h=document.createElement("h1");h.textContent=infos[id][0];const p=document.createElement("p");p.className="intro";p.textContent=infos[id][1];root.append(k,h,p)}
@@ -3115,7 +3179,7 @@ try{const r=local?await askLocalBrowserModel(q,c):await api(independent?{
   action:"ask_independent",question:q,allow_external_processing:true,
   ...(useContext?{include_context:true,history:permittedHistory}:{})
  }:{action:"ask",question:q,allow_external_processing:false});
-pending.remove();lastAnswer=String(r.answer||"Sin respuesta");const msg={role:"assistant",text:lastAnswer,mode:r.mode||""};c.messages.push(msg);save();bubble(msg);$("mode").textContent=r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}
+pending.remove();lastAnswer=String(r.answer||"Sin respuesta");const msg={role:"assistant",text:lastAnswer,mode:r.mode||""};c.messages.push(msg);save();bubble(msg);$("mode").textContent=r.mode==="local_calculation"?"Calculadora local · sin IA ni nube":r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}
 catch(e){pending.remove();const m={role:"assistant",text:"Consulta no disponible: "+e.message+". No se ejecutó ninguna acción externa.",mode:"error"};c.messages.push(m);save();bubble(m);connection(false,"Error de consulta")}
 finally{busy=false;$("send").disabled=false;historyRender()}}
 async function readLive(instruction){
@@ -3522,7 +3586,7 @@ $("loginForm").onsubmit=e=>{e.preventDefault();loginWithPassword()};
 $("previewButton").onclick=previewLogin;$("previewCode").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();previewLogin()}};
 document.addEventListener("click",e=>{if(!e.target.closest(".top-workspace,.top-more,.composer-anchor"))closePanels()});
 document.addEventListener("visibilitychange",voiceVisibility);
-if("speechSynthesis" in window)try{speechSynthesis.addEventListener("voiceschanged",()=>{if(!$("#voiceScreen").classList.contains("hidden"))voiceReadOptions()})}catch{}
+if("speechSynthesis" in window)try{speechSynthesis.addEventListener("voiceschanged",()=>{if($("voiceScreen")&&!$("voiceScreen").classList.contains("hidden"))voiceReadOptions()})}catch{}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closePanels();closeDrawer()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.body.classList.add("drawer");$("menu").setAttribute("aria-expanded","true");$("search").focus()}});
 }
 async function start(){navBuild();events();initWritingModes();initBrainSelector();initLocalBrowserModel();initIndependentTools();initCloudChatBackups();applyFontSizePreference();try{const mod=await import("https://esm.sh/@supabase/supabase-js@2.76.1");sb=mod.createClient(BASE,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});await signedIn();sb.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){session=null;authorized=false;$("layout").classList.add("hidden");$("auth").classList.remove("hidden")}})}catch(e){authInfo("No se pudo cargar Supabase. Abre Chrome con internet: "+String(e.message||e).slice(0,100))}}
