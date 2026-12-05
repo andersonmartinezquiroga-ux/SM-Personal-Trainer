@@ -16,7 +16,7 @@ jobs:
           python-version: '3.11'
       - name: Run offline Windows tests
         working-directory: kairos-pc
-        run: python -m unittest -v test_pc_heartbeat
+        run: python -m unittest -v test_pc_heartbeat test_pc_signin
   edge-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
