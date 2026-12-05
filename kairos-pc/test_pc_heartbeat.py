@@ -1,6 +1,8 @@
 import json, unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import Mock, MagicMock
-from pc_heartbeat import heartbeat, NoRedirect, URL, sign_in, AUTH_URL, PUBLISHABLE_KEY
+from pc_heartbeat import heartbeat, NoRedirect, URL, sign_in, AUTH_URL, PUBLISHABLE_KEY, local_device_id
 
 DEVICE="7b0f4090-063d-4a33-a1bb-88cb9d392bb2"
 
@@ -77,3 +79,29 @@ class LocalLoginTests(unittest.TestCase):
     def test_http_failure(self):
         with self.assertRaises(ValueError):
             sign_in("owner@example.invalid","synthetic",self.fixture({},401))
+
+
+class LocalDeviceTests(unittest.TestCase):
+    def test_enrollment_persists_only_uuid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"local"
+            value=local_device_id(path,True)
+            self.assertEqual(value,local_device_id(path,True))
+            self.assertEqual(value,local_device_id(path,False))
+            self.assertEqual(list(path.iterdir()),[path/"device-id.txt"])
+            self.assertEqual((path/"device-id.txt").read_text(),value)
+
+    def test_no_enrollment_without_consent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"local"
+            with self.assertRaises(FileNotFoundError):
+                local_device_id(path,False)
+            self.assertFalse(path.exists())
+
+    def test_corrupt_id_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"device-id.txt"
+            path.write_text("bad")
+            with self.assertRaises(ValueError):
+                local_device_id(path.parent,True)
+            self.assertEqual(path.read_text(),"bad")
