@@ -1349,12 +1349,12 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
  <p>Funciona dentro del navegador por GPU compatible o por CPU (modo experimental más lento). La primera carga descarga archivos grandes y puede consumir batería, memoria y datos de internet. <strong>No equivale a ChatGPT.</strong></p>
  <div class="brain-local-actions">
   <button type="button" id="brainCheckGpu">Comprobar mi dispositivo</button>
-  <button type="button" id="brainLoadLocal">Descargar e iniciar IA local</button>
+  <button type="button" id="brainLoadLocal">Probar aceleración GPU</button>
   <button type="button" id="brainLoadCpu">Descargar e iniciar IA por CPU</button>
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: SmolLM2-360M (GPU) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
+ <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar usa el botón de dictado; la llamada manos libres sigue asociada a CONTROL.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1435,7 +1435,7 @@ const BASE="https://dfqjwlsgqetyxdrsuviy.supabase.co",KEY="sb_publishable_P2OnnQ
 const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
-const localModelId="SmolLM2-360M-Instruct-q4f32_1-MLC";
+const localModelId="Qwen3-0.6B-q4f16_1-MLC";
 const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
 let localModelBackend="";
 function refreshChatToolsSummary(){
@@ -1500,12 +1500,12 @@ function initLocalBrowserModel(){
     }
    });
    if(epoch!==localModelEpoch){try{await engine.unload?.()}catch{}return}
-   localModelEngine=engine;localModelBackend="webgpu";
+   localModelEngine={unload:()=>engine.unload(),chat:{completions:{create:async opts=>{const messages=opts.messages.map((m,i)=>i===opts.messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);const result=await engine.chat.completions.create({...opts,messages,temperature:0, max_tokens:Math.min(224,opts.max_tokens||96)});const raw=String(result?.choices?.[0]?.message?.content||"");const answer=raw.replace(/<think>[\s\S]*?<\/think>/g,"").trim();if(!answer||/<think>|<\/think>/.test(answer))throw Error("Respuesta GPU incompleta");return {choices:[{message:{content:answer}}]};}}}};localModelBackend="webgpu";
    updateLocalModelStatus("Modelo local cargado. Puedes escribir una pregunta en el chat sin enviarla a un proveedor de IA. Resultados experimentales; no se ejecutan herramientas.");
    $("chatToolsDisclosure").open=false;
    $("mode").textContent="IA local experimental · sin nube generativa";
   }catch(e){
-   updateLocalModelStatus("No se pudo cargar el modelo en este dispositivo: "+String(e?.message||e).slice(0,170)+". No se contrató ningún servicio.");
+   if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus("GPU no disponible para este modelo: "+String(e?.message||e).slice(0,120)+". Selecciona CPU para conservar el funcionamiento comprobado.");}
   }finally{if(epoch===localModelEpoch){localModelLoading=false;updateLocalModelStatus()}}
  };
  const cpu=$("brainLoadCpu");
