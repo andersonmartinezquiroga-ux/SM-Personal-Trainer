@@ -59,5 +59,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Compilar fuente Android sin instalar
-        run: gradle --no-daemon :app:compileDebugJavaWithJavac
+      - name: Regression suite against installed release
+        shell: bash
+        run: |
+          mkdir -p build/policy-test
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/OwnedScrollFixturePolicy.java app/src/test/java/com/sjm/kairos/mobile/OwnedScrollFixturePolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/PublicSearchProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/PublicSearchProofPolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/OwnedDiagnosticControlPolicy.java app/src/test/java/com/sjm/kairos/mobile/OwnedDiagnosticControlPolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/OwnNotificationProof.java app/src/test/java/com/sjm/kairos/mobile/OwnNotificationProofSelfTest.java app/src/main/java/com/sjm/kairos/mobile/OwnedDiagnosticProof.java app/src/test/java/com/sjm/kairos/mobile/OwnedDiagnosticProofSelfTest.java app/src/main/java/com/sjm/kairos/mobile/OwnedUrlProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/OwnedUrlProofPolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/VoiceActionPolicy.java app/src/test/java/com/sjm/kairos/mobile/VoiceActionPolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/SjmNavigationPolicy.java app/src/main/java/com/sjm/kairos/mobile/ForegroundProofPolicy.java app/src/main/java/com/sjm/kairos/mobile/LocalInteractionPolicy.java app/src/main/java/com/sjm/kairos/mobile/AppWorkflowPolicy.java app/src/test/java/com/sjm/kairos/mobile/AppWorkflowPolicySelfTest.java app/src/main/java/com/sjm/kairos/mobile/LastResultText.java app/src/test/java/com/sjm/kairos/mobile/LastResultTextSelfTest.java app/src/test/java/com/sjm/kairos/mobile/NavigationPolicySelfTest.java app/src/test/java/com/sjm/kairos/mobile/ForegroundProofPolicySelfTest.java app/src/test/java/com/sjm/kairos/mobile/LocalInteractionPolicySelfTest.java
+          javac -d build/policy-test app/src/main/java/com/sjm/kairos/mobile/ScrollProofPolicy.java app/src/test/java/com/sjm/kairos/mobile/ScrollProofPolicySelfTest.java
+          java -cp build/policy-test com.sjm.kairos.mobile.OwnedDiagnosticProofSelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.OwnedDiagnosticControlPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.OwnNotificationProofSelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.OwnedScrollFixturePolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.PublicSearchProofPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.OwnedUrlProofPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.ScrollProofPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.VoiceActionPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.LastResultTextSelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.AppWorkflowPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.LocalInteractionPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.NavigationPolicySelfTest
+          java -cp build/policy-test com.sjm.kairos.mobile.ForegroundProofPolicySelfTest
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle=Path('app/build.gradle').read_text()
+          activity=Path('app/src/main/java/com/sjm/kairos/mobile/MainActivity.java').read_text()
+          assert 'versionCode 48' in gradle and "versionName '0.3.45'" in gradle
+          assert 'VERSIÓN "+version+' in activity
+          assert 'getPackageManager().getPackageInfo(getPackageName(),0).versionName' in activity
+          print('ANDROID_CANDIDATE_VERSION_0345_PASS')
+          PY
+      - name: Compilar candidato de laboratorio sin instalar ni publicar
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Inspect candidate package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -Vr | head -n 1)"
+          "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 1 > build/candidate-package.txt
+          cat build/candidate-package.txt
+          grep -q "name='com.sjm.kairos.mobile' versionCode='48' versionName='0.3.45'" build/candidate-package.txt
+          echo ANDROID_CANDIDATE_PACKAGE_METADATA_PASS
+

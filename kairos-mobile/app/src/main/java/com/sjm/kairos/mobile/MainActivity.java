@@ -56,7 +56,10 @@ public class MainActivity extends Activity {
         layout.setPadding(24,38,24,24);
         scroll.addView(layout);
         layout.addView(text("KAIRÓS MÓVIL · SJM CONTROL 360",23));
-        layout.addView(text("VERSIÓN 0.3.43 · MOTOR DE ACCIONES",17));
+        String version;
+        try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch(Exception ex){version="no comprobada";}
+        layout.addView(text("VERSIÓN "+version+" · MOTOR DE ACCIONES",17));
         TextView immediateTapStatus=text("PRUEBA DE BOTÓN: aún no iniciada.",18);
         layout.addView(immediateTapStatus);
         layout.addView(text("Ejecutor privado para el Motorola. Motor de tareas en aplicaciones autorizadas: buscar, tocar, escribir, desplazarse y volver. Bloquea pagos, envíos, permisos, contraseñas y otras acciones sensibles.",16));
