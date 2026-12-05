@@ -39,10 +39,11 @@ jobs:
             await page.waitForTimeout(3500);
             await page.locator('#previewCode').fill('SJM-360-VISTA');
             await page.locator('#previewButton').click();
+            await page.locator('#chatToolsDisclosure > summary').click();
             await page.locator('#brainLocalMode').click();
             await page.locator('#brainLoadCpu').click();
             await page.waitForFunction(()=>/Modelo CPU cargado|No se pudo cargar IA CPU/.test(document.querySelector('#brainLocalStatus').textContent),{},{timeout:180000});
-            const status=await page.locator('#brainLocalStatus').innerText();
+            const status=await page.locator('#brainLocalStatus').textContent();
             console.log('CPU_LOAD',status);
             if(!status.startsWith('Modelo CPU cargado'))throw Error(status);
             for(const question of ['¿De qué color es el cielo despejado durante el día? Responde brevemente.','¿Cuánto es dos más dos? Responde con un número.','¿Qué animal doméstico ladra? Responde con una palabra.','Calcula (17+5)*3','Traduce al inglés la palabra gracias.','¿Qué es la inteligencia artificial?','Explica cómo funciona un panel solar.']) {
