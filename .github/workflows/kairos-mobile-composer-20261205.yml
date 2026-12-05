@@ -1,0 +1,58 @@
+name: KAIRÓS mobile composer regression
+on:
+  push:
+    branches: [feature/kairos-local-cpu-20261204]
+    paths: ['.github/workflows/kairos-mobile-composer-20261205.yml']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test composer visibility at phone and reduced keyboard viewport
+        shell: bash
+        run: |
+          mkdir -p /tmp/kairos-layout
+          cd /tmp/kairos-layout
+          npm init -y
+          npm install --no-audit --no-fund playwright@1.58.2
+          npx playwright install chromium
+          cp "$GITHUB_WORKSPACE/kairos-web/index.html" .
+          cat > check.mjs <<'EOF'
+          import {chromium} from 'playwright';
+          import {createServer} from 'node:http';
+          import {readFileSync} from 'node:fs';
+          const html=readFileSync('index.html');
+          const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)});
+          await new Promise(resolve=>server.listen(8765,'127.0.0.1',resolve));
+          const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-gpu']});
+          try {
+            const page=await browser.newPage({viewport:{width:360,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+            await page.goto('http://127.0.0.1:8765/');
+            await page.locator('#previewCode').fill('SJM-360-VISTA');
+            await page.locator('#previewButton').click();
+            for(const height of [640,480,350]){
+              await page.setViewportSize({width:360,height});
+              for(const mode of ['brainMentorMode','brainLocalMode']){
+                await page.locator('#'+mode).click();
+                await page.locator('#cloudChatBackups').evaluate(e=>e.open=true);
+                const info=await page.evaluate(()=>{
+                  const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+                  return {height:innerHeight,prompt:rect('prompt'),send:rect('send'),tools:document.querySelector('.composer-controls-scroll').clientHeight,scroll:document.querySelector('.composer-controls-scroll').scrollHeight};
+                });
+                console.log('MOBILE_LAYOUT',height,mode,JSON.stringify(info));
+                if(info.prompt.height<32||info.prompt.width<60||info.prompt.top<0||info.prompt.bottom>info.height+1||info.send.bottom>info.height+1)throw Error('Composer clipped at '+height+' '+mode);
+                await page.locator('#prompt').fill('Prueba de escritura');
+                if(await page.locator('#prompt').inputValue()!=='Prueba de escritura')throw Error('Cannot type');
+                await page.locator('#prompt').fill('');
+              }
+            }
+            console.log('MOBILE_COMPOSER_REGRESSION_PASS_EMULATED_ONLY');
+          }finally{await browser.close();server.close()}
+          EOF
+          node check.mjs
