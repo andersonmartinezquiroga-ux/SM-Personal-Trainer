@@ -1,14 +1,14 @@
 import json, unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, MagicMock
 from pc_heartbeat import heartbeat, NoRedirect, URL
 
 DEVICE="7b0f4090-063d-4a33-a1bb-88cb9d392bb2"
 
 class HeartbeatTests(unittest.TestCase):
     def fixture(self, **changes):
-        data={"ok":True,"device_id":DEVICE,"scope":"heartbeat_only","last_seen_at":"test-only",
+        data={"ok":True,"device_id":DEVICE,"scope":"heartbeat_only","last_seen_at":"2026-12-05T19:14:00Z",
               "hardware_verified":False,"remote_execution":False,**changes}
-        opener=Mock()
+        opener=MagicMock()
         response=opener.open.return_value.__enter__.return_value
         response.status=200
         response.read.return_value=json.dumps(data).encode()
@@ -28,7 +28,7 @@ class HeartbeatTests(unittest.TestCase):
 
     def test_untrusted_ack_fails_closed(self):
         for change in ({"remote_execution":True},{"hardware_verified":True},{"device_id":"other"},
-                       {"ok":False},{"scope":"shell"},{"last_seen_at":None}):
+                       {"ok":False},{"scope":"shell"},{"last_seen_at":None},{"last_seen_at":123},{"last_seen_at":"bad timestamp"}):
             with self.subTest(change=change),self.assertRaises(ValueError):
                 heartbeat(DEVICE,"synthetic-token",False,self.fixture(**change))
 

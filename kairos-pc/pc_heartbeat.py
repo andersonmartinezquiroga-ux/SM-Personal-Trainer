@@ -1,5 +1,6 @@
 """KAIRÓS PC: opt-in, one-shot heartbeat. No remote execution or credential persistence."""
 import argparse
+from datetime import datetime
 import getpass
 import json
 import sys
@@ -28,10 +29,18 @@ def heartbeat(device_id, token, enroll, opener=None):
         if response.status != 200:
             raise ValueError("heartbeat_rejected")
         payload = json.loads(response.read(4096))
+    if not isinstance(payload, dict):
+        raise ValueError("invalid_receipt")
     if (payload.get("ok") is not True or payload.get("device_id")!=device_id
         or payload.get("scope")!="heartbeat_only" or payload.get("remote_execution") is not False
-        or payload.get("hardware_verified") is not False or not payload.get("last_seen_at")):
+        or payload.get("hardware_verified") is not False or not isinstance(payload.get("last_seen_at"),str)):
         raise ValueError("invalid_receipt")
+    try:
+        timestamp=datetime.fromisoformat(payload["last_seen_at"].replace("Z","+00:00"))
+        if timestamp.tzinfo is None:
+            raise ValueError("timezone_required")
+    except ValueError as exc:
+        raise ValueError("invalid_receipt") from exc
     return {"connected":True,"device_id":device_id,"last_seen_at":payload["last_seen_at"],
             "scope":"heartbeat_only","hardware_verified":False,"remote_execution":False}
 

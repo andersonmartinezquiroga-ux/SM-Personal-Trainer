@@ -17,3 +17,13 @@ jobs:
       - name: Run offline Windows tests
         working-directory: kairos-pc
         run: python -m unittest -v test_pc_heartbeat
+  edge-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Edge authentication and response contract without network
+        run: node --experimental-strip-types --test kairos-pc/edge/handler.test.mjs
