@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {suite,evaluateSpecialists} from './specialist-benchmark.mjs';
+test('ten distinct specialists',()=>assert.equal(new Set(suite.map(c=>c.role)).size,10));
+test('correct fixture',async()=>{let i=0;const r=await evaluateSpecialists(async()=>{const c=suite[i++];return {status:'ok',text:c.expected,roles:[c.role]}});assert.equal(r.passed,10);assert.equal(r.routed,10);assert.equal(r.mode,'simulated');assert.equal(r.certifiesGeneralCapability,false)});
+test('wrong answers and wrong routes',async()=>{const r=await evaluateSpecialists(async()=>({status:'ok',text:'incorrecto',roles:[]}));assert.equal(r.passed,0);assert.equal(r.routed,0)});
+test('routing separate from correctness',async()=>{let i=0;const r=await evaluateSpecialists(async()=>({status:'ok',text:suite[i++].expected,roles:[]}));assert.equal(r.passed,10);assert.equal(r.routed,0)});
+test('unavailable and exceptions',async()=>{let i=0;const r=await evaluateSpecialists(async()=>{if(i++%2)throw Error('offline');return {status:'unavailable'}});assert.ok(r.results.every(x=>x.status==='error'));assert.equal(r.total,10)});
+test('normalizes Spanish and punctuation',async()=>{let i=0;const r=await evaluateSpecialists(async()=>({status:'ok',text:' '+suite[i++].expected.toLowerCase()+'. '}));assert.equal(r.passed,10)});
+test('tracks elapsed time',async()=>{let t=0;const r=await evaluateSpecialists(async()=>null,{now:()=>t+=15});assert.ok(r.results.every(x=>x.ms===15))});
+test('invalid mode rejected',async()=>assert.rejects(evaluateSpecialists(async()=>null,{mode:'unknown'})));
