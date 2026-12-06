@@ -3145,9 +3145,21 @@ function connection(ok,message){$("status").className="status "+(ok?"ok":"bad");
 async function api(body,url=ENDPOINT){if(!session?.access_token)throw Error("Inicia sesión");const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),26000);try{const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+session.access_token,"apikey":KEY},body:JSON.stringify(body),signal:ctrl.signal});const d=await r.json().catch(()=>({ok:false,error:"Respuesta inválida"}));if(!r.ok||d.ok!==true)throw Error(String(d.error||"Servidor no disponible")+" ("+r.status+")");return d}finally{clearTimeout(timer)}}
 async function checkStatus(){if(preview){connection(false,"Vista previa");return false}if(!session)return false;if(checking)return authorized;checking=true;connection(false,"Verificando…");try{const r=await api({action:"status"});authorized=true;standaloneModelReady=r.independent_model_configured===true;standaloneName=String(r.independent_model_name||"").slice(0,80);updateStandaloneControls();connection(true,r.cloud_model_configured?"Mentor + nube":"Mentor activo");$("mode").textContent=r.cloud_model_configured?"Nube configurada · consentimiento requerido":"Mentor guiado · IA generativa no conectada";if(view!=="chat")moduleRender(view);return true}catch(e){authorized=false;connection(false,"Sin verificar");info("Conexión o permisos: "+e.message);return false}finally{checking=false}}
 function grow(){const t=$("prompt");t.style.height="auto";t.style.height=Math.min(155,t.scrollHeight)+"px"}
+function isCentralSiga(q){return ["SIGA","CONTROL SIGA","SIGA TODOS LOS RADARES","CONTROL, SIGA TODOS LOS RADARES"].includes(String(q||"").trim().replace(/\s+/g," ").toUpperCase())}
+async function sendCentralSiga(q){
+ if(preview||!authorized||!session?.access_token||!sb)throw Error("Se requiere la sesión autorizada del titular");
+ const {data,error}=await sb.rpc("sjm_kairos_owner_siga_v1",{p_command:q});
+ if(error||data?.ok!==true)throw Error("No se pudo verificar la señal central");
+ const pulse=data.pulse_result?.status;
+ const accepted=data.status==="signal_requested"&&(pulse==="already_signaled"||pulse==="signal_recorded");
+ const count=Number(data.registered_routes)||0;
+ const answer=accepted?("CONTROL 360 · SIGA\n"+(pulse==="already_signaled"?"La señal del intervalo ya estaba registrada; no se duplicó.":"Nueva señal interna registrada.")+"\nRadares registrados: "+count+".\n"+(data.transport_ack_at?"Existe un acuse de transporte de la señal.\n":"Acuse de transporte pendiente.\n")+"Esto no acredita la ejecución individual de los radares, apertura de chats ni nuevas postulaciones. No se concedieron permisos de envío."):"No se confirmó una nueva señal central. Estado: "+String(data.status||"desconocido")+". No se acredita ninguna postulación.";
+ return {answer,mode:"central_siga",executedActions:0};
+}
 async function sendMessage(text,forceMentor=false){const q=String(text||"").trim();if(!q||busy)return;if(q.length>700){info("Máximo 700 caracteres");return}
 const independent=standaloneSelected&&!forceMentor;
 const local=localModelSelected&&!forceMentor;
+const centralSiga=!preview&&!independent&&!local&&isCentralSiga(q);
 if(local&&!localModelEngine){info("Primero comprueba WebGPU y activa voluntariamente el modelo local en el panel de IA local.");return}
 if(independent&&!preview){
  if(!standaloneModelReady){info("El modelo independiente aún no está configurado. Selecciona CONTROL · Supervisión para consultar el Mentor.");return}
@@ -3175,11 +3187,11 @@ if(useContext){
 if(independent){$("brainExternalConsent").checked=false;$("brainIncludeContext").checked=false;updateStandaloneControls();}
 c.messages.push({role:"user",text:q});save();show("chat");messagesRender();historyRender();$("prompt").value="";grow();
 const pending=bubble({role:"assistant",text:local?"Pensando en el dispositivo (IA local)…":independent?"Consultando el modelo independiente…":"Consultando el registro protegido…"},true);
-try{const r=local?await askLocalBrowserModel(q,c):await api(independent?{
+try{const r=centralSiga?await sendCentralSiga(q):local?await askLocalBrowserModel(q,c):await api(independent?{
   action:"ask_independent",question:q,allow_external_processing:true,
   ...(useContext?{include_context:true,history:permittedHistory}:{})
  }:{action:"ask",question:q,allow_external_processing:false});
-pending.remove();lastAnswer=String(r.answer||"Sin respuesta");const msg={role:"assistant",text:lastAnswer,mode:r.mode||""};c.messages.push(msg);save();bubble(msg);$("mode").textContent=r.mode==="local_calculation"?"Calculadora local · sin IA ni nube":r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}
+pending.remove();lastAnswer=String(r.answer||"Sin respuesta");const msg={role:"assistant",text:lastAnswer,mode:r.mode||""};c.messages.push(msg);save();bubble(msg);$("mode").textContent=r.mode==="local_calculation"?"Calculadora local · sin IA ni nube":r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="central_siga"?"CONTROL · señal interna, no postulación":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}
 catch(e){pending.remove();const m={role:"assistant",text:"Consulta no disponible: "+e.message+". No se ejecutó ninguna acción externa.",mode:"error"};c.messages.push(m);save();bubble(m);connection(false,"Error de consulta")}
 finally{busy=false;$("send").disabled=false;historyRender()}}
 async function readLive(instruction){
