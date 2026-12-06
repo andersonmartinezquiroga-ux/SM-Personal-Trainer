@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SJM 360 | Laboratorio Qwen</title>
+<style>body{font:17px system-ui;background:#101b2b;color:#e2e8f0;max-width:760px;margin:32px auto;padding:16px}button{font:inherit;padding:12px;margin:5px;border:1px solid #7194ba;border-radius:8px;background:#234b76;color:white}button:disabled{opacity:.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#18283e;padding:16px;border-radius:8px}</style>
+<h1>SUPERCEREBRO SJM 360</h1><h2>Laboratorio aislado de inferencia</h2>
+<p>Qwen3 0.6B CPU. La descarga voluntaria requiere aproximadamente 618 MB de pesos más archivos auxiliares. Use Wi-Fi. No se envían preguntas a un proveedor de inferencia.</p>
+<button id="load">Cargar modelo CPU</button><button id="run" disabled>Evaluar inteligencia real</button><button id="demo">Probar evaluador simulado</button>
+<p id="status" role="status">Motor no cargado.</p><pre id="results" aria-live="polite"></pre>
+<script type="module">
+import {createLocalBridge} from './local-bridge.mjs';
+import {benchmark} from './benchmark.mjs';
+const $=id=>document.getElementById(id);
+let engine=null, busy=false;
+function controls(active){busy=active;$('load').disabled=active||!!engine;$('run').disabled=active||!engine;$('demo').disabled=active;}
+$('load').onclick=async()=>{
+ if(busy||engine||!confirm('¿Autoriza descargar el modelo gratuito por Wi-Fi?'))return;
+ controls(true);let generator;
+ try{
+  $('status').textContent='Cargando CPU…';
+  const hf=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+  hf.env.allowLocalModels=false;hf.env.backends.onnx.wasm.numThreads=1;hf.env.backends.onnx.wasm.proxy=true;
+  generator=await hf.pipeline('text-generation','onnx-community/Qwen3-0.6B-ONNX',{device:'wasm',dtype:'int8',progress_callback:p=>{$('status').textContent='Cargando CPU '+(Number.isFinite(p?.progress)?Math.round(p.progress)+'%':'…')}});
+  const g=generator;
+  engine={chat:{completions:{create:async({messages,max_tokens})=>{
+   const turns=messages.map((m,i)=>i===messages.length-1&&m.role==='user'?{...m,content:m.content+' /no_think'}:m);
+   const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
+   const r=await g(prompt,{max_new_tokens:Math.min(224,max_tokens||64),do_sample:false,repetition_penalty:1.08,return_full_text:false});
+   const generated=r?.[0]?.generated_text;
+   const raw=typeof generated==='string'?generated:Array.isArray(generated)&&generated.at(-1)?.role==='assistant'?generated.at(-1).content:'';
+   const answer=String(raw||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+   if(!answer||/<\/?think>/.test(answer))throw Error('Respuesta incompleta');
+   return {choices:[{message:{content:answer}}]};
+  }}}};
+  $('status').textContent='Modelo cargado. Falta ejecutar la evaluación.';
+ }catch(e){if(generator)try{await generator.dispose()}catch{};engine=null;$('status').textContent='Carga fallida: '+String(e?.message||e).slice(0,180)}
+ finally{controls(false)}
+};
+const bridge=createLocalBridge(()=>engine);
+async function evaluate(mode,answer){
+ if(busy)return;controls(true);$('status').textContent='Evaluando '+mode+'…';$('results').textContent='';
+ try{const report=await benchmark(answer,{mode});$('results').textContent=JSON.stringify(report,null,2);$('status').textContent=mode==='local'?'Evaluación local finalizada; no certifica todas las capacidades.':'Simulación finalizada; no es inferencia real.'}
+ catch(e){$('status').textContent='Evaluación fallida.'}finally{controls(false)}
+}
+$('run').onclick=()=>{if(engine)void evaluate('local',bridge)};
+$('demo').onclick=()=>{let i=0;const values=['102','Eva','Good morning','AZUL'];void evaluate('simulated',async()=>({status:'ok',text:values[i++]}))};
+</script></html>
