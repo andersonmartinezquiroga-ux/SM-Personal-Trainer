@@ -3,14 +3,15 @@
 <style>body{font:17px system-ui;background:#101b2b;color:#e2e8f0;max-width:760px;margin:32px auto;padding:16px}button{font:inherit;padding:12px;margin:5px;border:1px solid #7194ba;border-radius:8px;background:#234b76;color:white}button:disabled{opacity:.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#18283e;padding:16px;border-radius:8px}</style>
 <h1>SUPERCEREBRO SJM 360</h1><h2>Laboratorio aislado de inferencia</h2>
 <p>Qwen3 0.6B CPU. La descarga voluntaria requiere aproximadamente 618 MB de pesos más archivos auxiliares. Use Wi-Fi. No se envían preguntas a un proveedor de inferencia.</p>
-<button id="load">Cargar modelo CPU</button><button id="run" disabled>Evaluar inteligencia real</button><button id="demo">Probar evaluador simulado</button>
+<button id="load">Cargar modelo CPU</button><button id="run" disabled>Evaluar inteligencia real</button><button id="specialists" disabled>Evaluar diez cerebros</button><button id="demo">Probar evaluador simulado</button>
 <p id="status" role="status">Motor no cargado.</p><pre id="results" aria-live="polite"></pre>
 <script type="module">
 import {createLocalBridge} from './local-bridge.mjs';
 import {benchmark} from './benchmark.mjs';
+import {evaluateSpecialists} from './specialist-benchmark.mjs';
 const $=id=>document.getElementById(id);
 let engine=null, busy=false;
-function controls(active){busy=active;$('load').disabled=active||!!engine;$('run').disabled=active||!engine;$('demo').disabled=active;}
+function controls(active){busy=active;$('load').disabled=active||!!engine;$('run').disabled=active||!engine;$('demo').disabled=active;$('specialists').disabled=active||!engine;}
 $('load').onclick=async()=>{
  if(busy||engine||!confirm('¿Autoriza descargar el modelo gratuito por Wi-Fi?'))return;
  controls(true);let generator;
@@ -35,11 +36,12 @@ $('load').onclick=async()=>{
  finally{controls(false)}
 };
 const bridge=createLocalBridge(()=>engine);
-async function evaluate(mode,answer){
+async function evaluate(mode,answer,evaluator=benchmark){
  if(busy)return;controls(true);$('status').textContent='Evaluando '+mode+'…';$('results').textContent='';
- try{const report=await benchmark(answer,{mode});$('results').textContent=JSON.stringify(report,null,2);$('status').textContent=mode==='local'?'Evaluación local finalizada; no certifica todas las capacidades.':'Simulación finalizada; no es inferencia real.'}
+ try{const report=await evaluator(answer,{mode});$('results').textContent=JSON.stringify(report,null,2);$('status').textContent=mode==='local'?'Evaluación local finalizada; no certifica todas las capacidades.':'Simulación finalizada; no es inferencia real.'}
  catch(e){$('status').textContent='Evaluación fallida.'}finally{controls(false)}
 }
 $('run').onclick=()=>{if(engine)void evaluate('local',bridge)};
+$('specialists').onclick=()=>{if(engine)void evaluate('local',bridge,evaluateSpecialists)};
 $('demo').onclick=()=>{let i=0;const values=['102','Eva','Good morning','AZUL'];void evaluate('simulated',async()=>({status:'ok',text:values[i++]}))};
 </script></html>
