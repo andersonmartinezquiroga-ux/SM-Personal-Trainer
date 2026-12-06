@@ -3364,17 +3364,17 @@ function voiceListen(){
  let recognized=false,partial="";
  rec.onresult=e=>{
   if(!voiceCall.active||voiceCall.muted||voiceCall.recognition!==rec||recognized)return;
-  let words="",isFinal=false;
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   const item=e.results[i];words+=String(item[0]?.transcript||"")+" ";if(item.isFinal)isFinal=true;
+  let words="",allFinal=true;
+  for(let i=0;i<e.results.length;i++){
+   const item=e.results[i];words+=String(item[0]?.transcript||"")+" ";if(!item.isFinal)allFinal=false;
   }
   words=words.trim();
   if(!words)return;
-  if(!isFinal){partial=words;if(voiceCall.captions)$("voiceYou").textContent="Tú: "+partial;return}
+  if(!allFinal){partial=words;if(voiceCall.captions)$("voiceYou").textContent="Tú: "+partial;return}
   recognized=true;voiceCall.busy=true;voiceStopListening();void voiceProcess(words);
  };
  rec.onerror=e=>{
-  if(!voiceCall.active)return;
+  if(!voiceCall.active||voiceCall.recognition!==rec)return;
   const err=String(e.error||"error");
   if(["not-allowed","service-not-allowed","audio-capture"].includes(err)){
    voiceCall.permissionBlocked=true;voiceCall.muted=true;voiceUpdateControls();
@@ -3385,13 +3385,14 @@ function voiceListen(){
   voiceStatus("Reconocimiento interrumpido","El navegador informó: "+err+". Pulsa Micrófono para intentar de nuevo.");
  };
  rec.onend=()=>{
-  if(voiceCall.recognition===rec)voiceCall.recognition=null;
+  if(voiceCall.recognition!==rec)return;
+  voiceCall.recognition=null;
   if(voiceCall.active&&!voiceCall.busy&&!voiceCall.muted&&!voiceCall.speaking&&!voiceCall.permissionBlocked)voiceResumeSoon(700);
  };
  rec.start();
  voiceStatus("Te escucho…","Habla normalmente. Para terminar también puedes decir «terminar llamada».","listening");
  }catch(e){
-  voiceCall.recognition=null;voiceCall.permissionBlocked=true;
+  voiceStopListening();voiceCall.permissionBlocked=true;
   voiceStatus("No pudo iniciarse el micrófono","Prueba permitir micrófono en Chrome: "+String(e?.message||e).slice(0,100));
  }
 }
