@@ -1354,7 +1354,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen2.5-0.5B-Instruct INT8 (CPU, candidato experimental; 512 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar, usa el dictado o la llamada manos libres con el modo local seleccionado. El reconocimiento de voz depende del navegador.</small>
+ <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen2.5-1.5B-Instruct INT8 (CPU, candidato experimental; 1,58 GB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar, usa el dictado o la llamada manos libres con el modo local seleccionado. El reconocimiento de voz depende del navegador.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1436,7 +1436,7 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="Qwen3-0.6B-q4f16_1-MLC";
-const localCpuModelId="onnx-community/Qwen2.5-0.5B-Instruct";
+const localCpuModelId="onnx-community/Qwen2.5-1.5B-Instruct";
 let localModelBackend="";
 function refreshChatToolsSummary(){
  const el=$("chatToolsSummary");if(!el)return;
@@ -1514,7 +1514,7 @@ function initLocalBrowserModel(){
  if(cpu)cpu.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
-  if(!window.confirm("¿Descargar el modelo abierto Qwen2.5 0.5B Instruct para CPU (512 MB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  if(!window.confirm("¿Descargar el modelo abierto Qwen2.5 1.5B Instruct para CPU (1,58 GB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
   localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
   updateLocalModelStatus("Preparando IA local por CPU…");
   try{
