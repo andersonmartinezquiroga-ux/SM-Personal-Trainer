@@ -3268,7 +3268,7 @@ if(preview&&!local){const chat=ensureChat();if(!chat.messages.length)chat.title=
  if(/abrir|mostrar|ver|ir a/.test(lower)){if(/proyecto|portafolio/.test(lower))dest="projects";else if(/radar/.test(lower))dest="radars";else if(/motorola|android/.test(lower))dest="motorola";else if(/postulacion|postulaci[oó]n/.test(lower))dest="applications";else if(/auditor[ií]a/.test(lower))dest="audit";else if(/control|tablero/.test(lower))dest="control";}
  let subject=projectCatalog.find(p=>lower.includes(p.name.toLocaleLowerCase("es")));
  lastAnswer=dest?"Abro la sección de "+(infos[dest]?.[0]||"Mis proyectos")+". Esta es una navegación local, no una consulta al servidor.":subject?"Ficha del portafolio: "+subject.name+". "+subject.desc+" Puedes abrir el proyecto en el menú lateral para ver desarrollo y apoyos. No hay datos en vivo en esta vista previa.":"VISTA PREVIA: puedo mostrarte la estructura de SJM, proyectos, menús e historial local. Para responder con datos reales, supervisar el Motorola o ejecutar acciones se necesita una sesión autorizada del backend.";
- chat.messages.push({role:"assistant",text:lastAnswer,mode:"demo"});save();show("chat");messagesRender();historyRender();$("prompt").value="";grow();if(dest){show(dest)}return}if(!authorized&&!local){info("Primero verifica sesión y conexión al Mentor");return}busy=true;$("send").disabled=true;const c=ensureChat();if(!c.messages.length)c.title=q.slice(0,55);const useContext=independent&&$("brainIncludeContext").checked;
+ const msg={role:"assistant",text:lastAnswer,mode:"demo"};chat.messages.push(msg);save();show("chat");messagesRender();historyRender();$("prompt").value="";grow();if(dest){show(dest)}return msg}if(!authorized&&!local){info("Primero verifica sesión y conexión al Mentor");return}busy=true;$("send").disabled=true;const c=ensureChat();if(!c.messages.length)c.title=q.slice(0,55);const useContext=independent&&$("brainIncludeContext").checked;
 // Only past INDEPENDENT MODEL turns are eligible for forwarding: never include Mentor
 // summaries, private device status, pairing codes or administrative reports.
 const permittedHistory=[];
@@ -3291,8 +3291,8 @@ try{const r=local?await askLocalBrowserModel(q,c):await api(independent?{
   action:"ask_independent",question:q,allow_external_processing:true,
   ...(useContext?{include_context:true,history:permittedHistory}:{})
  }:{action:"ask",question:q,allow_external_processing:false});
-pending.remove();lastAnswer=String(r.answer||"Sin respuesta");const msg={role:"assistant",text:lastAnswer,mode:r.mode||"",elapsedMs:Math.round(performance.now()-startedAt),localBackend:r.localBackend||""};c.messages.push(msg);save();bubble(msg);$("mode").textContent=r.mode==="local_quick_reply"?"Saludo local predefinido · sin IA ni nube":r.mode==="local_calculation"?"Calculadora local · sin IA ni nube":r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}
-catch(e){pending.remove();const m={role:"assistant",text:"Consulta no disponible: "+e.message+". No se ejecutó ninguna acción externa.",mode:"error"};c.messages.push(m);save();bubble(m);connection(false,"Error de consulta")}
+pending.remove();if(!chats.includes(c))return;const answer=typeof r?.answer==="string"?r.answer.trim():"";if(!answer)throw Error("El motor no devolvió una respuesta válida");const msg={role:"assistant",text:answer,mode:r.mode||"",elapsedMs:Math.round(performance.now()-startedAt),localBackend:r.localBackend||""};c.messages.push(msg);save();if(active()===c){lastAnswer=answer;bubble(msg);$("mode").textContent=r.mode==="local_quick_reply"?"Saludo local predefinido · sin IA ni nube":r.mode==="local_calculation"?"Calculadora local · sin IA ni nube":r.mode==="local_browser_llm"?"COMTROL · IA local · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="independent_model"?"COMTROL · IA independiente · "+(Number(r.contextMessagesUsed)||0)+" mensajes de contexto · sin acciones":r.mode==="cloud_grounded"?"IA en nube con consentimiento":"Mentor guiado · ninguna acción ejecutada";if(r.executedActions)info("Revisa evidencia de acciones reportadas antes de darlas por completadas")}return msg}
+catch(e){pending.remove();if(!chats.includes(c))return;const m={role:"assistant",text:"Consulta no disponible: "+e.message+". No se ejecutó ninguna acción externa.",mode:"error"};c.messages.push(m);save();if(active()===c){bubble(m);connection(false,"Error de consulta")}return m}
 finally{busy=false;$("send").disabled=false;historyRender()}}
 async function readLive(instruction){
  if(busy)return;
@@ -3489,12 +3489,9 @@ async function voiceProcess(utterance){
   if(route==="independent"&&(preview||!authorized||!standaloneModelReady||
       !$("brainExternalConsent")?.checked))
    throw Error("La IA independiente requiere una sesión autorizada, modelo configurado y consentimiento para esta pregunta.");
-  const before=active()?.messages?.length||0;
-  await sendMessage(q,route==="mentor");
+  const last=await sendMessage(q,route==="mentor");
   if(!voiceCall.active||voiceCall.token!==token)return;
-  const messages=active()?.messages||[];
-  const last=messages[messages.length-1];
-  if(messages.length<before+2||last?.role!=="assistant"||last?.mode==="error")
+  if(last?.role!=="assistant"||last?.mode==="error")
    throw Error("No se recibió una respuesta nueva y válida. No se repitió ninguna respuesta anterior.");
   const reply=String(last.text||"").trim();
   if(!reply)throw Error("El modelo no devolvió texto; no se inventó una respuesta.");
@@ -3507,6 +3504,7 @@ async function voiceProcess(utterance){
    voiceStatus("Autorización consumida","Para otra consulta en nube, autoriza la siguiente pregunta. El micrófono queda pausado.");
   }
  }catch(e){
+  if(!voiceCall.active||voiceCall.token!==token)return;
   const reason="La consulta no pudo completarse: "+String(e.message||e).slice(0,130);
   voiceCall.lastResponse=reason;$("voiceReply").textContent="COMTROL: "+reason;
   if(route==="independent"&&voiceCall.active&&voiceCall.token===token){
