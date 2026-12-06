@@ -1354,7 +1354,7 @@ nav#nav .nav-item.nav-important .nav-symbol{color:#b9ddf7}
   <button type="button" id="brainUnloadLocal" disabled>Liberar memoria</button>
  </div>
  <p id="brainLocalStatus" role="status" aria-live="polite">No se descargó ningún modelo. Primero comprueba tu dispositivo; decide tú si deseas descargarlo.</p>
- <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen2.5-1.5B-Instruct INT8 (CPU, candidato experimental; 1,58 GB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar, usa el dictado o la llamada manos libres con el modo local seleccionado. El reconocimiento de voz depende del navegador.</small>
+ <small>Modelos de prueba: Qwen3-0.6B (GPU experimental) y Qwen3-0.6B INT8 (CPU, experimental; 618 MB de pesos más archivos auxiliares). No se envían las preguntas a ChatGPT ni a servidores de inferencia; solo se descargan los archivos del modelo. Para hablar, usa el dictado o la llamada manos libres con el modo local seleccionado. El reconocimiento de voz depende del navegador.</small>
 </div>
 <div id="independentTools" class="standalone-tool-panel" role="group" aria-label="Herramientas que no necesitan un modelo generativo">
  <span class="standalone-tool-title">Herramientas sin ChatGPT</span>
@@ -1436,7 +1436,7 @@ const $=id=>document.getElementById(id);
 let standaloneModelReady=false,standaloneSelected=false,standaloneName="";
 let localModelSelected=false,localModelEngine=null,localModelLoading=false,localModelEpoch=0;
 const localModelId="Qwen3-0.6B-q4f16_1-MLC";
-const localCpuModelId="onnx-community/Qwen2.5-1.5B-Instruct";
+const localCpuModelId="onnx-community/Qwen3-0.6B-ONNX";
 let localModelBackend="";
 function refreshChatToolsSummary(){
  const el=$("chatToolsSummary");if(!el)return;
@@ -1514,7 +1514,7 @@ function initLocalBrowserModel(){
  if(cpu)cpu.onclick=async()=>{
   if(localModelLoading||localModelEngine)return;
   if(typeof WebAssembly!=="object"){updateLocalModelStatus("Este navegador no admite WebAssembly.");return}
-  if(!window.confirm("¿Descargar el modelo abierto Qwen2.5 1.5B Instruct para CPU (1,58 GB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
+  if(!window.confirm("¿Descargar el modelo abierto Qwen3 0.6B para CPU (618 MB de pesos más archivos auxiliares)? Usa Wi-Fi, suficiente memoria y espacio; puede tardar y generar respuestas limitadas. No se contrata un servicio de IA."))return;
   localModelLoading=true;const epoch=++localModelEpoch;let generator=null;
   updateLocalModelStatus("Preparando IA local por CPU…");
   try{
@@ -1533,8 +1533,10 @@ function initLocalBrowserModel(){
    if(epoch!==localModelEpoch){await generator.dispose();return}
    const g=generator;
    const adapter={unload:()=>g.dispose(),chat:{completions:{create:async({messages,max_tokens})=>{
-    // Qwen2.5 Instruct has no thinking-mode command. Preserve natural user text.
-    const prompt=g.tokenizer.apply_chat_template(messages,{tokenize:false,add_generation_prompt:true});
+    // Preserve the tested general-inference prompt. Translation text is isolated from the slash command.
+    const isTranslation=messages[0]?.role==="system"&&/^(?:Eres un traductor profesional\.|You are a professional translator\.)/.test(messages[0]?.content||"");
+    const turns=isTranslation?messages:messages.map((m,i)=>i===messages.length-1&&m.role==="user"?{...m,content:m.content+" /no_think"}:m);
+    const prompt=g.tokenizer.apply_chat_template(turns,{tokenize:false,add_generation_prompt:true,enable_thinking:false});
     const results=await g(prompt,{max_new_tokens:Math.min(224,Math.max(1,Number(max_tokens)||64)),do_sample:false,repetition_penalty:1.08,return_full_text:false});
     const generated=results?.[0]?.generated_text;
     const raw=typeof generated==="string"?generated:Array.isArray(generated)?generated[generated.length-1]?.role==="assistant"?generated[generated.length-1].content:"":"";
@@ -1567,6 +1569,17 @@ function tryLocalArithmetic(question){
  if(!/^(?:cuanto es|cuanto da|calcula|calcular|resuelve|resultado de)\b/.test(input.replace(/^[¿¡]+/,""))&&!/^[\d\s()+*/.%,-]+$/.test(input))return null;
  try{return {answer:"Resultado: "+new Intl.NumberFormat("es-CO",{maximumFractionDigits:10}).format(localCalculate(s))+"\nCálculo verificado por la calculadora local; no generado por el modelo de lenguaje.",mode:"local_calculation",ok:true,executedActions:0,externalProcessing:false,contextMessagesUsed:0}}catch{return null}
 }
+function localOutputRepeated(value){
+ const words=String(value||"").normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+ if(words.length<16)return false;
+ if(words.length>=24&&new Set(words).size/words.length<0.32)return true;
+ for(let size=8;size<=Math.min(40,Math.floor(words.length/2));size++){
+  for(let i=0;i+2*size<=words.length;i++){
+   if(words.slice(i,i+size).join(" ")===words.slice(i+size,i+2*size).join(" "))return true;
+  }
+ }
+ return false;
+}
 async function askLocalBrowserModel(q,chat){
  const calculation=tryLocalArithmetic(q);if(calculation)return calculation;
  const greeting=String(q).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!.,]/g," ").replace(/\s+/g," ").trim();
@@ -1597,7 +1610,7 @@ async function askLocalBrowserModel(q,chat){
  const explicitTranslation=translation?question.match(/^\s*(?:traduce|traducir|traduzca)\s+(?:al|a(?:l idioma)?|a la lengua)\s+([\p{L}]+)\s+(?:(?:la palabra|la frase|el texto)\s+)?(.+?)\s*[.!?]?$/iu):null;
  const languages={"inglés":"English","ingles":"English","español":"Spanish","espanol":"Spanish","francés":"French","frances":"French","alemán":"German","aleman":"German","italiano":"Italian","portugués":"Portuguese","portugues":"Portuguese"};
  const target=explicitTranslation?languages[explicitTranslation[1].toLowerCase()]:null;
- const translationPrompt=target?"Task: translate from Spanish to "+target+".\nSource text:\n"+explicitTranslation[2]+"\nTranslation in "+target+" (only the translated text, not the Spanish source):":question;
+ const translationPrompt=target?"Translate the following text into "+target+" using natural everyday language: "+JSON.stringify(explicitTranslation[2])+". Output only the translation.":question;
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
@@ -1636,6 +1649,7 @@ async function askLocalBrowserModel(q,chat){
   text=await generate([{role:"system",content:"You are a professional translator. Output only the translation, not the original text."},{role:"user",content:"Translate the meaning of this Spanish expression into "+target+". Return only the natural equivalent, without quotes or explanation.\nSpanish: "+explicitTranslation[2]+"\n"+target+":"}]);
  }
  if(malformedTranslation(text))throw Error("El modelo local no produjo una traducción válida. Prueba otro modo autorizado.");
+ if(localOutputRepeated(text))throw Error("El modelo local produjo una respuesta repetitiva y no fiable. Prueba otro modo autorizado.");
  if(!text||insufficient(text))throw Error("El modelo local no pudo elaborar una explicación suficiente. Prueba una pregunta más concreta o elige otro modo autorizado.");
  return {ok:true,mode:"local_browser_llm",answer:text.slice(0,6500),executedActions:0,externalProcessing:false,contextMessagesUsed:detailed||translation?0:context.length,localBackend:localModelBackend};
 }
