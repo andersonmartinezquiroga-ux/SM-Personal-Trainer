@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {benchmark,cases} from './benchmark.mjs';
+test('correct responses',async()=>{let i=0;const a=['102','Eva','Good morning','AZUL'];const r=await benchmark(async()=>({status:'ok',text:a[i++]}));assert.equal(r.passed,4);assert.equal(r.mode,'simulated')});
+test('incorrect responses',async()=>assert.equal((await benchmark(async()=>({status:'ok',text:'incorrecto'}))).passed,0));
+test('unavailable engine',async()=>assert.ok((await benchmark(async()=>({status:'unavailable'}))).results.every(r=>r.status==='error')));
+test('exceptions continue',async()=>assert.equal((await benchmark(async()=>{throw Error('offline')})).total,4));
+test('timing',async()=>{let t=0;const r=await benchmark(async()=>({status:'ok',text:'102'}),{now:()=>t+=10});assert.equal(r.results[0].ms,10)});
+test('invalid mode',async()=>assert.rejects(benchmark(async()=>null,{mode:'unknown'})));
+test('exact instruction',()=>assert.equal(cases[3].accept.test('AZUL y rojo'),false));
