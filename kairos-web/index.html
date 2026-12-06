@@ -1599,7 +1599,7 @@ async function askLocalBrowserModel(q,chat){
  const explicitTranslation=translation?question.match(/^\s*(?:traduce|traducir|traduzca)\s+(?:al|a(?:l idioma)?|a la lengua)\s+([\p{L}]+)\s+(?:(?:la palabra|la frase|el texto)\s+)?(.+?)\s*[.!?]?$/iu):null;
  const languages={"inglés":"English","ingles":"English","español":"Spanish","espanol":"Spanish","francés":"French","frances":"French","alemán":"German","aleman":"German","italiano":"Italian","portugués":"Portuguese","portugues":"Portuguese"};
  const target=explicitTranslation?languages[explicitTranslation[1].toLowerCase()]:null;
- const translationPrompt=target?"Translate the following text into "+target+" using natural everyday language: "+JSON.stringify(explicitTranslation[2])+". Output only the translation.":question;
+ const translationPrompt=target?"Task: translate from Spanish to "+target+".\nSource text:\n"+explicitTranslation[2]+"\nTranslation in "+target+" (only the translated text, not the Spanish source):":question;
  const instruction=detailed?"\nDa una definición clara, explica cómo funciona o para qué sirve y da un ejemplo concreto. Usa 2 a 4 frases con información útil; evita repetir la pregunta. Si no sabes, dilo.":"";
  const messages=[
   {role:"system",content:system},
