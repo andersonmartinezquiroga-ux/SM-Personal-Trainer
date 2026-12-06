@@ -1,0 +1,28 @@
+name: CONTROL 360 - isolated SIGA checks
+on:
+  push:
+    branches:
+      - control360/siga-isolated-20261206
+    paths:
+      - kairos-web/index.html
+      - kairos-web/tests/central-siga.test.cjs
+      - .github/workflows/control360-siga-check.yml
+permissions:
+  contents: read
+concurrency:
+  group: control360-siga-isolated
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check syntax of full inline module
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const s=fs.readFileSync("kairos-web/index.html","utf8");const m=s.match(/<script type="module">([\s\S]*?)<\/script>/g);if(!m||m.length!==1)throw Error("Expected one inline module");fs.writeFileSync("/tmp/kairos-syntax.mjs",m[0].slice(22,-9));'
+          node --check /tmp/kairos-syntax.mjs
+      - name: Test isolated command without external calls
+        run: node --test kairos-web/tests/central-siga.test.cjs
