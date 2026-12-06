@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createLocalBridge,selectRoles} from './local-bridge.mjs';
+const req={app:'ia360',text:'investiga código'};
+const engine=fn=>({chat:{completions:{create:fn}}});
+const success={choices:[{message:{content:'respuesta'}}]};
+test('route multiple specialists',()=>assert.deepEqual(selectRoles(req.text),['investigador','ingeniero']));
+test('existing engine contract',async()=>{let args;const b=createLocalBridge(()=>engine(async a=>{args=a;return success}));const r=await b(req);assert.equal(r.text,'respuesta');assert.equal(args.max_tokens,224);assert.match(args.messages[0].content,/investigador, ingeniero/);assert.deepEqual(r.executedActions,[]);assert.equal(r.verifiedFacts,false)});
+test('unloaded model',async()=>assert.equal((await createLocalBridge(()=>null)(req)).status,'unavailable'));
+test('invalid app',async()=>assert.rejects(createLocalBridge(()=>null)({...req,app:'unknown'})));
+test('blank request',async()=>assert.rejects(createLocalBridge(()=>null)({...req,text:' '})));
+test('engine failure',async()=>assert.equal((await createLocalBridge(()=>engine(async()=>{throw Error('error')}))(req)).status,'incomplete'));
+test('empty output',async()=>assert.equal((await createLocalBridge(()=>engine(async()=>({choices:[]})))(req)).status,'incomplete'));
+test('busy protection and recovery',async()=>{let done;const b=createLocalBridge(()=>engine(()=>new Promise(r=>done=r)));const first=b(req);assert.equal((await b(req)).status,'busy');done(success);assert.equal((await first).status,'ok');const next=b(req);done(success);assert.equal((await next).status,'ok')});
