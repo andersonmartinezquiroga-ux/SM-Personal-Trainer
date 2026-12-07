@@ -1,0 +1,75 @@
+"""Single-owner loopback dashboard. Not for public hosting."""
+import argparse
+import hmac
+import json
+import os
+import secrets
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+PAGE = '''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SJM WORK 01</title><style>body{background:#101827;color:#e2eaf4;font:20px system-ui;max-width:850px;margin:auto;padding:20px}section{border:1px solid #50749d;border-radius:14px;padding:18px;margin:15px 0}h1{color:#94c9ff}button,input,textarea{font:inherit;padding:12px;margin:6px 0;border-radius:8px;max-width:100%;box-sizing:border-box}button{background:#184f88;color:white;border:1px solid #90b7d7;cursor:pointer}input,textarea{width:100%;background:#1a263a;color:white;border:1px solid #90b7d7}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}</style><h1>💼 SJM WORK AUTÓNOMO 360</h1><p>WORK 01 · Laboratorio local</p><section><label>Clave de sesión<input id="token" type="password" autocomplete="off"></label><label>Orden<textarea id="order" rows="4">Crea una calculadora de suma</textarea></label><button id="submit">Encolar orden</button> <button id="model">Proponer con Qwen</button> <button id="run">Ejecutar siguiente</button></section><section><label>ID de propuesta o trabajo<input id="ident"></label><button id="pending">Autorizaciones pendientes</button> <button id="approve">Aprobar propuesta</button> <button id="reject">Rechazar propuesta</button> <button id="status">Consultar trabajo</button><pre id="result" role="status">Sin órdenes ejecutadas en esta sesión.</pre></section><script>
+const el=id=>document.getElementById(id);let busy=false;
+async function call(action,data={}){if(busy)return;busy=true;el('result').textContent='Procesando…';try{const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+el('token').value},body:JSON.stringify(data)});const j=await r.json();el('result').textContent=JSON.stringify(j,null,2);if(j.job_id||j.id)el('ident').value=j.job_id||j.id;}catch(e){el('result').textContent='No se pudo conectar.';}finally{busy=false;}}
+el('submit').onclick=()=>call('submit',{instruction:el('order').value});el('model').onclick=()=>call('propose',{instruction:el('order').value});el('run').onclick=()=>call('run');el('pending').onclick=()=>call('pending');el('approve').onclick=()=>call('approve',{id:el('ident').value});el('reject').onclick=()=>call('reject',{id:el('ident').value});el('status').onclick=()=>call('status',{id:el('ident').value});
+</script></html>'''
+
+
+def make_server(worker, planner, console, token, port=0):
+    if not isinstance(token, str) or len(token) < 32 or not token.isascii():
+        raise ValueError('strong token required')
+    routes = {'submit': {'instruction'}, 'propose': {'instruction'}, 'run': set(), 'pending': set(), 'approve': {'id'}, 'reject': {'id'}, 'status': {'id'}}
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def send_data(self, status, data, kind='application/json; charset=utf-8'):
+            raw = data.encode() if isinstance(data,str) else json.dumps(data,ensure_ascii=False).encode()
+            self.send_response(status)
+            self.send_header('Content-Type',kind)
+            self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers(); self.wfile.write(raw)
+        def trusted(self):
+            host='127.0.0.1:'+str(self.server.server_port)
+            return self.headers.get('Host')==host and self.headers.get('Origin') in (None,'http://'+host)
+        def do_GET(self):
+            if not self.trusted(): return self.send_data(403,{'error':'origin'})
+            if self.path != '/': return self.send_data(404,{'error':'not_found'})
+            self.send_data(200,PAGE,'text/html; charset=utf-8')
+        def do_POST(self):
+            self.close_connection=True; self.connection.settimeout(5)
+            if not self.trusted(): return self.send_data(403,{'error':'origin'})
+            auth=self.headers.get('Authorization','')
+            if not hmac.compare_digest(auth.encode(),('Bearer '+token).encode()): return self.send_data(401,{'error':'unauthorized'})
+            action=self.path.removeprefix('/api/') if self.path.startswith('/api/') else ''
+            if action not in routes: return self.send_data(404,{'error':'not_found'})
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if not 0 < length <= 16000 or self.headers.get('Transfer-Encoding'): raise ValueError()
+                data=json.loads(self.rfile.read(length))
+                if not isinstance(data,dict) or set(data)!=routes[action] or any(not isinstance(v,str) for v in data.values()): raise ValueError()
+                if action=='submit': result=planner.submit(data['instruction'])
+                elif action=='propose': result=console.planner.submit(data['instruction'])
+                elif action=='pending': result={'pending':console.pending()}
+                elif action in ('approve','reject'): result=console.decide(data['id'],action)
+                elif action=='status': result={'job_id':data['id'],'execution':worker.status(data['id'])}
+                else:
+                    job=worker.run_once(); result={'job_id':job,'execution':worker.status(job) if job else None}
+            except (ValueError,UnicodeError,OSError): return self.send_data(400,{'error':'invalid_request'})
+            except Exception: return self.send_data(503,{'error':'execution_unavailable'})
+            self.send_data(200,result)
+    return HTTPServer(('127.0.0.1',port),Handler)
+
+
+def main():
+    from work01 import Worker
+    from planner import Planner
+    from local_planner import Console,make_proposer
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--port',type=int,default=8766);p.add_argument('--model',default='qwen3:0.6b');a=p.parse_args()
+    token=os.environ.get('SJM_WORK_TOKEN') or secrets.token_urlsafe(32)
+    worker=Worker(a.root); planner=Planner(worker); console=Console(worker,make_proposer(a.model))
+    with make_server(worker,planner,console,token,a.port) as server:
+        print(f'Panel local: http://127.0.0.1:{server.server_port}/',flush=True)
+        if not os.environ.get('SJM_WORK_TOKEN'): print('Clave de esta sesión (no compartir): '+token,flush=True)
+        server.serve_forever()
+
+if __name__=='__main__': main()
