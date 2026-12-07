@@ -23,9 +23,10 @@ final class LocalDictation {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
     private boolean foreground;
-    private final Runnable timeout=()->{cancel();status.accept("Tiempo de dictado agotado. Pulse escuchar nuevamente.");};
+    private final Runnable timeout;
     LocalDictation(Activity activity,Consumer<String> status,Consumer<String> transcript){
         this.activity=activity;this.status=status;this.transcript=transcript;
+        this.timeout=()->{cancel();this.status.accept("Tiempo de dictado agotado. Pulse escuchar nuevamente.");};
     }
     void resume(){foreground=true;}
     void pause(){foreground=false;cancel();}
@@ -35,6 +36,7 @@ final class LocalDictation {
         if(!foreground || am==null || am.getMode()!=AudioManager.MODE_NORMAL || am.isMusicActive()){
             status.accept("Dictado bloqueado durante otra conversación o audio activo.");return;
         }
+        try {
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)){
             status.accept("Reconocimiento local no disponible. Escriba su consulta; no se usará reconocimiento de red.");return;
         }
@@ -42,7 +44,6 @@ final class LocalDictation {
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION_REQUEST);
             status.accept("Autorice el micrófono y pulse ESCUCHAR nuevamente.");return;
         }
-        try{
             final SpeechRecognizer current=SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
             recognizer=current;
             current.setRecognitionListener(new RecognitionListener(){
