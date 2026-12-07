@@ -1641,11 +1641,18 @@ async function askLocalBrowserModel(q,chat){
  const normalizeTranslation=s=>String(s||"").normalize("NFKC").toLocaleLowerCase("es").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  const malformedTranslation=a=>translation&&(!a.trim()||/^\s*\/|\/no_think\b|<think>|<\/think>/i.test(a)||
    (target&&target!=="Spanish"&&explicitTranslation&&normalizeTranslation(a)===normalizeTranslation(explicitTranslation[2])));
- let text=await generate(messages);
+ // Retry only a known invalid model output, never a cancelled download or a runtime/permission error.
+ let text="", translationOutputError=null;
+ try{text=await generate(messages)}catch(e){
+  if(!translation||!target||localModelBackend!=="wasm"||!/(?:no devolvió texto nuevo|razonamiento incompleto)/i.test(String(e?.message||e)))throw e;
+  translationOutputError=e;
+ }
  if(insufficient(text)){
   text=await generate([{role:"system",content:system},{role:"user",content:question+"\nExplica con tus propias palabras y un ejemplo práctico. No repitas la pregunta. Escribe tres frases completas."}]);
  }
- if(malformedTranslation(text)&&target){
+ if((translationOutputError||malformedTranslation(text))&&target){
+  // A fresh, context-free second attempt can recover an empty output, including after GPU fallback.
+  // It is still model inference, not a canned translation or a network call.
   text=await generate([{role:"system",content:"You are a professional translator. Output only the translation, not the original text."},{role:"user",content:"Translate the meaning of this Spanish expression into "+target+". Return only the natural equivalent, without quotes or explanation.\nSpanish: "+explicitTranslation[2]+"\n"+target+":"}]);
  }
  if(malformedTranslation(text))throw Error("El modelo local no produjo una traducción válida. Prueba otro modo autorizado.");
