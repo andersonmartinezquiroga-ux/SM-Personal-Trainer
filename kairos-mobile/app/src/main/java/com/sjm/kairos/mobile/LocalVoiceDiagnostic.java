@@ -18,6 +18,7 @@ final class LocalVoiceDiagnostic {
     private TextToSpeech engine;
     private boolean ready, closed, foreground;
     private String active;
+    private String pendingText;
     LocalVoiceDiagnostic(Activity activity, Consumer<String> feedback) {
         this.activity=activity; this.feedback=feedback;
     }
@@ -27,10 +28,13 @@ final class LocalVoiceDiagnostic {
         return foreground && !closed && !CommandReceiptStore.isPaused(activity)
             && am!=null && am.getMode()==AudioManager.MODE_NORMAL && !am.isMusicActive();
     }
-    void test(){
+    void test(){say("Kairós Control tres sesenta. Prueba local de voz.");}
+    void say(String message){
+        if(message==null || message.isEmpty() || message.length()>500)return;
         if(!safeToSpeak()){feedback.accept("Prueba bloqueada: conversación, audio activo, pausa o estado no disponible.");return;}
+        pendingText=message;
         if(engine!=null){
-            if(ready) speak(); else feedback.accept("Inicializando voz local; vuelva a pulsar cuando esté lista.");
+            if(ready) speak(); else feedback.accept("Inicializando voz local...");
             return;
         }
         feedback.accept("Buscando voz española instalada en Android...");
@@ -39,12 +43,13 @@ final class LocalVoiceDiagnostic {
                 if(closed || engine==null)return;
                 if(status!=TextToSpeech.SUCCESS){feedback.accept("Motor de voz no disponible.");release();return;}
                 ready=true;
-                feedback.accept("Motor listo. Pulse nuevamente PROBAR VOZ LOCAL.");
+                if(pendingText!=null && safeToSpeak())speak();
             }));
         } catch(RuntimeException ex){feedback.accept("No se pudo iniciar el motor local.");release();}
     }
     private void speak(){
-        if(!safeToSpeak())return;
+        if(!safeToSpeak() || pendingText==null)return;
+        String message=pendingText;pendingText=null;
         try{
             Set<Voice> voices=engine.getVoices();
             Voice chosen=null;
@@ -68,7 +73,7 @@ final class LocalVoiceDiagnostic {
                 @Override public void onDone(String key){report(key,"Android terminó la síntesis. Confirme si escuchó la frase; no demuestra voz Spruce.");}
                 @Override public void onError(String key){report(key,"Android informó un error de síntesis.");}
             });
-            if(engine.speak("Kairós Control tres sesenta. Prueba local de voz.",TextToSpeech.QUEUE_FLUSH,null,id)!=TextToSpeech.SUCCESS){
+            if(engine.speak(message,TextToSpeech.QUEUE_FLUSH,null,id)!=TextToSpeech.SUCCESS){
                 active=null;feedback.accept("Android rechazó la solicitud de voz.");
             }else feedback.accept("Prueba solicitada al motor local; esperando su resultado.");
         }catch(RuntimeException ex){stop();feedback.accept("No se pudo ejecutar la prueba local.");}
@@ -76,7 +81,7 @@ final class LocalVoiceDiagnostic {
     private void report(String key,String message){
         activity.runOnUiThread(()->{if(!closed && foreground && key!=null && key.equals(active))feedback.accept(message);});
     }
-    void stop(){active=null;if(engine!=null)try{engine.stop();}catch(RuntimeException ignored){}}
+    void stop(){pendingText=null;active=null;if(engine!=null)try{engine.stop();}catch(RuntimeException ignored){}}
     void pause(){foreground=false;stop();}
     private void release(){stop();ready=false;if(engine!=null){try{engine.shutdown();}catch(RuntimeException ignored){}engine=null;}}
     void close(){closed=true;foreground=false;release();}
