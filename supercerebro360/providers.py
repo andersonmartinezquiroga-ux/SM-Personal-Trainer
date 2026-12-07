@@ -1,4 +1,5 @@
 """Isolated model adapters; remote networking disabled until free-only account is verified."""
+from contextlib import closing
 import os, re, json, sqlite3
 from datetime import datetime, timezone
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -18,11 +19,11 @@ def transport(url, key, payload):
 class Quota:
     def __init__(self,path):
         self.path=path
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS usage (day TEXT, provider TEXT, n INTEGER, PRIMARY KEY(day,provider))')
     def reserve(self,provider,limit):
         day=datetime.now(timezone.utc).date().isoformat()
-        with sqlite3.connect(self.path,timeout=5) as db:
+        with closing(sqlite3.connect(self.path,timeout=5)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('INSERT OR IGNORE INTO usage VALUES (?,?,0)',(day,provider))
             row=db.execute('SELECT n FROM usage WHERE day=? AND provider=?',(day,provider)).fetchone()
