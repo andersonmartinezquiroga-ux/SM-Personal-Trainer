@@ -1,4 +1,5 @@
 """Isolated coordination and scoped SQLite memory; no network or side effects."""
+from contextlib import closing
 import json, re, sqlite3, uuid
 
 ROLES = ('director','investigador','ingeniero','empresarial','financiero',
@@ -8,26 +9,26 @@ APPS = ('ia360','kairos360')
 class Memory:
     def __init__(self, path):
         self.path = path
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, owner TEXT, app TEXT, prompt TEXT, status TEXT, result TEXT)')
     def begin(self, owner, app, prompt):
         if not owner or app not in APPS or not prompt.strip():
             raise ValueError('invalid scope or prompt')
         task = uuid.uuid4().hex
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('INSERT INTO tasks VALUES (?,?,?,?,?,?)', (task,owner,app,prompt,'running',None))
         return task
     def finish(self, owner, app, task, result):
         status = 'complete' if result.get('status') == 'ok' else 'incomplete'
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             cur = db.execute('UPDATE tasks SET status=?,result=? WHERE id=? AND owner=? AND app=? AND status=\'running\'', (status,json.dumps(result,ensure_ascii=False),task,owner,app))
             if cur.rowcount != 1: raise ValueError('task unavailable')
     def pending(self, owner, app):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             return [r[0] for r in db.execute('SELECT id FROM tasks WHERE owner=? AND app=? AND status IN (\'running\',\'incomplete\')', (owner,app))]
     def search(self, owner, app, query):
         terms = set(re.findall(r'\w+',query.casefold()))
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             rows = db.execute('SELECT prompt,result FROM tasks WHERE owner=? AND app=? AND status=\'complete\' ORDER BY rowid DESC LIMIT 100',(owner,app)).fetchall()
         scored = [(len(terms & set(re.findall(r'\w+',p.casefold()))),p,json.loads(r)) for p,r in rows]
         return [(p,r) for score,p,r in sorted(scored,key=lambda x:x[0],reverse=True)[:3] if score]
