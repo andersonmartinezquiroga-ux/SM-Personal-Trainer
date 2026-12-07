@@ -10,6 +10,7 @@ import time
 from contextlib import closing, contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
+from work_tools import build_calculator, OPERATIONS
 
 
 class PageCheck(HTMLParser):
@@ -36,6 +37,12 @@ class Worker:
         if not isinstance(title,str) or not isinstance(description,str) or not title.strip() or len(title)>150 or len(description)>3000 or type(priority) is not int or not 0<=priority<=10:
             raise ValueError('invalid order')
         payload=json.dumps({'title':title,'description':description,'tool':'static_page'},sort_keys=True,ensure_ascii=False)
+        return self.enqueue(payload, priority)
+    def submit_calculator(self, operation, priority=0):
+        if operation not in OPERATIONS or type(priority) is not int or not 0<=priority<=10:
+            raise ValueError("invalid calculator order")
+        return self.enqueue(json.dumps({"tool":"calculator", "operation":operation},sort_keys=True), priority)
+    def enqueue(self, payload, priority):
         job=hashlib.sha256(payload.encode()).hexdigest()
         with self.tx() as db:
             db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,updated) VALUES (?,?,?,?,?)',(job,payload,'queued',priority,time.time()))
@@ -68,6 +75,13 @@ class Worker:
         job,payload,attempt=item
         try:
             if fail: raise RuntimeError('controlled failure')
+            if payload.get('tool') == 'calculator':
+                evidence=build_calculator(self.root/'deliverables'/job/str(attempt),payload['operation'])
+                evidence['path']=str(Path(evidence['path']).relative_to(self.root))
+                self.finish(job,attempt,'complete',evidence)
+                return job
+            if payload.get('tool') != 'static_page':
+                raise ValueError('tool not allowed')
             # Fixed tool and template; no model-generated shell commands or network.
             page='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+html.escape(payload['title'])+'</title><style>body{font:20px system-ui;background:#101b2b;color:#e4edf7;padding:2rem;max-width:760px;margin:auto}main{border:1px solid #7691af;padding:2rem;border-radius:12px}h1{color:#9ecbff}</style></head><body><main><h1>'+html.escape(payload['title'])+'</h1><p>'+html.escape(payload['description'])+'</p></main></body></html>'
             data=page.encode(); digest=hashlib.sha256(data).hexdigest()
@@ -92,6 +106,7 @@ def main():
     p.add_argument('--root',required=True)
     sub=p.add_subparsers(dest='cmd',required=True)
     s=sub.add_parser('submit');s.add_argument('title');s.add_argument('description');s.add_argument('--priority',type=int,default=0)
+    s=sub.add_parser('calculator');s.add_argument('operation',choices=sorted(OPERATIONS));s.add_argument('--priority',type=int,default=0)
     s=sub.add_parser('status');s.add_argument('job')
     for action in ('pause','resume','cancel'):
         s=sub.add_parser(action);s.add_argument('job')
@@ -101,6 +116,7 @@ def main():
         while True:
             if w.run_once() is None: time.sleep(1)
     elif a.cmd=='submit': print(w.submit(a.title,a.description,a.priority))
+    elif a.cmd=='calculator': print(w.submit_calculator(a.operation,a.priority))
     elif a.cmd=='status': print(json.dumps(w.status(a.job),ensure_ascii=False))
     elif a.cmd=='once': print(w.run_once())
     elif a.cmd=='recover-stopped': print(w.recover(0))
