@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private TextView lastResultFeedback;
     private Button bridgeButton;
     private LocalVoiceDiagnostic voiceDiagnostic;
+    private LocalDictation localDictation;
 
     private TextView text(String value, int size) {
         TextView t = new TextView(this);
@@ -110,6 +111,28 @@ public class MainActivity extends Activity {
         layout.addView(button("PROBAR VOZ LOCAL (SIN COSTO)",v -> voiceDiagnostic.test()));
         layout.addView(button("DETENER PRUEBA DE VOZ",v -> {voiceDiagnostic.stop();voiceFeedback.setText("Prueba detenida.");}));
         layout.addView(voiceFeedback);
+        layout.addView(text("CONVERSACIÓN LOCAL · SIN COSTO",21));
+        EditText localQuery=new EditText(this);
+        localQuery.setTextColor(Color.WHITE);localQuery.setTextSize(19);
+        localQuery.setHintTextColor(Color.rgb(160,177,191));
+        localQuery.setHint("Diga o escriba: Hola, estado, ayuda");
+        localQuery.setFilters(new InputFilter[]{new InputFilter.LengthFilter(280)});
+        layout.addView(localQuery);
+        TextView dictationFeedback=text("Micrófono apagado. Solo escucha cuando usted pulsa el botón.",17);
+        TextView conversationAnswer=text("Respuesta local pendiente.",18);
+        localDictation=new LocalDictation(this,dictationFeedback::setText,localQuery::setText);
+        layout.addView(button("🎙 ESCUCHAR (LOCAL)",v->{voiceDiagnostic.stop();localDictation.listen();}));
+        layout.addView(button("DETENER MICRÓFONO Y VOZ",v->{localDictation.cancel();voiceDiagnostic.stop();dictationFeedback.setText("Micrófono y voz detenidos.");}));
+        layout.addView(dictationFeedback);
+        layout.addView(button("RESPONDER",v->{
+            localDictation.cancel();
+            String query=localQuery.getText().toString().trim();
+            if(query.isEmpty()){conversationAnswer.setText("Escriba o dicte una consulta.");return;}
+            String answer=LocalConversationPolicy.answer(query,SecretStore.load(this)!=null,CommandReceiptStore.isPaused(this));
+            conversationAnswer.setText(answer);
+            voiceDiagnostic.say(answer);
+        }));
+        layout.addView(conversationAnswer);
         layout.addView(button("AJUSTAR TONO NORMAL EN ANDROID",v -> openNoticeChannelSettings("kairos_alert_1")));
         layout.addView(button("AJUSTAR AVISOS DURANTE CONVERSACIONES",v -> openNoticeChannelSettings("kairos_voice_silent_1")));
         layout.addView(text("PRUEBA REAL · Pulsación de un botón propio",19));
@@ -359,8 +382,9 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if(voiceDiagnostic!=null)voiceDiagnostic.resume();
+        if(localDictation!=null)localDictation.resume();
         refreshLocalState();
     }
-    @Override protected void onPause() {if(voiceDiagnostic!=null)voiceDiagnostic.pause();super.onPause();}
-    @Override protected void onDestroy() {if(voiceDiagnostic!=null)voiceDiagnostic.close();io.shutdownNow();super.onDestroy();}
+    @Override protected void onPause() {if(localDictation!=null)localDictation.pause();if(voiceDiagnostic!=null)voiceDiagnostic.pause();super.onPause();}
+    @Override protected void onDestroy() {if(localDictation!=null)localDictation.pause();if(voiceDiagnostic!=null)voiceDiagnostic.close();io.shutdownNow();super.onDestroy();}
 }
