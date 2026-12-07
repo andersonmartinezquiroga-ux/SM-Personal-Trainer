@@ -1,0 +1,109 @@
+"""SJM WORK 01: bounded persistent executor, standard library only."""
+import argparse
+import hashlib
+import html
+import json
+import os
+import secrets
+import sqlite3
+import time
+from contextlib import closing, contextmanager
+from html.parser import HTMLParser
+from pathlib import Path
+
+
+class PageCheck(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = set()
+    def handle_starttag(self, tag, attrs):
+        self.tags.add(tag)
+
+
+class Worker:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.db = self.root / 'work.sqlite'
+        with self.tx() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL, priority INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, evidence TEXT, updated REAL NOT NULL)')
+    @contextmanager
+    def tx(self):
+        with closing(sqlite3.connect(self.db, timeout=5)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            yield db
+    def submit(self, title, description, priority=0):
+        if not isinstance(title,str) or not isinstance(description,str) or not title.strip() or len(title)>150 or len(description)>3000 or type(priority) is not int or not 0<=priority<=10:
+            raise ValueError('invalid order')
+        payload=json.dumps({'title':title,'description':description,'tool':'static_page'},sort_keys=True,ensure_ascii=False)
+        job=hashlib.sha256(payload.encode()).hexdigest()
+        with self.tx() as db:
+            db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,updated) VALUES (?,?,?,?,?)',(job,payload,'queued',priority,time.time()))
+        return job
+    def status(self, job):
+        with self.tx() as db:
+            row=db.execute('SELECT status,attempts,evidence FROM jobs WHERE id=?',(job,)).fetchone()
+        return None if row is None else {'status':row[0],'attempts':row[1],'evidence':json.loads(row[2]) if row[2] else None}
+    def control(self, job, action):
+        transitions={'pause':('queued','paused'),'resume':('paused','queued'),'cancel':('queued','cancelled')}
+        old,new=transitions[action]
+        with self.tx() as db:
+            return db.execute('UPDATE jobs SET status=?,updated=? WHERE id=? AND status=?',(new,time.time(),job,old)).rowcount==1
+    def recover(self, min_age=300):
+        # Run only after confirming the previous executor has stopped.
+        with self.tx() as db:
+            return db.execute("UPDATE jobs SET status=CASE WHEN attempts>=3 THEN 'failed' ELSE 'queued' END,updated=? WHERE status='running' AND updated<=?",(time.time(),time.time()-min_age)).rowcount
+    def claim(self):
+        with self.tx() as db:
+            row=db.execute("SELECT id,payload,attempts FROM jobs WHERE status='queued' AND attempts<3 ORDER BY priority DESC,updated,id LIMIT 1").fetchone()
+            if row is None: return None
+            db.execute("UPDATE jobs SET status='running',attempts=attempts+1,updated=? WHERE id=?",(time.time(),row[0]))
+            return row[0],json.loads(row[1]),row[2]+1
+    def finish(self, job, attempt, status, evidence):
+        with self.tx() as db:
+            return db.execute("UPDATE jobs SET status=?,evidence=?,updated=? WHERE id=? AND status='running' AND attempts=?",(status,json.dumps(evidence,ensure_ascii=False),time.time(),job,attempt)).rowcount==1
+    def run_once(self, fail=False):
+        item=self.claim()
+        if item is None: return None
+        job,payload,attempt=item
+        try:
+            if fail: raise RuntimeError('controlled failure')
+            # Fixed tool and template; no model-generated shell commands or network.
+            page='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+html.escape(payload['title'])+'</title><style>body{font:20px system-ui;background:#101b2b;color:#e4edf7;padding:2rem;max-width:760px;margin:auto}main{border:1px solid #7691af;padding:2rem;border-radius:12px}h1{color:#9ecbff}</style></head><body><main><h1>'+html.escape(payload['title'])+'</h1><p>'+html.escape(payload['description'])+'</p></main></body></html>'
+            data=page.encode(); digest=hashlib.sha256(data).hexdigest()
+            folder=self.root/'deliverables'/job/str(attempt)
+            folder.mkdir(parents=True,exist_ok=True)
+            target=folder/'index.html'
+            tmp=folder/('tmp-'+secrets.token_hex(8))
+            with tmp.open('xb') as f:
+                f.write(data); f.flush(); os.fsync(f.fileno())
+            os.replace(tmp,target)
+            actual=target.read_bytes(); parser=PageCheck(); parser.feed(actual.decode())
+            if hashlib.sha256(actual).hexdigest()!=digest or not {'html','title','main','h1','p'}.issubset(parser.tags): raise RuntimeError('verification failed')
+            evidence={'path':str(target.relative_to(self.root)),'sha256':digest,'bytes':len(actual),'checks':['hash','html_structure'],'plan':['render','write','verify','deliver'],'worker':'work01','engine':'deterministic_template'}
+            self.finish(job,attempt,'complete',evidence)
+        except Exception as exc:
+            self.finish(job,attempt,'queued' if attempt<3 else 'failed',{'error':type(exc).__name__})
+        return job
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--root',required=True)
+    sub=p.add_subparsers(dest='cmd',required=True)
+    s=sub.add_parser('submit');s.add_argument('title');s.add_argument('description');s.add_argument('--priority',type=int,default=0)
+    s=sub.add_parser('status');s.add_argument('job')
+    for action in ('pause','resume','cancel'):
+        s=sub.add_parser(action);s.add_argument('job')
+    sub.add_parser('once');sub.add_parser('serve');sub.add_parser('recover-stopped')
+    a=p.parse_args();w=Worker(a.root)
+    if a.cmd=='serve':
+        while True:
+            if w.run_once() is None: time.sleep(1)
+    elif a.cmd=='submit': print(w.submit(a.title,a.description,a.priority))
+    elif a.cmd=='status': print(json.dumps(w.status(a.job),ensure_ascii=False))
+    elif a.cmd=='once': print(w.run_once())
+    elif a.cmd=='recover-stopped': print(w.recover(0))
+    else: print(w.control(a.job,a.cmd))
+
+if __name__=='__main__': main()
