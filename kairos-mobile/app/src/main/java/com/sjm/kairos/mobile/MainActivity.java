@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private TextView bridgeFeedback;
     private TextView lastResultFeedback;
     private Button bridgeButton;
+    private LocalVoiceDiagnostic voiceDiagnostic;
 
     private TextView text(String value, int size) {
         TextView t = new TextView(this);
@@ -104,6 +105,11 @@ public class MainActivity extends Activity {
             } catch(RuntimeException ex){noticeFeedback.setText("No se pudo comprobar la configuración local.");}
         }));
         layout.addView(noticeFeedback);
+        TextView voiceFeedback=text("Prueba voluntaria de voz española instalada. No usa Spruce ni servicios de pago.",16);
+        voiceDiagnostic=new LocalVoiceDiagnostic(this,voiceFeedback::setText);
+        layout.addView(button("PROBAR VOZ LOCAL (SIN COSTO)",v -> voiceDiagnostic.test()));
+        layout.addView(button("DETENER PRUEBA DE VOZ",v -> {voiceDiagnostic.stop();voiceFeedback.setText("Prueba detenida.");}));
+        layout.addView(voiceFeedback);
         layout.addView(button("AJUSTAR TONO NORMAL EN ANDROID",v -> openNoticeChannelSettings("kairos_alert_1")));
         layout.addView(button("AJUSTAR AVISOS DURANTE CONVERSACIONES",v -> openNoticeChannelSettings("kairos_voice_silent_1")));
         layout.addView(text("PRUEBA REAL · Pulsación de un botón propio",19));
@@ -352,7 +358,9 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        if(voiceDiagnostic!=null)voiceDiagnostic.resume();
         refreshLocalState();
     }
-    @Override protected void onDestroy() {io.shutdownNow();super.onDestroy();}
+    @Override protected void onPause() {if(voiceDiagnostic!=null)voiceDiagnostic.pause();super.onPause();}
+    @Override protected void onDestroy() {if(voiceDiagnostic!=null)voiceDiagnostic.close();io.shutdownNow();super.onDestroy();}
 }
