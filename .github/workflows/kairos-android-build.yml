@@ -40,7 +40,7 @@ jobs:
           gradle=(root/'build.gradle').read_text()
           version=re.search(r"versionName\s+'([^']+)'",gradle).group(1)
           code=re.search(r"versionCode\s+(\d+)",gradle).group(1)
-          assert version=='0.3.46' and int(code)==49, (version,code)
+          assert version=='0.3.47' and int(code)==50, (version,code)
           files=[
               root/'src/main/java/com/sjm/kairos/mobile/MainActivity.java',
               root/'src/main/java/com/sjm/kairos/mobile/KairosAccessibility.java'
@@ -132,6 +132,11 @@ jobs:
           assert 'Settings.EXTRA_APP_PACKAGE,getPackageName()' in activity
           print('NOTICE_PRIVACY_AND_OWNER_SETTINGS_GUARDS_PASS')
           PY
+      - name: Local conversation policy tests
+        run: |
+          mkdir -p build/local-qa
+          javac -d build/local-qa app/src/main/java/com/sjm/kairos/mobile/LocalConversationPolicy.java app/src/test/java/com/sjm/kairos/mobile/LocalConversationPolicySelfTest.java
+          java -cp build/local-qa com.sjm.kairos.mobile.LocalConversationPolicySelfTest
       - name: Obtener firma privada mediante GitHub OIDC y Render
         shell: bash
         run: |
@@ -183,7 +188,7 @@ jobs:
         run: rm -f release-signing.p12 build/signing-response.json
       - uses: actions/upload-artifact@v4
         with:
-          name: KairosMobile-release-APK-V0346-candidate
+          name: KairosMobile-release-APK-V0347-candidate
           path: kairos-mobile/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
