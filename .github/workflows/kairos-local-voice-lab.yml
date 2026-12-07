@@ -1,7 +1,7 @@
 name: KAIRÓS · laboratorio voz local
 on:
   push:
-    branches: ['lab/kairos-local-voice-20261207']
+    branches: ['lab/kairos-local-voice-20261207','lab/kairos-dictado-local-20261207']
     paths: ['kairos-mobile/**', '.github/workflows/kairos-local-voice-lab.yml']
 permissions:
   contents: read
@@ -28,6 +28,11 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Local conversation policy tests
+        run: |
+          mkdir -p build/local-qa
+          javac -d build/local-qa app/src/main/java/com/sjm/kairos/mobile/LocalConversationPolicy.java app/src/test/java/com/sjm/kairos/mobile/LocalConversationPolicySelfTest.java
+          java -cp build/local-qa com.sjm.kairos.mobile.LocalConversationPolicySelfTest
       - name: Compile laboratory APK only
         run: gradle :app:assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
