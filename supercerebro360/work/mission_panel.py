@@ -2,13 +2,16 @@
 import json
 import re
 
-ROUTES = {'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
+ROUTES = {'ai-mission-inputs': {'instruction','csv','query','sources'}, 'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
           'ai-mission-status': {'id'}, 'ai-mission-approve': {'id'}, 'ai-mission-reject': {'id'}}
 
 
 def dispatch(planner, action, data):
     if planner is None:
         return 503, {'error':'planner_unavailable'}
+    if action == 'ai-mission-inputs':
+        result=planner.submit_bound(data['instruction'],data['csv'],data['query'],data['sources'])
+        return (503 if result['status']=='runtime_unavailable' else 200), result
     if action == 'ai-mission-propose':
         result = planner.submit(data['instruction'])
         return (503 if result['status']=='runtime_unavailable' else 200), result
