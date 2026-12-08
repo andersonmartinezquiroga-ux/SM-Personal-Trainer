@@ -41,4 +41,5 @@ jobs:
           timeout 180 ollama pull qwen3:0.6b
           ollama list
           cd supercerebro360/work
+          export PYTHONPATH="$PWD/.."
           python3 acceptance.py --model qwen3:0.6b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
