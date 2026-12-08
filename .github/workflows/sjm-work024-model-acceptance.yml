@@ -32,7 +32,7 @@ jobs:
           export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
           ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'tail -n 80 "$RUNNER_TEMP/ollama.log" || true; kill "$server_pid" 2>/dev/null || true' EXIT
           for n in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
             sleep 1
@@ -42,4 +42,23 @@ jobs:
           ollama list
           cd supercerebro360/work
           export PYTHONPATH="$PWD/.."
+          ollama --version
+          python3 - <<'PY'
+          from probe_local import request
+          from urllib.error import HTTPError
+          import json
+          model = 'qwen3:0.6b'
+          print("catalog:", json.dumps(request('/api/tags')))
+          for label, payload in [
+              ('simple', {'model':model,'stream':False,'think':False,'messages':[{'role':'user','content':'Cuanto es 17 por 6? Responde solo el numero.'}],'options':{'temperature':0,'num_predict':64,'num_ctx':2048}}),
+              ('structured', {'model':model,'stream':False,'format':'json','think':False,'messages':[{'role':'system','content':'Return JSON only: {"steps":[{"tool":"calculator","operation":"multiply"}]}.'},{'role':'user','content':'Crea una calculadora de multiplicacion.'}],'options':{'temperature':0,'num_predict':256,'num_ctx':2048}})
+          ]:
+              try:
+                  r=request('/api/chat',payload)
+                  print(label, json.dumps({k:r.get(k) for k in ('model','message','done','done_reason','eval_count','total_duration')},ensure_ascii=False))
+              except HTTPError as e:
+                  print(label,'HTTP',e.code,e.read(4096).decode(errors='replace'))
+              except Exception as e:
+                  print(label,type(e).__name__,str(e)[:300])
+          PY
           python3 acceptance.py --model qwen3:0.6b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
