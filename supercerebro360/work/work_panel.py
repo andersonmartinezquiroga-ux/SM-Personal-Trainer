@@ -4,19 +4,22 @@ import hmac
 import json
 import os
 import secrets
+from deliverables import read_verified
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-PAGE = '''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SJM WORK 01</title><style>body{background:#101827;color:#e2eaf4;font:20px system-ui;max-width:850px;margin:auto;padding:20px}section{border:1px solid #50749d;border-radius:14px;padding:18px;margin:15px 0}h1{color:#94c9ff}button,input,textarea{font:inherit;padding:12px;margin:6px 0;border-radius:8px;max-width:100%;box-sizing:border-box}button{background:#184f88;color:white;border:1px solid #90b7d7;cursor:pointer}input,textarea{width:100%;background:#1a263a;color:white;border:1px solid #90b7d7}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}</style><h1>💼 SJM WORK AUTÓNOMO 360</h1><p>WORK 01 · Laboratorio local</p><section><label>Clave de sesión<input id="token" type="password" autocomplete="off"></label><label>Orden<textarea id="order" rows="4">Crea una calculadora de suma</textarea></label><button id="submit">Encolar orden</button> <button id="model">Proponer con Qwen</button> <button id="run">Ejecutar siguiente</button></section><section><label>ID de propuesta o trabajo<input id="ident"></label><button id="pending">Autorizaciones pendientes</button> <button id="approve">Aprobar propuesta</button> <button id="reject">Rechazar propuesta</button> <button id="status">Consultar trabajo</button><pre id="result" role="status">Sin órdenes ejecutadas en esta sesión.</pre></section><script>
+PAGE = '''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SJM WORK 01</title><style>body{background:#101827;color:#e2eaf4;font:20px system-ui;max-width:850px;margin:auto;padding:20px}section{border:1px solid #50749d;border-radius:14px;padding:18px;margin:15px 0}h1{color:#94c9ff}button,input,textarea{font:inherit;padding:12px;margin:6px 0;border-radius:8px;max-width:100%;box-sizing:border-box}button{background:#184f88;color:white;border:1px solid #90b7d7;cursor:pointer}input,textarea{width:100%;background:#1a263a;color:white;border:1px solid #90b7d7}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}</style><h1>💼 SJM WORK AUTÓNOMO 360</h1><p>WORK 01 · Laboratorio local</p><section><label>Clave de sesión<input id="token" type="password" autocomplete="off"></label><label>Orden<textarea id="order" rows="4">Crea una calculadora de suma</textarea></label><button id="submit">Encolar orden</button> <button id="model">Proponer con Qwen</button> <button id="run">Ejecutar siguiente</button></section><section><label>Consulta documental<input id="query"></label><label>Fuentes JSON<textarea id="sources" rows="5">[{"id":"fuente.txt","text":"La ejecución guarda evidencia."}]</textarea></label><button id="research">Encolar investigación local</button></section><section><label>ID de propuesta o trabajo<input id="ident"></label><button id="pending">Autorizaciones pendientes</button> <button id="approve">Aprobar propuesta</button> <button id="reject">Rechazar propuesta</button> <button id="status">Consultar trabajo</button> <button id="download">Descargar archivo verificado</button><pre id="result" role="status">Sin órdenes ejecutadas en esta sesión.</pre></section><script>
 const el=id=>document.getElementById(id);let busy=false;
 async function call(action,data={}){if(busy)return;busy=true;el('result').textContent='Procesando…';try{const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+el('token').value},body:JSON.stringify(data)});const j=await r.json();el('result').textContent=JSON.stringify(j,null,2);if(j.job_id||j.id)el('ident').value=j.job_id||j.id;}catch(e){el('result').textContent='No se pudo conectar.';}finally{busy=false;}}
 el('submit').onclick=()=>call('submit',{instruction:el('order').value});el('model').onclick=()=>call('propose',{instruction:el('order').value});el('run').onclick=()=>call('run');el('pending').onclick=()=>call('pending');el('approve').onclick=()=>call('approve',{id:el('ident').value});el('reject').onclick=()=>call('reject',{id:el('ident').value});el('status').onclick=()=>call('status',{id:el('ident').value});
+el('research').onclick=()=>call('research',{query:el('query').value,sources:el('sources').value});
+el('download').onclick=async()=>{if(busy)return;busy=true;try{const r=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+el('token').value},body:JSON.stringify({id:el('ident').value})});if(!r.ok){el('result').textContent=await r.text();return;}const a=document.createElement('a');const url=URL.createObjectURL(await r.blob());a.href=url;a.download=r.headers.get('X-SJM-Filename')||'entregable';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){el('result').textContent='Descarga no disponible.';}finally{busy=false;}};
 </script></html>'''
 
 
 def make_server(worker, planner, console, token, port=0):
     if not isinstance(token, str) or len(token) < 32 or not token.isascii():
         raise ValueError('strong token required')
-    routes = {'submit': {'instruction'}, 'propose': {'instruction'}, 'run': set(), 'pending': set(), 'approve': {'id'}, 'reject': {'id'}, 'status': {'id'}}
+    routes = {'submit': {'instruction'}, 'propose': {'instruction'}, 'run': set(), 'pending': set(), 'approve': {'id'}, 'reject': {'id'}, 'status': {'id'}, 'research': {'query','sources'}, 'download': {'id'}}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
         def send_data(self, status, data, kind='application/json; charset=utf-8'):
@@ -27,6 +30,15 @@ def make_server(worker, planner, console, token, port=0):
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers(); self.wfile.write(raw)
+        def send_file(self, name, raw):
+            self.send_response(200)
+            self.send_header('Content-Type','application/octet-stream')
+            self.send_header('Content-Disposition','attachment; filename="'+name+'"')
+            self.send_header('X-SJM-Filename',name)
+            self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
             self.end_headers(); self.wfile.write(raw)
         def trusted(self):
             host='127.0.0.1:'+str(self.server.server_port)
@@ -47,7 +59,15 @@ def make_server(worker, planner, console, token, port=0):
                 if not 0 < length <= 16000 or self.headers.get('Transfer-Encoding'): raise ValueError()
                 data=json.loads(self.rfile.read(length))
                 if not isinstance(data,dict) or set(data)!=routes[action] or any(not isinstance(v,str) for v in data.values()): raise ValueError()
-                if action=='submit': result=planner.submit(data['instruction'])
+                if action=='download':
+                    try: artifact=read_verified(worker,data['id'])
+                    except OSError: artifact=None
+                    if artifact is None: return self.send_data(409,{'error':'artifact_not_verified'})
+                    return self.send_file(*artifact)
+                if action=='research':
+                    job=worker.submit_research(data['query'],json.loads(data['sources']))
+                    result={'job_id':job,'execution':worker.status(job)}
+                elif action=='submit': result=planner.submit(data['instruction'])
                 elif action=='propose': result=console.planner.submit(data['instruction'])
                 elif action=='pending': result={'pending':console.pending()}
                 elif action in ('approve','reject'): result=console.decide(data['id'],action)
