@@ -1,0 +1,23 @@
+name: SJM WORK 033 - guardian portability
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-work033-guardian.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Guardian process exit policy and startup file safety
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location supercerebro360/work
+          $env:PYTHONPATH = (Resolve-Path ..).Path
+          python -W error::ResourceWarning -m unittest -v test_guardian test_activate_work test_process_locks
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
