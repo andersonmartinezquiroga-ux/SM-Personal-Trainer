@@ -3,6 +3,7 @@ import argparse
 import time
 from missions import Missions
 from work01 import Worker
+from health import Heartbeat
 
 
 class Scheduler:
@@ -44,13 +45,23 @@ def main():
     if not 0.1 <= a.interval <= 60:
         p.error('interval must be between 0.1 and 60 seconds')
     s = Scheduler(Worker(a.root))
+    heartbeat = Heartbeat(s.worker, a.interval)
     try:
         while True:
+            heartbeat.mark('working')
             s.cycle()
+            heartbeat.mark('idle',increment=True)
             if a.once:
                 break
             time.sleep(a.interval)
     except KeyboardInterrupt:
         pass
+    except Exception:
+        heartbeat.mark('failed')
+        raise
+    else:
+        heartbeat.mark('stopped')
+        return
+    heartbeat.mark('stopped')
 
 if __name__ == '__main__': main()
