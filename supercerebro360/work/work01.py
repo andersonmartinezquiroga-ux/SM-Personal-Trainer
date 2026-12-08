@@ -11,6 +11,7 @@ from contextlib import closing, contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
 from work_tools import build_calculator, OPERATIONS
+from research import build_report, validate as validate_research
 
 
 class PageCheck(HTMLParser):
@@ -42,6 +43,11 @@ class Worker:
         if operation not in OPERATIONS or type(priority) is not int or not 0<=priority<=10:
             raise ValueError("invalid calculator order")
         return self.enqueue(json.dumps({"tool":"calculator", "operation":operation},sort_keys=True), priority)
+    def submit_research(self, query, sources, priority=0):
+        validate_research(query, sources)
+        if type(priority) is not int or not 0<=priority<=10:
+            raise ValueError("invalid priority")
+        return self.enqueue(json.dumps({"tool":"research", "query":query,"sources":sources},sort_keys=True,ensure_ascii=False),priority)
     def enqueue(self, payload, priority):
         job=hashlib.sha256(payload.encode()).hexdigest()
         with self.tx() as db:
@@ -75,6 +81,11 @@ class Worker:
         job,payload,attempt=item
         try:
             if fail: raise RuntimeError('controlled failure')
+            if payload.get('tool') == 'research':
+                evidence=build_report(self.root/'deliverables'/job/str(attempt),payload['query'],payload['sources'])
+                evidence['path']=str(Path(evidence['path']).relative_to(self.root))
+                self.finish(job,attempt,'complete',evidence)
+                return job
             if payload.get('tool') == 'calculator':
                 evidence=build_calculator(self.root/'deliverables'/job/str(attempt),payload['operation'])
                 evidence['path']=str(Path(evidence['path']).relative_to(self.root))
@@ -107,6 +118,7 @@ def main():
     sub=p.add_subparsers(dest='cmd',required=True)
     s=sub.add_parser('submit');s.add_argument('title');s.add_argument('description');s.add_argument('--priority',type=int,default=0)
     s=sub.add_parser('calculator');s.add_argument('operation',choices=sorted(OPERATIONS));s.add_argument('--priority',type=int,default=0)
+    s=sub.add_parser('research');s.add_argument('query');s.add_argument('sources_json');s.add_argument('--priority',type=int,default=0)
     s=sub.add_parser('status');s.add_argument('job')
     for action in ('pause','resume','cancel'):
         s=sub.add_parser(action);s.add_argument('job')
@@ -117,6 +129,10 @@ def main():
             if w.run_once() is None: time.sleep(1)
     elif a.cmd=='submit': print(w.submit(a.title,a.description,a.priority))
     elif a.cmd=='calculator': print(w.submit_calculator(a.operation,a.priority))
+    elif a.cmd=='research':
+        with open(a.sources_json,encoding='utf-8') as f:
+            sources=json.loads(f.read(400001))
+        print(w.submit_research(a.query,sources,a.priority))
     elif a.cmd=='status': print(json.dumps(w.status(a.job),ensure_ascii=False))
     elif a.cmd=='once': print(w.run_once())
     elif a.cmd=='recover-stopped': print(w.recover(0))
