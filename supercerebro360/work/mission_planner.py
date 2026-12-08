@@ -7,6 +7,7 @@ from missions import Missions, canonical, validate_steps
 from bound_inputs import bundle_inputs, bind_plan, explicit_stage_count
 from model_planner import validate
 from probe_local import request
+from specialists import allowed, validate_role
 
 
 def parse_plan(raw):
@@ -82,6 +83,7 @@ class MissionPlanner:
         self.missions = Missions(worker)
         with worker.tx() as db:
             db.execute('CREATE TABLE IF NOT EXISTS mission_proposals (id TEXT PRIMARY KEY, instruction TEXT NOT NULL, steps TEXT, status TEXT NOT NULL, mission_id TEXT, updated REAL NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS specialist_assignments (proposal_id TEXT PRIMARY KEY, role TEXT NOT NULL)')
     def submit(self, text):
         if not isinstance(text,str) or not 1 <= len(text.strip()) <= 3300 or len(text)>3300:
             raise ValueError('invalid instruction')
@@ -101,7 +103,34 @@ class MissionPlanner:
                     raise ValueError("quoted text mismatch")
             return steps
         return self._submit(text,ident,lambda:self.bound_propose(text,tuple(bundle)),parse)
-    def _submit(self,text,ident,generate,parse):
+    def submit_specialist(self,role,text,csv='',query='',sources=None):
+        tools=allowed(role)
+        if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
+            raise ValueError('invalid instruction')
+        sources=[] if sources is None else sources
+        bundle=bundle_inputs(csv,query,sources) if csv or query or sources else {}
+        if any(tool not in tools for tool in bundle):
+            raise ValueError('input outside assigned role')
+        if not bundle and not set(tools)&{'static_page','calculator'}:
+            raise ValueError('role requires supplied inputs')
+        ident=hashlib.sha256(('role:'+canonical({'role':role,'instruction':text.strip(),'bundle':bundle})).encode()).hexdigest()
+        prompt=text+'\nHerramientas permitidas para este encargo: '+', '.join(tools)+'. No uses otras herramientas.'
+        def generate():
+            if bundle:
+                if self.bound_propose is None: raise RuntimeError('bound planner unavailable')
+                return self.bound_propose(prompt,tuple(bundle))
+            return self.propose(prompt)
+        def parse(raw):
+            steps=bind_plan(raw,bundle,explicit_stage_count(text)) if bundle else parse_plan(raw)
+            validate_role(role,steps)
+            count=explicit_stage_count(text)
+            if count is not None and count!=len(steps): raise ValueError('stage count mismatch')
+            for key,value in requested_literals(text):
+                if not any(s.get('tool')=='static_page' and s.get(key)==value for s in steps):
+                    raise ValueError('quoted text mismatch')
+            return steps
+        return self._submit(text,ident,generate,parse,role=role)
+    def _submit(self,text,ident,generate,parse,role=None):
         if self.status(ident) is not None:
             return self.status(ident)
         try:
@@ -115,11 +144,17 @@ class MissionPlanner:
             payload = None; status = 'blocked'
         with self.worker.tx() as db:
             db.execute('INSERT OR IGNORE INTO mission_proposals VALUES (?,?,?,?,?,?)',(ident,text,payload,status,None,time.time()))
+            if role is not None:
+                db.execute('INSERT OR IGNORE INTO specialist_assignments VALUES (?,?)',(ident,role))
         return self.status(ident)
     def status(self, ident):
         with self.worker.tx() as db:
             row=db.execute('SELECT steps,status,mission_id FROM mission_proposals WHERE id=?',(ident,)).fetchone()
-        return None if row is None else {'id':ident,'steps':json.loads(row[0]) if row[0] else None,'status':row[1],'mission_id':row[2]}
+            role=db.execute('SELECT role FROM specialist_assignments WHERE proposal_id=?',(ident,)).fetchone()
+        if row is None: return None
+        result={'id':ident,'steps':json.loads(row[0]) if row[0] else None,'status':row[1],'mission_id':row[2]}
+        if role: result['role']=role[0]
+        return result
     def decide(self, ident, approve):
         if type(approve) is not bool:
             raise ValueError('explicit decision required')
@@ -130,6 +165,8 @@ class MissionPlanner:
             mid=None
             if approve:
                 steps=json.loads(row[0]);validate_steps(steps)
+                role=db.execute('SELECT role FROM specialist_assignments WHERE proposal_id=?',(ident,)).fetchone()
+                if role: validate_role(role[0],steps)
                 payload=canonical(steps)
                 mid=hashlib.sha256(payload.encode()).hexdigest()
                 db.execute('INSERT OR IGNORE INTO missions(id,steps,status,updated) VALUES (?,?,?,?)',(mid,payload,'active',time.time()))
