@@ -1,0 +1,23 @@
+name: SJM WORK 030 - Windows lifecycle diagnostic
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-work030-windows-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolate Windows timeout stage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location supercerebro360/work
+          $env:PYTHONPATH = (Resolve-Path ..).Path
+          python acceptance_lifecycle.py --root "$env:RUNNER_TEMP/lifecycle" --manual --autorizar-prueba
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
