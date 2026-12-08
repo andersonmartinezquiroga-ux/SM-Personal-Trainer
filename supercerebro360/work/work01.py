@@ -12,6 +12,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from work_tools import build_calculator, OPERATIONS
 from research import build_report, validate as validate_research
+from execution_lock import execution_lock, Busy
 
 
 class PageCheck(HTMLParser):
@@ -63,7 +64,10 @@ class Worker:
         with self.tx() as db:
             return db.execute('UPDATE jobs SET status=?,updated=? WHERE id=? AND status=?',(new,time.time(),job,old)).rowcount==1
     def recover(self, min_age=300):
-        # Run only after confirming the previous executor has stopped.
+        with execution_lock(self.root):
+            return self._recover_locked(min_age)
+    def _recover_locked(self, min_age):
+        # Only for cooperating executors; caller holds the OS lock.
         with self.tx() as db:
             return db.execute("UPDATE jobs SET status=CASE WHEN attempts>=3 THEN 'failed' ELSE 'queued' END,updated=? WHERE status='running' AND updated<=?",(time.time(),time.time()-min_age)).rowcount
     def claim(self):
@@ -75,7 +79,15 @@ class Worker:
     def finish(self, job, attempt, status, evidence):
         with self.tx() as db:
             return db.execute("UPDATE jobs SET status=?,evidence=?,updated=? WHERE id=? AND status='running' AND attempts=?",(status,json.dumps(evidence,ensure_ascii=False),time.time(),job,attempt)).rowcount==1
-    def run_once(self, fail=False):
+    def run_once(self, fail=False, *, recover_interrupted=False):
+        try:
+            with execution_lock(self.root):
+                if recover_interrupted:
+                    self._recover_locked(0)
+                return self._run_locked(fail)
+        except Busy:
+            return None
+    def _run_locked(self, fail):
         item=self.claim()
         if item is None: return None
         job,payload,attempt=item
@@ -126,7 +138,7 @@ def main():
     a=p.parse_args();w=Worker(a.root)
     if a.cmd=='serve':
         while True:
-            if w.run_once() is None: time.sleep(1)
+            if w.run_once(recover_interrupted=True) is None: time.sleep(1)
     elif a.cmd=='submit': print(w.submit(a.title,a.description,a.priority))
     elif a.cmd=='calculator': print(w.submit_calculator(a.operation,a.priority))
     elif a.cmd=='research':
