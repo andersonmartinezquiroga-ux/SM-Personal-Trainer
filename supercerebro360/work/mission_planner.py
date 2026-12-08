@@ -1,0 +1,90 @@
+"""Untrusted local-model mission proposals, reviewed before persistent scheduling."""
+import hashlib
+import json
+import re
+import time
+from missions import Missions, canonical
+from model_planner import validate
+from probe_local import request
+
+
+def parse_plan(raw):
+    if not isinstance(raw, str) or len(raw) > 16000:
+        raise ValueError('invalid response')
+    def unique(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError('duplicate field')
+            out[k] = v
+        return out
+    obj = json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(obj, dict) or set(obj) != {'steps'}:
+        raise ValueError('invalid plan')
+    steps = obj['steps']
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+        raise ValueError('invalid step count')
+    # Research sources must be supplied by the operator, never invented by a model.
+    for step in steps:
+        validate(canonical(step))
+    return steps
+
+
+def local_proposer(model, *, send=request):
+    if not isinstance(model, str) or not re.fullmatch(r'qwen[\w.-]*(?::[\w.-]+)?', model, re.I) or 'cloud' in model.lower():
+        raise ValueError('local Qwen required')
+    def propose(text):
+        catalog = send('/api/tags')
+        if model not in {m.get('name') for m in catalog['models']}:
+            raise RuntimeError('model not installed')
+        result = send('/api/chat', {'model':model,'stream':False,'format':'json','think':False,
+            'options':{'temperature':0,'num_predict':2048},
+            'messages':[{'role':'system','content':'Return JSON {"steps":[...]} only. Up to 8 steps. Allowed: {"tool":"calculator","operation":"sum" or "multiply"} or {"tool":"static_page","title":"...","description":"..."}. Unsupported requests: {"steps":[]}. Do not invent sources, run commands or claim work completed.'},{'role':'user','content':text}]})
+        if result.get('done') is not True:
+            raise RuntimeError('incomplete response')
+        return result['message']['content']
+    return propose
+
+
+class MissionPlanner:
+    def __init__(self, worker, propose):
+        self.worker, self.propose = worker, propose
+        self.missions = Missions(worker)
+        with worker.tx() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS mission_proposals (id TEXT PRIMARY KEY, instruction TEXT NOT NULL, steps TEXT, status TEXT NOT NULL, mission_id TEXT, updated REAL NOT NULL)')
+    def submit(self, text):
+        if not isinstance(text,str) or not 1 <= len(text.strip()) <= 3300 or len(text)>3300:
+            raise ValueError('invalid instruction')
+        ident = hashlib.sha256(text.strip().encode()).hexdigest()
+        if self.status(ident) is not None:
+            return self.status(ident)
+        try:
+            raw = self.propose(text)
+        except Exception:
+            # A temporary runtime failure is not persisted as a final decision.
+            return {'id':ident,'status':'runtime_unavailable','steps':None,'mission_id':None}
+        try:
+            payload = canonical(parse_plan(raw)); status = 'awaiting_approval'
+        except (ValueError,TypeError):
+            payload = None; status = 'blocked'
+        with self.worker.tx() as db:
+            db.execute('INSERT OR IGNORE INTO mission_proposals VALUES (?,?,?,?,?,?)',(ident,text,payload,status,None,time.time()))
+        return self.status(ident)
+    def status(self, ident):
+        with self.worker.tx() as db:
+            row=db.execute('SELECT steps,status,mission_id FROM mission_proposals WHERE id=?',(ident,)).fetchone()
+        return None if row is None else {'id':ident,'steps':json.loads(row[0]) if row[0] else None,'status':row[1],'mission_id':row[2]}
+    def decide(self, ident, approve):
+        if type(approve) is not bool:
+            raise ValueError('explicit decision required')
+        with self.worker.tx() as db:
+            row=db.execute('SELECT steps,status FROM mission_proposals WHERE id=?',(ident,)).fetchone()
+            if not row or row[1]!='awaiting_approval':
+                return False
+            mid=None
+            if approve:
+                payload=canonical(parse_plan(canonical({'steps':json.loads(row[0])})))
+                mid=hashlib.sha256(payload.encode()).hexdigest()
+                db.execute('INSERT OR IGNORE INTO missions(id,steps,status,updated) VALUES (?,?,?,?)',(mid,payload,'active',time.time()))
+            db.execute('UPDATE mission_proposals SET status=?,mission_id=?,updated=? WHERE id=?',('approved' if approve else 'rejected',mid,time.time(),ident))
+        return True
