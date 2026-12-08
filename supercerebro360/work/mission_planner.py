@@ -73,6 +73,34 @@ def local_proposer(model, *, send=request):
                 return raw
         # Never silently repair or approve a mismatched plan.
         return '{"steps":[]}'
+    def specialist(text, tools):
+        options = []
+        fields = {'calculator': {'operation': {'type':'string','enum':['sum','multiply']}},
+                  'static_page': {'title': {'type':'string'}, 'description': {'type':'string'}}}
+        for tool in tools:
+            if tool not in fields: continue
+            props={'tool':{'type':'string','enum':[tool]},**fields[tool]}
+            options.append({'type':'object','properties':props,'required':list(props),'additionalProperties':False})
+        if not options: raise ValueError('no available tools')
+        if model not in {m.get('name') for m in send('/api/tags')['models']}:
+            raise RuntimeError('model not installed')
+        count=explicit_stage_count(text)
+        schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':options},'maxItems':count or 8}},'required':['steps'],'additionalProperties':False}
+        system='Return JSON with key steps. Use only the tools in the schema. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Unsupported requests: {"steps":[]}. Do not add unrequested steps.'
+        if count is not None: system+=f' For supported requests return exactly {count} steps.'
+        for attempt in range(2):
+            messages=[{'role':'system','content':system+(' Check the tool and step count; the previous response was invalid.' if attempt else '')},{'role':'user','content':text}]
+            result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':messages})
+            if result.get('done') is not True or result.get('done_reason','stop')!='stop': raise RuntimeError('incomplete response')
+            raw=result['message']['content']
+            try:
+                steps=parse_plan(raw)
+                if any(step['tool'] not in tools for step in steps): continue
+                if count is not None and len(steps)!=count: continue
+                if preserves_literals(raw,requested_literals(text)): return raw
+            except (ValueError,TypeError): pass
+        return '{"steps":[]}'
+    propose.specialist = specialist
     return propose
 
 
@@ -119,7 +147,8 @@ class MissionPlanner:
             if bundle:
                 if self.bound_propose is None: raise RuntimeError('bound planner unavailable')
                 return self.bound_propose(prompt,tuple(bundle))
-            return self.propose(prompt)
+            restricted=getattr(self.propose,'specialist',None)
+            return restricted(text,tools) if restricted else self.propose(prompt)
         def parse(raw):
             steps=bind_plan(raw,bundle,explicit_stage_count(text)) if bundle else parse_plan(raw)
             validate_role(role,steps)
