@@ -3,7 +3,7 @@ import http.client
 import threading
 import tempfile
 import unittest
-from mission_planner import MissionPlanner
+from mission_planner import MissionPlanner, local_proposer
 from mission_service import Scheduler
 from specialists import catalog
 from work01 import Worker
@@ -58,6 +58,22 @@ class Tests(unittest.TestCase):
         p=MissionPlanner(self.w,lambda _:PAGE)
         code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]})
         self.assertEqual(code,200);self.assertEqual(r['role'],'04');self.assertEqual(r['status'],'awaiting_approval')
+
+    def test_structured_specialist_retry(self):
+        calls=[]
+        def send(path,payload=None):
+            if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
+            calls.append(payload)
+            return {'done':True,'message':{'content':PAGE if len(calls)==1 else CALC}}
+        p=MissionPlanner(self.w,local_proposer('qwen3:4b',send=send))
+        # Role 08 has calculator but not static_page.
+        r=p.submit_specialist('08','Crea una calculadora de suma. Una etapa.')
+        self.assertEqual(r['status'],'awaiting_approval');self.assertEqual(r['steps'],json.loads(CALC)['steps'])
+        self.assertEqual(len(calls),2)
+        schema=calls[0]['format']['properties']['steps']
+        self.assertEqual(schema['maxItems'],1)
+        self.assertEqual(len(schema['items']['anyOf']),1)
+        self.assertEqual(Scheduler(self.w).active(),[])
 
     def test_http(self):
         p=MissionPlanner(self.w,lambda _:PAGE);token='x'*32
