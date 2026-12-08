@@ -7,6 +7,8 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from contextlib import contextmanager
+from unittest.mock import patch
 from health import Heartbeat, snapshot
 from work01 import Worker
 from planner import Planner
@@ -29,6 +31,17 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(snapshot(self.w,101)['scheduler'],'recent_activity')
         self.assertEqual(snapshot(self.w,140)['scheduler'],'stale')
         self.assertEqual(snapshot(self.w,99)['scheduler'],'stale')
+    def test_clock_sample_after_snapshot(self):
+        h=Heartbeat(self.w,1,clock=lambda:101);h.mark('idle',increment=True)
+        ready=[False];worker=self.w
+        class View:
+            @contextmanager
+            def tx(self):
+                with worker.tx() as db:
+                    ready[0]=True
+                    yield db
+        with patch('health.time.time',side_effect=lambda:102 if ready[0] else 100):
+            self.assertEqual(snapshot(View())['scheduler'],'recent_activity')
     def test_session_fencing(self):
         a=Heartbeat(self.w,1,clock=lambda:100); b=Heartbeat(self.w,1,clock=lambda:101)
         a.mark('failed'); b.mark('idle',increment=True)
