@@ -30,6 +30,25 @@ def parse_plan(raw):
     return steps
 
 
+def requested_literals(text):
+    """Conservative check of explicitly quoted Spanish title/description values."""
+    fields = {'title':r'\btitulad[oa]\s+"([^"\r\n]+)"',
+              'description':r'\bdescripci[oó]n\s+"([^"\r\n]+)"'}
+    return [(key,value) for key,pattern in fields.items()
+            for value in re.findall(pattern,text,re.I)]
+
+
+def preserves_literals(raw, literals):
+    if not literals:
+        return True
+    try:
+        steps = parse_plan(raw)
+    except (ValueError,TypeError):
+        return False
+    return all(any(step.get('tool') == 'static_page' and step.get(key) == value
+                   for step in steps) for key,value in literals)
+
+
 def local_proposer(model, *, send=request):
     if not isinstance(model, str) or not re.fullmatch(r'qwen[\w.-]*(?::[\w.-]+)?', model, re.I) or 'cloud' in model.lower():
         raise ValueError('local Qwen required')
@@ -37,12 +56,21 @@ def local_proposer(model, *, send=request):
         catalog = send('/api/tags')
         if model not in {m.get('name') for m in catalog['models']}:
             raise RuntimeError('model not installed')
-        result = send('/api/chat', {'model':model,'stream':False,'format':'json','think':False,
-            'options':{'temperature':0,'num_predict':2048},
-            'messages':[{'role':'system','content':'Return JSON {"steps":[...]} only. Up to 8 steps. Allowed: {"tool":"calculator","operation":"sum" or "multiply"} or {"tool":"static_page","title":"...","description":"..."}. Unsupported requests: {"steps":[]}. Do not invent sources, run commands or claim work completed.'},{'role':'user','content':text}]})
-        if result.get('done') is not True:
-            raise RuntimeError('incomplete response')
-        return result['message']['content']
+        literals = requested_literals(text)
+        system = 'Return JSON {"steps":[...]} only. Up to 8 steps. Allowed: {"tool":"calculator","operation":"sum" or "multiply"} or {"tool":"static_page","title":"...","description":"..."}. Unsupported requests: {"steps":[]}. Do not invent sources, run commands or claim work completed. Copy explicitly quoted titles and descriptions character for character, including every digit and punctuation mark.'
+        for attempt in range(2):
+            messages = [{'role':'system','content':system},{'role':'user','content':text}]
+            if attempt:
+                messages[0]['content'] += ' Your previous response did not preserve the quoted text. Check each character against the original user instruction before returning the JSON. Do not change the requested order or invent steps.'
+            result = send('/api/chat', {'model':model,'stream':False,'format':'json','think':False,
+                'options':{'temperature':0,'num_predict':2048}, 'messages':messages})
+            if result.get('done') is not True or result.get('done_reason','stop') != 'stop':
+                raise RuntimeError('incomplete response')
+            raw = result['message']['content']
+            if preserves_literals(raw,literals):
+                return raw
+        # Never silently repair or approve a mismatched plan.
+        return '{"steps":[]}'
     return propose
 
 
