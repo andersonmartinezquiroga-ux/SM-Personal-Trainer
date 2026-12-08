@@ -32,7 +32,7 @@ class Supervisor:
                 return True
             self.restarts += 1
             self.next_start = None
-        self.child = subprocess.Popen(self.command)
+        self.child = subprocess.Popen(self.command, stdin=subprocess.DEVNULL)
         return True
 
     def close(self):
