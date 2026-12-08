@@ -47,6 +47,9 @@ class Managed:
         try:
             c.request('POST','/api/'+action,json.dumps(data or {}),{'Authorization':'Bearer '+self.token} if auth else {})
             r=c.getresponse();return r.status,json.loads(r.read())
+        except (OSError,http.client.HTTPException) as exc:
+            # Identify the failed operation without exposing credentials or resending mutations.
+            raise RuntimeError(f"HTTP {action}, authenticated={auth}: {type(exc).__name__}: {exc}") from exc
         finally:c.close()
     def ready(self,previous_pid=None):
         last={}
