@@ -49,3 +49,7 @@ AMARILLO: navegador visual, Windows, Android, APK, herramientas generales, aisla
 01 infraestructura; 02 cerebro central; 03 motor autónomo; 04 herramientas y entorno; 05 trabajadores; 06 interfaces; 07 seguridad y continuidad; 08 pruebas/publicación; 09 integración empresarial; 10 optimización/expansión. Estado al corte: 01,03,04,05,06,07,08 en desarrollo; 02 bloqueado; 09,10 pendientes. Seguimiento por criterios verificables, sin estimar porcentajes ficticios. Conservar fecha objetivo 14 dic 2026, pero no garantizar el cumplimiento.
 
 CRISTO REINA. AMÉN.
+
+
+## Actualización de continuidad — WORK 016 (2026-12-07 Colombia)
+Prevalece sobre el corte 015 de este documento. WORK 016 completó integración MissionPlanner al panel y lanzador, con 16/16 pruebas seleccionadas (6 nuevas), 9.988 s; propuestas simuladas, HTTP/SQLite y herramientas reales. Ver work/RELEVO-016.md. ZIP 016: 33 archivos, 40132 bytes, SHA256 2eaed6e0908bdd4f7936f17195d43cef044f9cf08d5c3b9eaaa84cbd3c3ee0e9. Siguiente ejecución WORK 017: activar modelo real y ejecución persistente en equipo autorizado; si no hay acceso, avanzar salud y supervisión del ejecutor. Inferencia, navegador visual, Windows y Android no comprobados. No quedó proceso permanente activo. Mantener presupuesto cero, CONTROL intacto y objetivo 14 de diciembre.
