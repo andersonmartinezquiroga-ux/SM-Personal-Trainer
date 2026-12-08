@@ -22,7 +22,14 @@ def bundle_inputs(csv, query, sources):
     return bundle
 
 
-def bind_plan(raw, bundle):
+def explicit_stage_count(text):
+    words={'un':1,'una':1,'uno':1,'dos':2,'tres':3,'cuatro':4,'cinco':5,'seis':6,'siete':7,'ocho':8}
+    matches=re.findall(r'\b(?:exactamente\s+)?(una|un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|[1-8])\s+(?:sola\s+)?etapas?\b',text.casefold())
+    counts={words[x] if x in words else int(x) for x in matches}
+    return next(iter(counts)) if len(counts)==1 else None
+
+
+def bind_plan(raw, bundle, count=None):
     if not isinstance(raw,str) or len(raw)>16000:
         raise ValueError('invalid response')
     def unique(pairs):
@@ -34,6 +41,8 @@ def bind_plan(raw, bundle):
     obj=json.loads(raw,object_pairs_hook=unique)
     if not isinstance(obj,dict) or set(obj)!={'steps'} or not isinstance(obj['steps'],list) or not 1<=len(obj['steps'])<=8:
         raise ValueError('invalid plan')
+    if count is not None and len(obj['steps'])!=count:
+        raise ValueError('explicit stage count mismatch')
     result=[]; used=set()
     for step in obj['steps']:
         if not isinstance(step,dict) or not isinstance(step.get('tool'),str):
@@ -66,15 +75,20 @@ def local_bound_proposer(model, *, send=request):
         choices=[spec(name) for name in sorted(available)]
         choices += [spec('calculator',{'operation':{'type':'string','enum':['sum','multiply']}}),spec('static_page',{'title':{'type':'string'},'description':{'type':'string'}})]
         schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':choices},'maxItems':8}},'required':['steps'],'additionalProperties':False}
+        count=explicit_stage_count(text)
+        if count is not None:
+            schema['properties']['steps'].update(minItems=count,maxItems=count)
         allowed=', '.join('{"tool":"'+name+'"}' for name in sorted(available))
         system='Return a JSON object with key steps. Choose exact tools for the requested task. Input tools: '+allowed+'. data_report means analyze CSV; research means search supplied sources. For these input tools, the ONLY field is tool. The server binds the inputs. Other tools: calculator with operation sum or multiply; static_page with title and description. Unsupported tasks: {"steps":[]}. Copy quoted text exactly. Do not invent inputs.'
+        if count is not None:
+            system+=f' Return exactly {count} steps. No additional steps.'
         for attempt in range(2):
             result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+(' Your last response was invalid. Return only the exact tool fields, no arguments.' if attempt else '')},{'role':'user','content':text}]})
             if result.get('done') is not True or result.get('done_reason','stop')!='stop':
                 raise RuntimeError('incomplete response')
             raw=result['message']['content']
             try:
-                bind_plan(raw,{name:{'tool':name} for name in available})
+                bind_plan(raw,{name:{'tool':name} for name in available},count)
                 return raw
             except (ValueError,TypeError):
                 pass
