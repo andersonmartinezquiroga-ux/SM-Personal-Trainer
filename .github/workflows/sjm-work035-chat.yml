@@ -1,0 +1,20 @@
+name: SJM WORK 035 - browser chat logic
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-work035-chat.yml]
+permissions:
+  contents: read
+jobs:
+  chat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test session, concurrency and honest runtime failure
+        run: |
+          cd supercerebro360
+          node --check chat-runtime.mjs
+          node --test test-chat-session.mjs
