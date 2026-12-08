@@ -86,11 +86,16 @@ def local_proposer(model, *, send=request):
             raise RuntimeError('model not installed')
         count=explicit_stage_count(text)
         schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':options},'maxItems':count or 8}},'required':['steps'],'additionalProperties':False}
-        system='Return JSON with key steps. Use only the tools in the schema. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Unsupported requests: {"steps":[]}. Do not add unrequested steps.'
+        system='Return JSON with key steps. Use only the allowed tools. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Unsupported requests: {"steps":[]}. Do not add unrequested steps.'
+        examples={'calculator':'{"tool":"calculator","operation":"sum"} or {"tool":"calculator","operation":"multiply"}', 'static_page':'{"tool":"static_page","title":"...","description":"..."}'}
+        system+=' Allowed step formats: '+ '; '.join(examples[t] for t in tools if t in examples)+'. Preserve the requested order.'
         if count is not None: system+=f' For supported requests return exactly {count} steps.'
-        for attempt in range(2):
-            messages=[{'role':'system','content':system+(' Check the tool and step count; the previous response was invalid.' if attempt else '')},{'role':'user','content':text}]
-            result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':messages})
+        # A single-stage grammar and a multi-stage JSON proposal have different
+        # failure modes. Try the alternative once; validate both identically.
+        formats=['json',schema] if count and count>1 else [schema,'json']
+        for attempt,fmt in enumerate(formats):
+            messages=[{'role':'system','content':system+(' Check every tool, stage count, order and quoted value; the previous response was invalid.' if attempt else '')},{'role':'user','content':text}]
+            result=send('/api/chat',{'model':model,'stream':False,'format':fmt,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':messages})
             if result.get('done') is not True or result.get('done_reason','stop')!='stop': raise RuntimeError('incomplete response')
             raw=result['message']['content']
             try:
