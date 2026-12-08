@@ -117,3 +117,7 @@ Continuidad de lanzador y ejecutor: 5/5 Linux con plan manual y 5/5 Qwen4B real,
 
 ## Actualización WORK 031 — 2026-12-08
 Windows continuidad 5/5 con planes manuales, run 48128197639, tras aislamiento stdin del planificador; siete métodos locales y 5/5 continuidad manual Linux. No causa inicial demostrada independientemente. CI Qwen real Windows iniciado run 48128513308, runtime v0.40.21 y SHA256 fijados, resultado pendiente. ZIP 031: 76 archivos, 99458 bytes SHA256 159db13204b19848b5707441ec1c7414ae892e7f99d303d2ad5d995c34c22ad5. Ver work/RELEVO-031.md. WORK 032: comprobar resultado Windows real, instalación persistente autorizada y Android. CI temporal no alojamiento; CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 032 — 2026-12-08
+Qwen4B real en Windows 5/5 continuidad, dos entregables, run 48150131683 job 147774699140 success, tras corrección HTTP (primera ejecución WinError 10053, causa exacta no demostrada). 47 pruebas Linux (4 nuevas), 15 Windows y 5/5 continuidad manual Linux. ZIP 032: 77 archivos, 100901 bytes SHA256 17507d4321cb4bf3b100cd892ebad3f9f1980df4df7ed62bf712646131aab27c. Ver work/RELEVO-032.md. WORK 033: instalación persistente en equipo autorizado, Android y prueba visual; CI temporal no alojamiento, no afirmar 24/7. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
