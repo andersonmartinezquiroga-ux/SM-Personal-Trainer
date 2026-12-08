@@ -23,7 +23,7 @@ class Tests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.w=Worker(self.tmp.name)
     def test_catalog(self):
-        self.assertEqual(len(catalog()),8);self.assertEqual(catalog()[5]['status'],'unavailable')
+        self.assertEqual(len(catalog()),8);self.assertEqual(catalog()[5]['status'],'manual_diagnostic')
     def test_restricted_role(self):
         p=MissionPlanner(self.w,lambda _:CALC)
         r=p.submit_specialist('04','Crea calculadora');self.assertEqual(r['status'],'blocked');self.assertFalse(p.decide(r['id'],True))
