@@ -1,0 +1,10 @@
+WORK 029 — Modelo candidato principal Qwen3:4b
+
+Los tres accesos rápidos del paquete seleccionan ahora Qwen3:4b (descarga aproximada 2.5 GB). No se ha comprobado si el PC del propietario dispone de memoria y almacenamiento suficientes.
+1. Extraer en una carpeta privada y permanente. No ejecutar versiones anteriores en paralelo. Para conservar datos, detener los procesos y respaldar/restaurar según LEEME.
+2. Instalar Python y Ollama oficial local si faltan. Abrir Ollama.
+3. Ejecutar ACTIVAR_IA_Y_WORK.bat. Autorizar expresamente la descarga si falta el modelo y la prueba. Si falla, conservar el error; no activar inicio automático.
+4. Solo tras pasar la prueba y con autorización expresa, registrar inicio al entrar en Windows y abrir el panel.
+5. PROBAR_IA_REAL.bat ejecuta la aceptación sintética aislada de dos etapas; no descarga. INICIAR_TODO.bat abre el panel con Qwen4B.
+6. Para probar todos los perfiles de manera independiente, en una carpeta temporal nueva: py -3 acceptance_all_profiles.py --model qwen3:4b --root pruebas_perfiles --autorizar-prueba. Usa datos sintéticos y aprobación solo de planes exactos de prueba. No incluye datos operativos.
+No publicar el panel ni compartir claves. Inicio automático al entrar en Windows no equivale a servicio 24/7. No se comprobó instalación en el PC propietario.
