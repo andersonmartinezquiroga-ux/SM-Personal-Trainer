@@ -7,6 +7,7 @@ from pathlib import Path
 from deliverables import read_verified
 from model_planner import validate
 from research import validate as validate_research
+from data_report import parse as parse_csv
 from work01 import Worker
 
 
@@ -22,6 +23,10 @@ def validate_steps(steps):
             if set(spec) != {'tool','query','sources'}:
                 raise ValueError('invalid research fields')
             validate_research(spec['query'], spec['sources'])
+        elif isinstance(spec, dict) and spec.get('tool') == 'data_report':
+            if set(spec) != {'tool','csv'}:
+                raise ValueError('invalid CSV fields')
+            parse_csv(spec['csv'])
         else:
             validate(canonical(spec))
 
