@@ -3,7 +3,8 @@ import hashlib
 import json
 import re
 import time
-from missions import Missions, canonical
+from missions import Missions, canonical, validate_steps
+from bound_inputs import bundle_inputs, bind_plan
 from model_planner import validate
 from probe_local import request
 
@@ -75,8 +76,9 @@ def local_proposer(model, *, send=request):
 
 
 class MissionPlanner:
-    def __init__(self, worker, propose):
+    def __init__(self, worker, propose, bound_propose=None):
         self.worker, self.propose = worker, propose
+        self.bound_propose = bound_propose
         self.missions = Missions(worker)
         with worker.tx() as db:
             db.execute('CREATE TABLE IF NOT EXISTS mission_proposals (id TEXT PRIMARY KEY, instruction TEXT NOT NULL, steps TEXT, status TEXT NOT NULL, mission_id TEXT, updated REAL NOT NULL)')
@@ -84,15 +86,31 @@ class MissionPlanner:
         if not isinstance(text,str) or not 1 <= len(text.strip()) <= 3300 or len(text)>3300:
             raise ValueError('invalid instruction')
         ident = hashlib.sha256(text.strip().encode()).hexdigest()
+        return self._submit(text,ident,lambda:self.propose(text),parse_plan)
+    def submit_bound(self,text,csv,query,sources):
+        if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
+            raise ValueError("invalid instruction")
+        bundle=bundle_inputs(csv,query,sources)
+        ident=hashlib.sha256(("bound:"+canonical({"instruction":text.strip(),"bundle":bundle})).encode()).hexdigest()
+        if self.bound_propose is None:
+            return {"id":ident,"status":"runtime_unavailable","steps":None,"mission_id":None}
+        def parse(raw):
+            steps=bind_plan(raw,bundle)
+            for key,value in requested_literals(text):
+                if not any(s.get("tool")=="static_page" and s.get(key)==value for s in steps):
+                    raise ValueError("quoted text mismatch")
+            return steps
+        return self._submit(text,ident,lambda:self.bound_propose(text,tuple(bundle)),parse)
+    def _submit(self,text,ident,generate,parse):
         if self.status(ident) is not None:
             return self.status(ident)
         try:
-            raw = self.propose(text)
+            raw = generate()
         except Exception:
             # A temporary runtime failure is not persisted as a final decision.
             return {'id':ident,'status':'runtime_unavailable','steps':None,'mission_id':None}
         try:
-            payload = canonical(parse_plan(raw)); status = 'awaiting_approval'
+            payload = canonical(parse(raw)); status = 'awaiting_approval'
         except (ValueError,TypeError):
             payload = None; status = 'blocked'
         with self.worker.tx() as db:
@@ -111,7 +129,8 @@ class MissionPlanner:
                 return False
             mid=None
             if approve:
-                payload=canonical(parse_plan(canonical({'steps':json.loads(row[0])})))
+                steps=json.loads(row[0]);validate_steps(steps)
+                payload=canonical(steps)
                 mid=hashlib.sha256(payload.encode()).hexdigest()
                 db.execute('INSERT OR IGNORE INTO missions(id,steps,status,updated) VALUES (?,?,?,?)',(mid,payload,'active',time.time()))
             db.execute('UPDATE mission_proposals SET status=?,mission_id=?,updated=? WHERE id=?',('approved' if approve else 'rejected',mid,time.time(),ident))
