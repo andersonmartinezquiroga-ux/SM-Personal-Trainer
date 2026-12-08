@@ -13,12 +13,13 @@ def read_verified(worker, job):
     if not state or state['status'] != 'complete':
         return None
     evidence = state.get('evidence') or {}
-    name = Path(evidence.get('path', '')).name
+    portable = evidence.get('path', '').replace('\\', '/')
+    name = portable.rsplit('/', 1)[-1]
     if name not in NAMES:
         return None
     root = Path(worker.root).resolve()
     expected = root / 'deliverables' / job / str(state['attempts']) / name
-    if expected.resolve() != expected or (root / evidence['path']).resolve() != expected:
+    if expected.resolve() != expected or portable != expected.relative_to(root).as_posix():
         return None
     with expected.open('rb') as f:
         data = f.read(1000001)
