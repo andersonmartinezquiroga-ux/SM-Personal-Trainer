@@ -12,6 +12,7 @@ from mission_planner import MissionPlanner, local_proposer
 from bound_inputs import local_bound_proposer
 from work_panel import make_server
 from supervisor import Supervisor
+from execution_lock import execution_lock, Busy
 
 
 def main():
@@ -20,6 +21,17 @@ def main():
     p.add_argument('--port', type=int, default=8766)
     p.add_argument('--model', default='qwen3:0.6b')
     a = p.parse_args()
+    root = Path(a.root).resolve()
+    root.mkdir(parents=True,exist_ok=True)
+    try:
+        with execution_lock(root,name='launcher'):
+            return launch(a)
+    except Busy:
+        print('Ya existe otro lanzador para esta carpeta.',file=sys.stderr)
+        return 2
+
+
+def launch(a):
     token = os.environ.get('SJM_WORK_TOKEN') or secrets.token_urlsafe(32)
     worker = Worker(a.root)
     console = Console(worker, make_proposer(a.model))
