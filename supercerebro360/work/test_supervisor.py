@@ -25,6 +25,13 @@ class Tests(unittest.TestCase):
             self.assertFalse(s.tick())
         finally: s.close()
 
+    def test_child_input_is_eof(self):
+        s=Supervisor([sys.executable,'-c','import sys; raise SystemExit(0 if sys.stdin.read()=="" else 9)'])
+        try:
+            s.tick()
+            self.assertEqual(s.child.wait(timeout=5),0)
+        finally:s.close()
+
     def test_close_does_not_restart(self):
         s = Supervisor([sys.executable, '-c', 'import time; time.sleep(60)'])
         try:
