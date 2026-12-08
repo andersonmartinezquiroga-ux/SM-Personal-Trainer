@@ -4,7 +4,7 @@ import json
 import tempfile
 import threading
 import unittest
-from bound_inputs import bundle_inputs, bind_plan, local_bound_proposer
+from bound_inputs import bundle_inputs, bind_plan, local_bound_proposer, explicit_stage_count
 from deliverables import read_verified
 from local_planner import Console
 from mission_planner import MissionPlanner, parse_plan
@@ -59,6 +59,23 @@ class Tests(unittest.TestCase):
         p=MissionPlanner(self.w,lambda _: '{}',lambda *_:RAW)
         r=p.submit_bound('Crea página titulada "Exacto"',CSV,QUERY,SOURCES)
         self.assertEqual(r['status'],'blocked')
+    def test_explicit_count_and_retry(self):
+        self.assertEqual(explicit_stage_count('Una sola etapa.'),1)
+        self.assertEqual(explicit_stage_count('Exactamente dos etapas.'),2)
+        self.assertIsNone(explicit_stage_count('Analiza los datos.'))
+        calls=[];wrong='{"steps":[{"tool":"data_report"},{"tool":"calculator","operation":"sum"}]}'
+        right='{"steps":[{"tool":"data_report"}]}'
+        def send(path,payload=None):
+            if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
+            calls.append(payload);return {'done':True,'message':{'content':wrong if len(calls)==1 else right}}
+        p=MissionPlanner(self.w,lambda _: '{}',local_bound_proposer('qwen3:4b',send=send))
+        r=p.submit_bound('Analiza CSV. Una etapa.',CSV,'',[])
+        self.assertEqual(r['status'],'awaiting_approval');self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0]['format']['properties']['steps']['maxItems'],1)
+        self.assertEqual(len(r['steps']),1)
+        p=MissionPlanner(self.w,lambda _: '{}',lambda *_:wrong)
+        r=p.submit_bound('Analiza la tabla. Una sola etapa.',CSV,'',[])
+        self.assertEqual(r['status'],'blocked');self.assertFalse(p.decide(r['id'],True))
     def test_http_auth_and_execution(self):
         p=MissionPlanner(self.w,lambda _: '{}',lambda *_:RAW);token='x'*32
         with make_server(self.w,Planner(self.w),Console(self.w,lambda _: '{}'),token,missions=Missions(self.w),mission_planner=p) as server:
