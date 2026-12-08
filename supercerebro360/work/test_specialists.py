@@ -1,0 +1,86 @@
+import json
+import http.client
+import threading
+import tempfile
+import unittest
+from mission_planner import MissionPlanner
+from mission_service import Scheduler
+from specialists import catalog
+from work01 import Worker
+from deliverables import read_verified
+from mission_panel import dispatch
+from work_panel import make_server
+from planner import Planner
+from local_planner import Console
+from missions import Missions
+
+PAGE='{"steps":[{"tool":"static_page","title":"SJM","description":"Prueba"}]}'
+CALC='{"steps":[{"tool":"calculator","operation":"sum"}]}'
+DATA='{"steps":[{"tool":"data_report"}]}'
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.w=Worker(self.tmp.name)
+    def test_catalog(self):
+        self.assertEqual(len(catalog()),8);self.assertEqual(catalog()[5]['status'],'unavailable')
+    def test_restricted_role(self):
+        p=MissionPlanner(self.w,lambda _:CALC)
+        r=p.submit_specialist('04','Crea calculadora');self.assertEqual(r['status'],'blocked');self.assertFalse(p.decide(r['id'],True))
+        self.assertEqual(Scheduler(self.w).active(),[])
+    def test_persistent_assignment_and_dedup(self):
+        p=MissionPlanner(self.w,lambda _:PAGE)
+        r=p.submit_specialist('04','Crea una página');self.assertEqual(r['role'],'04')
+        self.assertEqual(p.submit_specialist('04','Crea una página'),r)
+        self.assertNotEqual(p.submit_specialist('01','Crea una página')['id'],r['id'])
+        q=MissionPlanner(Worker(self.tmp.name),lambda _:self.fail('duplicate generation'))
+        self.assertEqual(q.submit_specialist('04','Crea una página'),r)
+        self.assertEqual(dispatch(q,'ai-mission-list',{})[1]['pending'][0]['role'],'04')
+    def test_approval_rechecks_role(self):
+        p=MissionPlanner(self.w,lambda _:PAGE);r=p.submit_specialist('04','Crea página')
+        with self.w.tx() as db: db.execute('UPDATE mission_proposals SET steps=? WHERE id=?',(json.dumps(json.loads(CALC)['steps']),r['id']))
+        with self.assertRaises(ValueError):p.decide(r['id'],True)
+        self.assertEqual(Scheduler(self.w).active(),[])
+    def test_bound_execution(self):
+        p=MissionPlanner(self.w,lambda _:PAGE,lambda *_:DATA)
+        r=p.submit_specialist('05','Analiza CSV. Una etapa.',csv='x\n10\n20')
+        self.assertEqual(r['role'],'05');self.assertEqual(Scheduler(self.w).active(),[])
+        self.assertTrue(p.decide(r['id'],True));mid=p.status(r['id'])['mission_id'];s=Scheduler(self.w)
+        for _ in range(5):s.cycle()
+        state=p.missions.status(mid);self.assertEqual(state['status'],'complete')
+        self.assertEqual(json.loads(read_verified(self.w,state['steps'][0]['job_id'])[1])['columns'][0]['sum'],'30')
+    def test_unavailable_and_wrong_inputs(self):
+        p=MissionPlanner(self.w,lambda _:PAGE)
+        for role in ('06','99','02'):
+            with self.assertRaises(ValueError):p.submit_specialist(role,'x')
+        with self.assertRaises(ValueError):p.submit_specialist('04','x',csv='x\n1')
+    def test_role_route(self):
+        p=MissionPlanner(self.w,lambda _:PAGE)
+        code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]})
+        self.assertEqual(code,200);self.assertEqual(r['role'],'04');self.assertEqual(r['status'],'awaiting_approval')
+
+    def test_http(self):
+        p=MissionPlanner(self.w,lambda _:PAGE);token='x'*32
+        with make_server(self.w,Planner(self.w),Console(self.w,lambda _: '{}'),token,missions=Missions(self.w),mission_planner=p) as server:
+            th=threading.Thread(target=server.serve_forever);th.start()
+            def call(action,body,auth=True):
+                c=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=5)
+                try:
+                    c.request('POST','/api/'+action,json.dumps(body),{'Authorization':'Bearer '+token} if auth else {})
+                    r=c.getresponse();return r.status,json.loads(r.read())
+                finally:c.close()
+            try:
+                body={'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]}
+                self.assertEqual(call('ai-mission-roles',{},False)[0],401)
+                self.assertEqual(len(call('ai-mission-roles',{})[1]['roles']),8)
+                self.assertEqual(call('ai-mission-specialist',body,False)[0],401)
+                code,r=call('ai-mission-specialist',body);self.assertEqual(code,200);self.assertEqual(r['role'],'04')
+                self.assertEqual(call('ai-mission-approve',{'id':r['id']},False)[0],401)
+                self.assertEqual(Scheduler(self.w).active(),[])
+                code,d=call('ai-mission-approve',{'id':r['id']});self.assertEqual(code,200)
+                s=Scheduler(self.w)
+                for _ in range(4):s.cycle()
+                self.assertEqual(p.missions.status(d['proposal']['mission_id'])['status'],'complete')
+            finally:server.shutdown();th.join()
+
+if __name__=='__main__':unittest.main()
