@@ -3,6 +3,7 @@ import argparse
 import os
 import secrets
 import sys
+import threading
 from pathlib import Path
 from work01 import Worker
 from planner import Planner
@@ -20,6 +21,7 @@ def main():
     p.add_argument('--root', required=True)
     p.add_argument('--port', type=int, default=8766)
     p.add_argument('--model', default='qwen3:0.6b')
+    p.add_argument('--stop-on-stdin-eof', action='store_true', help='opt-in managed launch: close stdin to stop cleanly')
     a = p.parse_args()
     root = Path(a.root).resolve()
     root.mkdir(parents=True,exist_ok=True)
@@ -43,9 +45,19 @@ def launch(a):
             print(f'Panel local: http://127.0.0.1:{server.server_port}/', flush=True)
             if not os.environ.get('SJM_WORK_TOKEN'):
                 print('Clave de esta sesión (no compartir): '+token, flush=True)
+            stop = threading.Event()
+            if a.stop_on_stdin_eof:
+                def watch_stdin():
+                    try:
+                        while sys.stdin.read(4096): pass
+                    finally:
+                        stop.set()
+                threading.Thread(target=watch_stdin, daemon=True).start()
             server.timeout = 0.5
-            while supervisor.tick():
+            while not stop.is_set() and supervisor.tick():
                 server.handle_request()
+            if stop.is_set():
+                return 0
             print('Ejecutor detenido: límite de reinicios alcanzado.', flush=True)
             return 1
         except KeyboardInterrupt:
