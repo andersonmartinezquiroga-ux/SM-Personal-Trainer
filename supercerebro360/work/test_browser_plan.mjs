@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validatePlan,propose,extractText} from './browser_plan.mjs';
+const steps=[{tool:'static_page',title:'SJM',description:'Prueba'},{tool:'calculator',operation:'multiply'}];
+const raw=JSON.stringify({steps});
+test('exact plan',()=>assert.deepEqual(validatePlan(raw),steps));
+test('invalid tools, keys and types',()=>{for(const v of [{steps:[]},{steps:[{tool:'shell'}]},{steps:[{tool:'calculator',operation:'sum',extra:1}]},{steps:[{tool:'static_page',title:' ',description:'a'}]},{steps:Array(9).fill(steps[0])},{steps:[null]}])assert.throws(()=>validatePlan(JSON.stringify(v)));});
+test('incomplete and thinking',()=>{assert.equal(extractText([{generated_text:'<think>reason</think>'+raw}]),raw);assert.throws(()=>extractText([{generated_text:'<think>unfinished'}]));assert.throws(()=>validatePlan('not json'));});
+test('proposal fixture',async()=>{assert.deepEqual(await propose(async m=>{assert.equal(m.length,2);assert.match(m[1].content,/SJM/);return raw;},'Crear SJM'),steps);});
+test('empty instruction',async()=>assert.rejects(propose(()=>raw,' ')));
