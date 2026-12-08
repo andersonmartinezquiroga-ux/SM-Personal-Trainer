@@ -53,3 +53,7 @@ CRISTO REINA. AMÉN.
 
 ## Actualización de continuidad — WORK 016 (2026-12-07 Colombia)
 Prevalece sobre el corte 015 de este documento. WORK 016 completó integración MissionPlanner al panel y lanzador, con 16/16 pruebas seleccionadas (6 nuevas), 9.988 s; propuestas simuladas, HTTP/SQLite y herramientas reales. Ver work/RELEVO-016.md. ZIP 016: 33 archivos, 40132 bytes, SHA256 2eaed6e0908bdd4f7936f17195d43cef044f9cf08d5c3b9eaaa84cbd3c3ee0e9. Siguiente ejecución WORK 017: activar modelo real y ejecución persistente en equipo autorizado; si no hay acceso, avanzar salud y supervisión del ejecutor. Inferencia, navegador visual, Windows y Android no comprobados. No quedó proceso permanente activo. Mantener presupuesto cero, CONTROL intacto y objetivo 14 de diciembre.
+
+
+## Actualización WORK 017
+Supervisión local por heartbeat incorporada y comprobada, 12/12 pruebas seleccionadas en 11.076 s. Ver work/RELEVO-017.md. ZIP 017: 35 archivos, 42803 bytes, SHA256 ae06cf947651ffbd9d048dd4ea294162efc87df32591171408d72dfdf48a9b89. Siguiente: WORK 018, priorizar inferencia real y entorno persistente autorizado; supervisión de actividad no equivale a servicio permanente. Mantener presupuesto cero y objetivo 14 dic 2026. No modificar CONTROL ni main.
