@@ -121,13 +121,13 @@ def main():
         print('No se activó el arranque. Si Ollama falta, instálelo desde https://ollama.com/download/windows y ábralo.')
         print('Si el plan no coincide, pruebe un modelo mayor con --model qwen3:1.7b, sujeto a recursos.')
         return 2
-    if os.name == 'nt' and input('¿Iniciar WORK al ingresar en Windows? Escriba SI: ').strip().upper() == 'SI':
+    if os.name == 'nt' and input('¿Iniciar WORK con recuperación limitada al ingresar en Windows? Escriba SI: ').strip().upper() == 'SI':
         try:
-            print(register_startup(startup_folder(),startup_text(sys.executable,HERE/'start_work.py',a.root.resolve(),a.model),'mbcs'))
+            print(register_startup(startup_folder(),startup_text(sys.executable,HERE/'guardian.py',a.root.resolve(),a.model),'mbcs'))
         except (OSError,ValueError,RuntimeError) as e:
             print('Inicio automático no instalado:',e)
     if input('¿Abrir WORK ahora? Escriba SI: ').strip().upper() == 'SI':
-        return subprocess.call([sys.executable,str(HERE/'start_work.py'),'--root',str(a.root.resolve()),'--model',a.model])
+        return subprocess.call([sys.executable,str(HERE/'guardian.py'),'--root',str(a.root.resolve()),'--model',a.model])
     return 0
 
 if __name__ == '__main__':
