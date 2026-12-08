@@ -12,18 +12,18 @@ import time
 from pathlib import Path
 from deliverables import read_verified
 from work01 import Worker
-from execution_lock import execution_lock, Busy
+from execution_lock import execution_lock
 
 HERE=Path(__file__).resolve().parent
 
 
-def wait_for(check,seconds=20):
+def wait_for(check,seconds=20,stage="unknown"):
     deadline=time.monotonic()+seconds
     while time.monotonic()<deadline:
         result=check()
         if result:return result
         time.sleep(.1)
-    raise RuntimeError('deadline exceeded')
+    raise RuntimeError('deadline exceeded: '+stage)
 
 
 class Managed:
@@ -39,7 +39,7 @@ class Managed:
                 if self.p.poll() is not None:raise RuntimeError('launcher exited before readiness')
                 for line in Path(logpath).read_text(errors='replace').splitlines():
                     if line.startswith('Panel local:'):return int(line.rsplit(':',1)[1].rstrip('/'))
-            self.port=wait_for(port)
+            self.port=wait_for(port,stage="panel_listen")
         except Exception:
             self.close();raise
     def call(self,action,data=None,auth=True):
@@ -48,11 +48,11 @@ class Managed:
             c.request('POST','/api/'+action,json.dumps(data or {}),{'Authorization':'Bearer '+self.token} if auth else {})
             r=c.getresponse();return r.status,json.loads(r.read())
         finally:c.close()
-    def ready(self):
+    def ready(self,previous_pid=None):
         def check():
             code,s=self.call('health')
-            return s['heartbeat'] if code==200 and s['scheduler']=='recent_activity' and s['heartbeat']['cycles']>0 else None
-        return wait_for(check)
+            return s['heartbeat'] if code==200 and s['scheduler']=='recent_activity' and s['heartbeat']['cycles']>0 and s['heartbeat']['pid']!=previous_pid else None
+        return wait_for(check,stage="scheduler_heartbeat")
     def close(self):
         try:
             if self.p.stdin and not self.p.stdin.closed:self.p.stdin.close()
@@ -89,7 +89,7 @@ def evaluate(root,model,manual=False):
             code,state=panel.call('mission-status',{'id':mid})
             if code!=200 or state['status'] not in ('active','complete'):raise RuntimeError('mission not executable')
             return state if state['status']=='complete' else None
-        state=wait_for(check)
+        state=wait_for(check,stage="mission_completion")
         if state['verified_steps']!=1:raise RuntimeError('wrong step count')
         job=state['steps'][0]['job_id'];item=read_verified(Worker(data),job)
         if not item:raise RuntimeError('missing verified artifact')
@@ -97,7 +97,7 @@ def evaluate(root,model,manual=False):
         artifacts.append({'name':name,'sha256':hashlib.sha256(raw).hexdigest(),'job_id':job})
         return job
     with Managed(data,model,token,lab/'first.log') as panel:
-        panel.ready()
+        first_pid=panel.ready()['pid']
         if panel.call('health',auth=False)[0]!=401:raise RuntimeError('authentication failed')
         mid=submit(panel,'01','Crea una calculadora de suma. Una etapa.',first)
         job=complete(panel,mid)
@@ -106,7 +106,7 @@ def evaluate(root,model,manual=False):
     with execution_lock(data,name='launcher'), execution_lock(data,name='scheduler'):pass
     results.append('clean_shutdown_locks_released')
     with Managed(data,model,token,lab/'second.log') as panel:
-        panel.ready()
+        panel.ready(previous_pid=first_pid)
         code,state=panel.call('mission-status',{'id':mid})
         if code!=200 or state['status']!='complete' or Worker(data).status(job)['attempts']!=1:raise RuntimeError('history lost or repeated')
         results.append('history_preserved_no_duplicate')
@@ -120,5 +120,9 @@ def evaluate(root,model,manual=False):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--model',default='qwen3:4b');p.add_argument('--autorizar-prueba',action='store_true',required=True);p.add_argument('--manual',action='store_true');a=p.parse_args()
     try:report=evaluate(a.root,a.model,a.manual)
-    except Exception as e:report={'passed':False,'reason':type(e).__name__+': '+str(e),'mode':'manual_plan_regression' if a.manual else 'real_model'}
+    except Exception as e:
+        report={'passed':False,'reason':type(e).__name__+': '+str(e),'mode':'manual_plan_regression' if a.manual else 'real_model'}
+        # CLI root should be dedicated to synthetic tests. Do not dump logs from older runs.
+        # The failing stage alone is enough to narrow the next investigation.
+
     print(json.dumps(report,ensure_ascii=False,indent=2));raise SystemExit(0 if report['passed'] else 2)
