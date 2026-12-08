@@ -43,4 +43,5 @@ jobs:
           cd supercerebro360/work
           export PYTHONPATH="$PWD/.."
           ollama --version
+          python3 -m unittest -v test_literal_planner test_mission_planner test_ai_mission_panel
           python3 acceptance_panel.py --model qwen3:4b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
