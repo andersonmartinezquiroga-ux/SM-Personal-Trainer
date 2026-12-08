@@ -25,13 +25,14 @@ class Heartbeat:
 
 
 def snapshot(worker, now=None):
-    now = time.time() if now is None else now
     with worker.tx() as db:
         ensure(db)
         row = db.execute('SELECT pid,phase,updated,interval,cycles FROM scheduler_health WHERE slot=1').fetchone()
         jobs = dict(db.execute('SELECT status,count(*) FROM jobs GROUP BY status'))
         exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='missions'").fetchone()
         missions = dict(db.execute('SELECT status,count(*) FROM missions GROUP BY status')) if exists else {}
+    # Sample time after reading the heartbeat, not before waiting for the DB lock.
+    now = time.time() if now is None else now
     result = {'scheduler':'not_observed','jobs':jobs,'missions':missions,'heartbeat':None,
               'note':'Heartbeat is recent activity, not proof of current process or model availability.'}
     if row:
