@@ -129,3 +129,7 @@ Supervisor optativo de lanzador guardian.py, reinicio acotado tras salida anorma
 
 ## Actualización WORK 034 — 2026-12-08
 Guardián Windows 15/15 aprobado, run 48175103173. Portal estático independiente de laboratorio personal: https://sjm-supercerebro-lab034.vercel.app/ , proyecto Hobby SJM Pruebas, despliegue READY dpl_3bXn6zmNKT7UmoeDaVUyeNN7FzVR; cinco rutas HTTP 200 verificadas con conector Vercel. No acceso anónimo ni renderizado Motorola comprobados; Qwen navegador 0.6B experimental, no servidor IA permanente. Vercel asignó production solo al nuevo proyecto, no se tocaron proyectos existentes. ZIP WORK 033 intacto. Ver work/RELEVO-034.md. WORK 035: verificar apertura Motorola, activar PC autorizado, ampliar herramientas. Presupuesto cero; CONTROL/main intactos, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 035 — 2026-12-08
+Chat local experimental Qwen0.6B en portal personal, historial efímero, carga consentida y errores explícitos. CI 6/6 pruebas simuladas run 48180795201; despliegue dpl_RCZt1n4jP6yvWhoyZ7ijpR3uVQ8F READY, ocho rutas HTTP 200 verificadas por conector, chat https://sjm-supercerebro-lab034.vercel.app/chat.html . No inferencia real navegador ni renderizado Motorola comprobados. ZIP 033 y CONTROL/main intactos; presupuesto cero. Ver work/RELEVO-035.md. WORK 036: comprobación real Motorola y activación PC autorizado, ampliación de herramientas; objetivo 14 dic sin garantía.
