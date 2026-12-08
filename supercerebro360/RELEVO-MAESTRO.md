@@ -121,3 +121,7 @@ Windows continuidad 5/5 con planes manuales, run 48128197639, tras aislamiento s
 
 ## Actualización WORK 032 — 2026-12-08
 Qwen4B real en Windows 5/5 continuidad, dos entregables, run 48150131683 job 147774699140 success, tras corrección HTTP (primera ejecución WinError 10053, causa exacta no demostrada). 47 pruebas Linux (4 nuevas), 15 Windows y 5/5 continuidad manual Linux. ZIP 032: 77 archivos, 100901 bytes SHA256 17507d4321cb4bf3b100cd892ebad3f9f1980df4df7ed62bf712646131aab27c. Ver work/RELEVO-032.md. WORK 033: instalación persistente en equipo autorizado, Android y prueba visual; CI temporal no alojamiento, no afirmar 24/7. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 033 — 2026-12-08
+Supervisor optativo de lanzador guardian.py, reinicio acotado tras salida anormal, bloqueo de duplicados y cierre por EOF; inicio de sesión solo con consentimiento y aceptación aprobada. 21/21 métodos Linux (6 nuevos), integración real con misión manual; no recuperación de huérfanos garantizada, ni servicio permanente. CI Windows commit 4fca3cdb61af57f124c61ebb161c4989d4e6b9ba creado, resultado pendiente. ZIP 033: 82 archivos, 105425 bytes SHA256 1a5957619a939919ee483304b05ad8a58cc53c024c2f02cc9c5a3b89711e1721. Ver work/RELEVO-033.md y ARRANQUE_033.txt. WORK 034: comprobar Windows y activar en PC autorizado; no sustituir instalación con más simulaciones, Android pendiente. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
