@@ -4,7 +4,7 @@ import json
 import re
 import time
 from missions import Missions, canonical, validate_steps
-from bound_inputs import bundle_inputs, bind_plan
+from bound_inputs import bundle_inputs, bind_plan, explicit_stage_count
 from model_planner import validate
 from probe_local import request
 
@@ -95,7 +95,7 @@ class MissionPlanner:
         if self.bound_propose is None:
             return {"id":ident,"status":"runtime_unavailable","steps":None,"mission_id":None}
         def parse(raw):
-            steps=bind_plan(raw,bundle)
+            steps=bind_plan(raw,bundle,explicit_stage_count(text))
             for key,value in requested_literals(text):
                 if not any(s.get("tool")=="static_page" and s.get(key)==value for s in steps):
                     raise ValueError("quoted text mismatch")
