@@ -81,3 +81,7 @@ Control de órdenes desde panel con auditoría persistente y análisis CSV local
 
 ## Actualización WORK 022 — 2026-12-08
 Asistente de activación local y arranque al iniciar sesión Windows preparado; 11/11 pruebas Linux, 8 nuevas, sin inferencia real ni arranque Windows comprobado. Diagnóstico real runtime_unavailable. ZIP 022: 51 archivos, 61229 bytes, SHA256 0639aa9a98ff7358aa2148d0bcf7bce40661918a89f188513060afbf0c25a223. Ver work/RELEVO-022.md y work/ACTIVACION_022.txt. WORK 023: activar en PC autorizado con Python y Ollama oficial, abrir ACTIVAR_IA_Y_WORK.bat y verificar acceptance.json; inicio automático solo tras aceptación y autorización explícita, no funciona con equipo apagado. No pagar API, no modificar CONTROL/main. Objetivo 14 dic 2026.
+
+
+## Actualización WORK 023 — 2026-12-08
+Alternativa sin Ollama: laboratorio Qwen en navegador aislado, transferencia manual de planes al panel autenticado. 22 pruebas distintas aprobadas, 10 nuevas y 12 anteriores; propuesta simulada, herramientas reales. Inferencia y prueba visual pendientes. ZIP 023: 60 archivos, 69207 bytes, SHA256 5a423b9955dd9a5b174941861bc133a8ab127b001c6d7216dbefd7ec2f650c89; 51 archivos anteriores intactos. Ver work/RELEVO-023.md y work/NAVEGADOR_023.txt. WORK 024: comprobar modelo real en equipo autorizado con alternativa 022 u 023, luego verificar ejecución persistente; no contratar API ni modificar CONTROL/main. Objetivo 14 dic 2026.
