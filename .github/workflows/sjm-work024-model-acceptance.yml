@@ -8,7 +8,7 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     env:
       OLLAMA_HOST: 127.0.0.1:11434
       OLLAMA_NO_CLOUD: "1"
@@ -38,7 +38,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:11434/api/tags
-          timeout 180 ollama pull qwen3:0.6b
+          timeout 300 ollama pull qwen3:4b
           ollama list
           cd supercerebro360/work
           export PYTHONPATH="$PWD/.."
@@ -47,7 +47,7 @@ jobs:
           from probe_local import request
           from urllib.error import HTTPError
           import json
-          model = 'qwen3:0.6b'
+          model = 'qwen3:4b'
           print("catalog:", json.dumps(request('/api/tags')))
           for label, payload in [
               ('simple', {'model':model,'stream':False,'think':False,'messages':[{'role':'user','content':'Cuanto es 17 por 6? Responde solo el numero.'}],'options':{'temperature':0,'num_predict':64,'num_ctx':2048}}),
@@ -61,4 +61,4 @@ jobs:
               except Exception as e:
                   print(label,type(e).__name__,str(e)[:300])
           PY
-          python3 acceptance.py --model qwen3:0.6b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
+          python3 acceptance.py --model qwen3:4b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
