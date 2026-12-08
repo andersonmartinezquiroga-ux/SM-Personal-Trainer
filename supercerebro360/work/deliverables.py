@@ -3,7 +3,7 @@ import hashlib
 import re
 from pathlib import Path
 
-NAMES = {'index.html', 'calculator.py', 'research.json'}
+NAMES = {'index.html', 'calculator.py', 'research.json','data_report.json'}
 
 
 def read_verified(worker, job):
