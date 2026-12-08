@@ -9,7 +9,7 @@ class Busy(RuntimeError):
 
 @contextmanager
 def execution_lock(root, *, name="execution"):
-    if name not in ("execution", "launcher", "scheduler"):
+    if name not in ("execution", "launcher", "scheduler", "guardian"):
         raise ValueError("unknown lock name")
     # Never unlink this file: all processes must lock the same inode.
     with (root / ('.'+name+'.lock')).open('a+b') as handle:
