@@ -13,6 +13,7 @@ from pathlib import Path
 from work_tools import build_calculator, OPERATIONS
 from research import build_report, validate as validate_research
 from execution_lock import execution_lock, Busy
+from data_report import build_report as build_data_report, parse as parse_csv
 
 
 class PageCheck(HTMLParser):
@@ -49,6 +50,9 @@ class Worker:
         if type(priority) is not int or not 0<=priority<=10:
             raise ValueError("invalid priority")
         return self.enqueue(json.dumps({"tool":"research", "query":query,"sources":sources},sort_keys=True,ensure_ascii=False),priority)
+    def submit_data(self, text):
+        parse_csv(text)
+        return self.enqueue(json.dumps({"tool":"data_report","csv":text},sort_keys=True,ensure_ascii=False),0)
     def enqueue(self, payload, priority):
         job=hashlib.sha256(payload.encode()).hexdigest()
         with self.tx() as db:
@@ -93,6 +97,11 @@ class Worker:
         job,payload,attempt=item
         try:
             if fail: raise RuntimeError('controlled failure')
+            if payload.get('tool') == 'data_report':
+                evidence=build_data_report(self.root/'deliverables'/job/str(attempt),payload['csv'])
+                evidence['path']=str(Path(evidence['path']).relative_to(self.root))
+                self.finish(job,attempt,'complete',evidence)
+                return job
             if payload.get('tool') == 'research':
                 evidence=build_report(self.root/'deliverables'/job/str(attempt),payload['query'],payload['sources'])
                 evidence['path']=str(Path(evidence['path']).relative_to(self.root))
