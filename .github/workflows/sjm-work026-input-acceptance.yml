@@ -25,7 +25,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
           echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
-      - name: Local inference and structured input acceptance
+      - name: Local inference with explicit stage-count validation
         shell: bash
         run: |
           set -euo pipefail
@@ -43,5 +43,5 @@ jobs:
           cd supercerebro360/work
           export PYTHONPATH="$PWD/.."
           ollama --version
-          python3 -m unittest -v test_bound_inputs test_mission_planner test_ai_mission_panel test_missions
+          python3 -m unittest -v test_bound_inputs test_mission_planner test_ai_mission_panel test_missions test_health
           python3 acceptance_inputs.py --model qwen3:4b --root "$RUNNER_TEMP/acceptance" --autorizar-prueba
