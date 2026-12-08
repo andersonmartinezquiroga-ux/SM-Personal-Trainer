@@ -113,3 +113,7 @@ Regresión 03 corregida con alternancia validada de formatos, máximo dos intent
 
 ## Actualización WORK 030 — 2026-12-08
 Continuidad de lanzador y ejecutor: 5/5 Linux con plan manual y 5/5 Qwen4B real, dos entregables, cierre/reinicio e historial sin duplicar; 13/13 regresiones. CI 48119675320 job Linux 147666529140 aprobado, Windows 147666529661 timeout, global no aprobado. Diagnóstico Windows más preciso iniciado run 48120168635, sin resultado confirmado; prueba final exige PID nuevo y pasó manual Linux. ZIP 030 76 archivos, 99220 bytes SHA256 fbe0b7c3a910bbb9474649237504407b54b2e528087218bf70c7cf290409c1cb. Ver work/RELEVO-030.md. WORK 031: resolver causa Windows, instalación autorizada y comprobación persistente; CI no alojamiento permanente, Android pendiente, CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 031 — 2026-12-08
+Windows continuidad 5/5 con planes manuales, run 48128197639, tras aislamiento stdin del planificador; siete métodos locales y 5/5 continuidad manual Linux. No causa inicial demostrada independientemente. CI Qwen real Windows iniciado run 48128513308, runtime v0.40.21 y SHA256 fijados, resultado pendiente. ZIP 031: 76 archivos, 99458 bytes SHA256 159db13204b19848b5707441ec1c7414ae892e7f99d303d2ad5d995c34c22ad5. Ver work/RELEVO-031.md. WORK 032: comprobar resultado Windows real, instalación persistente autorizada y Android. CI temporal no alojamiento; CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
