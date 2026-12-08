@@ -57,3 +57,7 @@ Prevalece sobre el corte 015 de este documento. WORK 016 completó integración 
 
 ## Actualización WORK 017
 Supervisión local por heartbeat incorporada y comprobada, 12/12 pruebas seleccionadas en 11.076 s. Ver work/RELEVO-017.md. ZIP 017: 35 archivos, 42803 bytes, SHA256 ae06cf947651ffbd9d048dd4ea294162efc87df32591171408d72dfdf48a9b89. Siguiente: WORK 018, priorizar inferencia real y entorno persistente autorizado; supervisión de actividad no equivale a servicio permanente. Mantener presupuesto cero y objetivo 14 dic 2026. No modificar CONTROL ni main.
+
+
+## Actualización WORK 018
+Supervisor de reinicio acotado integrado al lanzador. 10/10 pruebas seleccionadas, 9.723 s, caída real de proceso y recuperación comprobada. Ver work/RELEVO-018.md. ZIP 018: 37 archivos, 44503 bytes, SHA256 91f1d3d943990ddf8542f904bdc706dc87d6ef0c36351528e44a4e28fa9da554. Siguiente WORK 019: priorizar modelo real y equipo persistente autorizado, comprobar costo cero antes de activar; no confundir reinicio de hijo con servicio permanente. CONTROL/main intactos. Objetivo 14 diciembre 2026.
