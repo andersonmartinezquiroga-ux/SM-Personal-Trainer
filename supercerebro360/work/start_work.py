@@ -9,6 +9,7 @@ from work01 import Worker
 from planner import Planner
 from local_planner import Console, make_proposer
 from missions import Missions
+from mission_planner import MissionPlanner, local_proposer
 from work_panel import make_server
 
 
@@ -21,7 +22,7 @@ def main():
     token = os.environ.get('SJM_WORK_TOKEN') or secrets.token_urlsafe(32)
     worker = Worker(a.root)
     console = Console(worker, make_proposer(a.model))
-    with make_server(worker, Planner(worker), console, token, a.port, missions=Missions(worker)) as server:
+    with make_server(worker, Planner(worker), console, token, a.port, missions=Missions(worker), mission_planner=MissionPlanner(worker,local_proposer(a.model))) as server:
         # Bind and validate first, so a port or token error cannot orphan a child.
         child = subprocess.Popen([sys.executable, str(Path(__file__).with_name('mission_service.py')),
                                   '--root', str(worker.root)])
