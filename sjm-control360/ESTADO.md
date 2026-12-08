@@ -1,14 +1,14 @@
 # SJM CONTROL 360 — ESTADO COMPROBADO
 
-**Última ejecución automática (UTC):** 2026-12-07T15:48:34Z
+**Última ejecución automática (UTC):** 2026-12-08T05:13:08Z
 
 **Comprobaciones correctas: 2 de 3**
 
 | Control | Resultado | Próxima revisión (UTC) |
 |---|---|---|
-| render-executor-health | 🔴 needs_review | 2026-12-07T16:48:34Z |
-| europe-eic-official | 🟢 checked_ok | 2026-12-08T03:48:34Z |
-| awesome-foundation-official | 🟢 checked_ok | 2026-12-08T03:48:34Z |
+| render-executor-health | 🔴 needs_review | 2026-12-08T06:13:08Z |
+| europe-eic-official | 🟢 checked_ok | 2026-12-08T17:13:08Z |
+| awesome-foundation-official | 🟢 checked_ok | 2026-12-08T17:13:08Z |
 
 🟢 = comprobación automática realizada correctamente. 🔴 = fallo o revisión requerida.
 
