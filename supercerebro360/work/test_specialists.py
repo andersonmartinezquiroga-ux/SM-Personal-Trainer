@@ -75,6 +75,28 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(schema['items']['anyOf']),1)
         self.assertEqual(Scheduler(self.w).active(),[])
 
+    def test_multistage_alternate_format(self):
+        calls=[]
+        expected=[{'tool':'calculator','operation':'multiply'},{'tool':'static_page','title':'SJM','description':'Automatización'}]
+        def send(path,payload=None):
+            if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
+            calls.append(payload)
+            return {'done':True,'message':{'content':CALC if len(calls)==1 else json.dumps({'steps':expected})}}
+        p=MissionPlanner(self.w,local_proposer('qwen3:4b',send=send))
+        r=p.submit_specialist('03','Primero multiplicación y después página titulada "SJM" con descripción "Automatización". Dos etapas.')
+        self.assertEqual(r['steps'],expected);self.assertEqual(r['status'],'awaiting_approval')
+        self.assertEqual(calls[0]['format'],'json');self.assertEqual(calls[1]['format']['properties']['steps']['maxItems'],2)
+        self.assertEqual(Scheduler(self.w).active(),[])
+    def test_alternate_format_still_blocks_invalid(self):
+        calls=[]
+        def send(path,payload=None):
+            if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
+            calls.append(payload);return {'done':True,'message':{'content':CALC}}
+        p=MissionPlanner(self.w,local_proposer('qwen3:4b',send=send))
+        r=p.submit_specialist('04','Crea una calculadora. Una etapa.')
+        self.assertEqual(r['status'],'blocked');self.assertEqual(len(calls),2);self.assertFalse(p.decide(r['id'],True))
+        self.assertEqual(Scheduler(self.w).active(),[])
+
     def test_http(self):
         p=MissionPlanner(self.w,lambda _:PAGE);token='x'*32
         with make_server(self.w,Planner(self.w),Console(self.w,lambda _: '{}'),token,missions=Missions(self.w),mission_planner=p) as server:
