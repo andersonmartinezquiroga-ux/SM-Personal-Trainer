@@ -61,3 +61,7 @@ Supervisión local por heartbeat incorporada y comprobada, 12/12 pruebas selecci
 
 ## Actualización WORK 018
 Supervisor de reinicio acotado integrado al lanzador. 10/10 pruebas seleccionadas, 9.723 s, caída real de proceso y recuperación comprobada. Ver work/RELEVO-018.md. ZIP 018: 37 archivos, 44503 bytes, SHA256 91f1d3d943990ddf8542f904bdc706dc87d6ef0c36351528e44a4e28fa9da554. Siguiente WORK 019: priorizar modelo real y equipo persistente autorizado, comprobar costo cero antes de activar; no confundir reinicio de hijo con servicio permanente. CONTROL/main intactos. Objetivo 14 diciembre 2026.
+
+
+## Actualización WORK 019 — 2026-12-08
+Prueba de aceptación aislada disponible; 12/12 pruebas seleccionadas con propuestas simuladas, prueba directa real runtime_unavailable. Ver work/RELEVO-019.md. ZIP 019: 40 archivos, 46918 bytes, SHA256 e8668334e2c9f6612c8dd1d26118398c8ba9649d0a8c7f9ce083cb8eafa6de18. Siguiente WORK 020: modelo real en equipo autorizado, ejecutar PROBAR_IA_REAL.bat con runtime confiable y Qwen instalado; sin repetir simulaciones como prueba de inteligencia. No nube sin verificar costo cero. CONTROL intacto. Objetivo 14 dic 2026.
