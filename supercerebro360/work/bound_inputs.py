@@ -60,10 +60,23 @@ def local_bound_proposer(model, *, send=request):
         if model not in {m.get('name') for m in send('/api/tags')['models']}:
             raise RuntimeError('model not installed')
         # Only names of available inputs are sent; actual owner data never enter the prompt.
+        def spec(tool,extra=None):
+            props={'tool':{'type':'string','enum':[tool]},**(extra or {})}
+            return {'type':'object','properties':props,'required':list(props),'additionalProperties':False}
+        choices=[spec(name) for name in sorted(available)]
+        choices += [spec('calculator',{'operation':{'type':'string','enum':['sum','multiply']}}),spec('static_page',{'title':{'type':'string'},'description':{'type':'string'}})]
+        schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':choices},'maxItems':8}},'required':['steps'],'additionalProperties':False}
         allowed=', '.join('{"tool":"'+name+'"}' for name in sorted(available))
-        system='Return JSON {"steps":[...]} only. Select 1-8 steps, using at least one available input. Available input tools (no other keys allowed): '+allowed+'. Other allowed tools: {"tool":"calculator","operation":"sum" or "multiply"}, {"tool":"static_page","title":"...","description":"..."}. data_report analyzes the owner supplied CSV; research searches owner supplied texts for the owner supplied query. Never invent data, sources or queries. Unsupported requests: {"steps":[]}. Copy quoted titles and descriptions exactly. Never execute commands.'
-        result=send('/api/chat',{'model':model,'stream':False,'format':'json','think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system},{'role':'user','content':text}]})
-        if result.get('done') is not True or result.get('done_reason','stop')!='stop':
-            raise RuntimeError('incomplete response')
-        return result['message']['content']
+        system='Return a JSON object with key steps. Choose exact tools for the requested task. Input tools: '+allowed+'. data_report means analyze CSV; research means search supplied sources. For these input tools, the ONLY field is tool. The server binds the inputs. Other tools: calculator with operation sum or multiply; static_page with title and description. Unsupported tasks: {"steps":[]}. Copy quoted text exactly. Do not invent inputs.'
+        for attempt in range(2):
+            result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+(' Your last response was invalid. Return only the exact tool fields, no arguments.' if attempt else '')},{'role':'user','content':text}]})
+            if result.get('done') is not True or result.get('done_reason','stop')!='stop':
+                raise RuntimeError('incomplete response')
+            raw=result['message']['content']
+            try:
+                bind_plan(raw,{name:{'tool':name} for name in available})
+                return raw
+            except (ValueError,TypeError):
+                pass
+        return '{"steps":[]}'
     return propose
