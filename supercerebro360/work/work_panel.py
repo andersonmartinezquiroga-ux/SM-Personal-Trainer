@@ -43,6 +43,9 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
     routes['data-report'] = {'csv'}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
+        def setup(self):
+            self.request.settimeout(5)
+            super().setup()
         def send_data(self, status, data, kind='application/json; charset=utf-8'):
             raw = data.encode() if isinstance(data,str) else json.dumps(data,ensure_ascii=False).encode()
             self.send_response(status)
@@ -51,7 +54,11 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
-            self.end_headers(); self.wfile.write(raw)
+            try:
+                self.end_headers(); self.wfile.write(raw)
+            except (ConnectionError, TimeoutError):
+                # A client may disconnect during inference; do not send a second response.
+                self.close_connection=True
         def trusted(self):
             host='127.0.0.1:'+str(self.server.server_port)
             return self.headers.get('Host')==host and self.headers.get('Origin') in (None,'http://'+host)
@@ -63,13 +70,22 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
             self.close_connection=True; self.connection.settimeout(5)
             if not self.trusted(): return self.send_data(403,{'error':'origin'})
             auth=self.headers.get('Authorization','')
-            if not hmac.compare_digest(auth.encode(),('Bearer '+token).encode()): return self.send_data(401,{'error':'unauthorized'})
+            authorized=hmac.compare_digest(auth.encode(),('Bearer '+token).encode())
             action=self.path.removeprefix('/api/') if self.path.startswith('/api/') else ''
-            if action not in routes: return self.send_data(404,{'error':'not_found'})
+            # For known local routes consume only the bounded body before responding.
+            # Windows can reset a socket closed while request bytes remain unread.
+            # Never parse or dispatch an unauthorized request.
             try:
                 length=int(self.headers.get('Content-Length','0'))
-                if not 0 < length <= (400000 if action in ('research','data-report','ai-mission-inputs','ai-mission-specialist') else 16000) or self.headers.get('Transfer-Encoding'): raise ValueError()
-                data=json.loads(self.rfile.read(length))
+                limit=400000 if action in ('research','data-report','ai-mission-inputs','ai-mission-specialist') else 16000
+                valid=0 < length <= limit and not self.headers.get('Transfer-Encoding')
+                if action not in routes or not valid:
+                    return self.send_data(401 if not authorized else 404 if action not in routes else 400,{'error':'unauthorized' if not authorized else 'not_found' if action not in routes else 'invalid_request'})
+                raw=self.rfile.read(length)
+                if len(raw)!=length:raise ValueError('incomplete body')
+                self.connection.settimeout(30)
+                if not authorized:return self.send_data(401,{'error':'unauthorized'})
+                data=json.loads(raw)
                 if not isinstance(data,dict) or set(data)!=routes[action] or any(not isinstance(v,str) for k,v in data.items() if k!='sources'): raise ValueError()
                 if action in JOB_ROUTES:
                     status, result = dispatch_job(worker, action, data)
@@ -102,7 +118,10 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
                     self.send_header('Content-Length',str(len(raw)))
                     self.send_header('Cache-Control','no-store')
                     self.send_header('X-Content-Type-Options','nosniff')
-                    self.end_headers(); self.wfile.write(raw)
+                    try:
+                        self.end_headers(); self.wfile.write(raw)
+                    except (ConnectionError, TimeoutError):
+                        self.close_connection=True
                     return
                 if action=='diagnostic':
                     job=worker.submit_diagnostic(data['check_id'])
@@ -120,6 +139,9 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
                 elif action=='status': result={'job_id':data['id'],'execution':worker.status(data['id'])}
                 else:
                     job=worker.run_once(); result={'job_id':job,'execution':worker.status(job) if job else None}
+            except (ConnectionError,TimeoutError):
+                self.close_connection=True
+                return
             except (ValueError,UnicodeError,OSError): return self.send_data(400,{'error':'invalid_request'})
             except Exception: return self.send_data(503,{'error':'execution_unavailable'})
             self.send_data(200,result)
