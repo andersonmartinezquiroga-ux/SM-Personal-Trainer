@@ -73,3 +73,7 @@ Respaldo/restauración offline de SQLite y entregables finales, compatibilidad d
 
 ## Orden operativa del propietario — 2026-12-08
 A partir de ahora, realizar intervenciones aproximadamente siete veces más extensas en alcance de trabajo útil que las intervenciones breves anteriores, agrupando diagnóstico, desarrollo, reparación, integración, pruebas y registro. Priorizar resolver bloqueos críticos del modelo real y ejecución permanente, sin repetir pruebas innecesarias. No interpretar 7x como garantía de duración, trabajo fuera del turno ni ejecución en segundo plano. Mantener actualizaciones durante el trabajo, presupuesto 0 COP/0 USD, objetivo 14 diciembre, CONTROL 360 y radares intactos, y evidencia de resultados reales. Punto de continuación WORK 021, sin reiniciar ni duplicar.
+
+
+## Actualización WORK 021 — 2026-12-08
+Control de órdenes desde panel con auditoría persistente y análisis CSV local incorporados, descarga y restauración integradas. 104 métodos distintos aprobados (15 nuevos, 89 anteriores) en siete bloques; 16 heredados no incluidos, corrida conjunta agotó tiempo y procesos residuales detenidos. Inferencia simulada; modelo real y entorno permanente no disponibles. Ver work/RELEVO-021.md. ZIP 021: 46 archivos, 56410 bytes, SHA256 ec1a0ec8ff44f9008a4cc4cb08033941a1bad6eea063d2b4600891049397adde. Siguiente WORK 022: inferencia real en equipo autorizado, instalación persistente y pruebas restantes, presupuesto cero. Mantener alcance ampliado sin garantizar 7x ni duración. CONTROL/main intactos. Objetivo 14 dic 2026.
