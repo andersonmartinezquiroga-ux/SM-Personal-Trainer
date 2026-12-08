@@ -14,6 +14,7 @@ from work_tools import build_calculator, OPERATIONS
 from research import build_report, validate as validate_research
 from execution_lock import execution_lock, Busy
 from data_report import build_report as build_data_report, parse as parse_csv
+from workspace_diagnostic import build_report as build_diagnostic, validate_id
 
 
 class PageCheck(HTMLParser):
@@ -53,6 +54,9 @@ class Worker:
     def submit_data(self, text):
         parse_csv(text)
         return self.enqueue(json.dumps({"tool":"data_report","csv":text},sort_keys=True,ensure_ascii=False),0)
+    def submit_diagnostic(self, check_id):
+        validate_id(check_id)
+        return self.enqueue(json.dumps({"tool":"workspace_diagnostic","check_id":check_id},sort_keys=True),0)
     def enqueue(self, payload, priority):
         job=hashlib.sha256(payload.encode()).hexdigest()
         with self.tx() as db:
@@ -97,6 +101,11 @@ class Worker:
         job,payload,attempt=item
         try:
             if fail: raise RuntimeError('controlled failure')
+            if payload.get('tool') == 'workspace_diagnostic':
+                evidence=build_diagnostic(self,self.root/'deliverables'/job/str(attempt),payload['check_id'])
+                evidence['path']=str(Path(evidence['path']).relative_to(self.root))
+                self.finish(job,attempt,'complete',evidence)
+                return job
             if payload.get('tool') == 'data_report':
                 evidence=build_data_report(self.root/'deliverables'/job/str(attempt),payload['csv'])
                 evidence['path']=str(Path(evidence['path']).relative_to(self.root))
