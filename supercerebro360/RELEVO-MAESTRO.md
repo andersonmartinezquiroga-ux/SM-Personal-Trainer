@@ -77,3 +77,7 @@ A partir de ahora, realizar intervenciones aproximadamente siete veces más exte
 
 ## Actualización WORK 021 — 2026-12-08
 Control de órdenes desde panel con auditoría persistente y análisis CSV local incorporados, descarga y restauración integradas. 104 métodos distintos aprobados (15 nuevos, 89 anteriores) en siete bloques; 16 heredados no incluidos, corrida conjunta agotó tiempo y procesos residuales detenidos. Inferencia simulada; modelo real y entorno permanente no disponibles. Ver work/RELEVO-021.md. ZIP 021: 46 archivos, 56410 bytes, SHA256 ec1a0ec8ff44f9008a4cc4cb08033941a1bad6eea063d2b4600891049397adde. Siguiente WORK 022: inferencia real en equipo autorizado, instalación persistente y pruebas restantes, presupuesto cero. Mantener alcance ampliado sin garantizar 7x ni duración. CONTROL/main intactos. Objetivo 14 dic 2026.
+
+
+## Actualización WORK 022 — 2026-12-08
+Asistente de activación local y arranque al iniciar sesión Windows preparado; 11/11 pruebas Linux, 8 nuevas, sin inferencia real ni arranque Windows comprobado. Diagnóstico real runtime_unavailable. ZIP 022: 51 archivos, 61229 bytes, SHA256 0639aa9a98ff7358aa2148d0bcf7bce40661918a89f188513060afbf0c25a223. Ver work/RELEVO-022.md y work/ACTIVACION_022.txt. WORK 023: activar en PC autorizado con Python y Ollama oficial, abrir ACTIVAR_IA_Y_WORK.bat y verificar acceptance.json; inicio automático solo tras aceptación y autorización explícita, no funciona con equipo apagado. No pagar API, no modificar CONTROL/main. Objetivo 14 dic 2026.
