@@ -1,0 +1,6 @@
+WORK 030 — Prueba de continuidad del lanzador
+No modifica datos de instalaciones anteriores. Requiere Python y, para modo real, Ollama local con Qwen3:4b instalado y abierto.
+En una carpeta privada nueva, ejecutar:
+py -3 acceptance_lifecycle.py --root pruebas_continuidad --autorizar-prueba
+La prueba crea un subdirectorio temporal exclusivo, inicia el panel y su ejecutor, verifica una misión sintética, cierra ambos procesos, reinicia sobre la misma cola y verifica otra misión. No descarga modelos, no autoriza órdenes reales, no instala un servicio ni cambia el inicio de Windows. Para comprobar solo la infraestructura, añadir --manual (no prueba el modelo).
+El lanzador admite --stop-on-stdin-eof solo para un proceso padre que conserva una tubería stdin y la cierra para solicitar parada ordenada. No usar esta opción para inicio interactivo normal. No garantiza recuperar el proceso padre si es eliminado a la fuerza ni ejecutar con el PC apagado. No abrir puertos a otras redes.
