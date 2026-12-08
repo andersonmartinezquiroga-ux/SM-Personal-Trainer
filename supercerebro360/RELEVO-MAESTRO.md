@@ -65,3 +65,7 @@ Supervisor de reinicio acotado integrado al lanzador. 10/10 pruebas seleccionada
 
 ## Actualización WORK 019 — 2026-12-08
 Prueba de aceptación aislada disponible; 12/12 pruebas seleccionadas con propuestas simuladas, prueba directa real runtime_unavailable. Ver work/RELEVO-019.md. ZIP 019: 40 archivos, 46918 bytes, SHA256 e8668334e2c9f6612c8dd1d26118398c8ba9649d0a8c7f9ce083cb8eafa6de18. Siguiente WORK 020: modelo real en equipo autorizado, ejecutar PROBAR_IA_REAL.bat con runtime confiable y Qwen instalado; sin repetir simulaciones como prueba de inteligencia. No nube sin verificar costo cero. CONTROL intacto. Objetivo 14 dic 2026.
+
+
+## Actualización WORK 020 — 2026-12-08
+Respaldo/restauración offline de SQLite y entregables finales, compatibilidad de rutas Windows/Linux; 72 pruebas seleccionadas distintas aprobadas en tres bloques (17+31+24), 7 nuevas. Regresión discover completa excedió límite, no aprobada; navegador bloqueado, IA simulada, modelo real y ejecución permanente pendientes. Ver work/RELEVO-020.md. ZIP 020: 42 archivos, 50957 bytes, SHA256 e2dec772076a0080a32c1da2cac2a7a2e10b347d7fbf9ed86d64e1cf20ac9ad0. Siguiente WORK 021: inferencia real y equipo persistente autorizado, cerrar pruebas restantes. Propietario solicita intervenciones más largas y agrupadas para objetivo 14 dic; priorizar resultados y no repetir simulaciones. Cero gastos; no modificar CONTROL/main.
