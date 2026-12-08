@@ -1,14 +1,20 @@
 """Owner-only mission proposal routes; the panel performs authentication first."""
 import json
 import re
+from specialists import catalog
 
-ROUTES = {'ai-mission-inputs': {'instruction','csv','query','sources'}, 'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
+ROUTES = {'ai-mission-roles': set(), 'ai-mission-specialist': {'role','instruction','csv','query','sources'}, 'ai-mission-inputs': {'instruction','csv','query','sources'}, 'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
           'ai-mission-status': {'id'}, 'ai-mission-approve': {'id'}, 'ai-mission-reject': {'id'}}
 
 
 def dispatch(planner, action, data):
     if planner is None:
         return 503, {'error':'planner_unavailable'}
+    if action == 'ai-mission-roles':
+        return 200, {'roles':catalog()}
+    if action == 'ai-mission-specialist':
+        result=planner.submit_specialist(data['role'],data['instruction'],data['csv'],data['query'],data['sources'])
+        return (503 if result['status']=='runtime_unavailable' else 200), result
     if action == 'ai-mission-inputs':
         result=planner.submit_bound(data['instruction'],data['csv'],data['query'],data['sources'])
         return (503 if result['status']=='runtime_unavailable' else 200), result
@@ -17,8 +23,8 @@ def dispatch(planner, action, data):
         return (503 if result['status']=='runtime_unavailable' else 200), result
     if action == 'ai-mission-list':
         with planner.worker.tx() as db:
-            rows = db.execute("SELECT id,instruction,steps FROM mission_proposals WHERE status='awaiting_approval' ORDER BY updated,id LIMIT 50").fetchall()
-        return 200, {'pending':[{'id':i,'instruction':t,'steps':json.loads(s)} for i,t,s in rows]}
+            rows = db.execute("SELECT p.id,p.instruction,p.steps,a.role FROM mission_proposals p LEFT JOIN specialist_assignments a ON p.id=a.proposal_id WHERE p.status='awaiting_approval' ORDER BY p.updated,p.id LIMIT 50").fetchall()
+        return 200, {'pending':[dict({'id':i,'instruction':t,'steps':json.loads(s)},**({'role':role} if role else {})) for i,t,s,role in rows]}
     ident = data['id']
     if not re.fullmatch(r'[a-f0-9]{64}', ident):
         raise ValueError('invalid proposal id')
