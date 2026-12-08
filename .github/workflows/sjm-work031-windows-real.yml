@@ -1,0 +1,67 @@
+name: SJM WORK 031 - Windows real model lifecycle
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-work031-windows-real.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download pinned official Ollama Windows CLI and verify digest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "$env:RUNNER_TEMP/ollama.zip"
+          $runtime = "$env:RUNNER_TEMP/ollama-runtime"
+          curl.exe --fail --silent --show-error --location --max-time 240 https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-windows-amd64.zip -o $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Ollama download failed' }
+          $sha = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($sha -ne 'fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130') { throw 'Ollama digest mismatch' }
+          New-Item -ItemType Directory -Path $runtime | Out-Null
+          tar.exe -xf $zip -C $runtime
+          if ($LASTEXITCODE -ne 0) { throw 'Ollama extraction failed' }
+          Remove-Item $zip
+          $exe = Join-Path $runtime 'ollama.exe'
+          if (!(Test-Path $exe -PathType Leaf)) { throw 'Ollama executable not found' }
+          "SJM_OLLAMA_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Verify Qwen and two authenticated missions across a Windows restart
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:OLLAMA_MODELS = "$env:RUNNER_TEMP/ollama-models"
+          $server = Start-Process -FilePath $env:SJM_OLLAMA_EXE -ArgumentList 'serve' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/ollama.stdout.log" -RedirectStandardError "$env:RUNNER_TEMP/ollama.stderr.log"
+          try {
+            $ready = $false
+            for ($n=0; $n -lt 45; $n++) {
+              try {
+                $catalog = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2
+                $ready = $true; break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$ready -or $server.HasExited) { throw 'Local Ollama did not start' }
+            & $env:SJM_OLLAMA_EXE --version
+            & $env:SJM_OLLAMA_EXE pull qwen3:4b
+            if ($LASTEXITCODE -ne 0) { throw 'Model pull failed' }
+            $catalog = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 5
+            $selected = $catalog.models | Where-Object { $_.name -eq 'qwen3:4b' }
+            if (!$selected -or $selected.digest -ne '359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7') { throw 'Model digest mismatch' }
+            Set-Location supercerebro360/work
+            $env:PYTHONPATH = (Resolve-Path ..).Path
+            python -m unittest -v test_supervisor.Tests.test_child_input_is_eof
+            if ($LASTEXITCODE -ne 0) { throw 'Subprocess isolation failed' }
+            python acceptance_lifecycle.py --model qwen3:4b --root "$env:RUNNER_TEMP/lifecycle" --autorizar-prueba
+            if ($LASTEXITCODE -ne 0) { throw 'Real lifecycle acceptance failed' }
+          } finally {
+            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+            Get-Content "$env:RUNNER_TEMP/ollama.stderr.log" -Tail 50 -ErrorAction SilentlyContinue
+          }
