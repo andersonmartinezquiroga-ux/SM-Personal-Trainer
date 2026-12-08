@@ -33,6 +33,9 @@ class StartTests(unittest.TestCase):
                         if p.poll() is not None: self.fail('launcher exited')
                         time.sleep(.05)
                     self.assertIsNotNone(port)
+                    duplicate=subprocess.run([sys.executable,str(HERE/'start_work.py'),'--root',root,'--port','0'],capture_output=True,timeout=5)
+                    self.assertEqual(duplicate.returncode,2)
+                    self.assertIn(b'otro lanzador',duplicate.stderr)
                     def call(action, data):
                         c = http.client.HTTPConnection('127.0.0.1',port,timeout=3)
                         try:
