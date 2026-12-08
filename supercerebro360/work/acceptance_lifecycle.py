@@ -49,10 +49,17 @@ class Managed:
             r=c.getresponse();return r.status,json.loads(r.read())
         finally:c.close()
     def ready(self,previous_pid=None):
+        last={}
         def check():
             code,s=self.call('health')
+            last.update(http=code,scheduler=s.get('scheduler'),heartbeat=s.get('heartbeat'),previous_pid=previous_pid)
             return s['heartbeat'] if code==200 and s['scheduler']=='recent_activity' and s['heartbeat']['cycles']>0 and s['heartbeat']['pid']!=previous_pid else None
-        return wait_for(check,stage="scheduler_heartbeat")
+        try:
+            return wait_for(check,stage="scheduler_heartbeat")
+        except RuntimeError as exc:
+            # Only the current synthetic run's log; never expose the session token.
+            tail=self.logpath.read_text(errors='replace')[-2500:].replace(self.token,'[redacted]')
+            raise RuntimeError(str(exc)+'; last='+json.dumps(last)+'; log='+tail) from exc
     def close(self):
         try:
             if self.p.stdin and not self.p.stdin.closed:self.p.stdin.close()
