@@ -1,6 +1,9 @@
 """Local cooperative mission scheduler; no network or model calls."""
 import argparse
 import time
+import sys
+from pathlib import Path
+from execution_lock import execution_lock, Busy
 from missions import Missions
 from work01 import Worker
 from health import Heartbeat
@@ -44,6 +47,17 @@ def main():
     a = p.parse_args()
     if not 0.1 <= a.interval <= 60:
         p.error('interval must be between 0.1 and 60 seconds')
+    root=Path(a.root).resolve()
+    root.mkdir(parents=True,exist_ok=True)
+    try:
+        with execution_lock(root,name='scheduler'):
+            return serve(a)
+    except Busy:
+        print('Ya existe otro planificador para esta carpeta.',file=sys.stderr)
+        return 2
+
+
+def serve(a):
     s = Scheduler(Worker(a.root))
     heartbeat = Heartbeat(s.worker, a.interval)
     try:
@@ -64,4 +78,4 @@ def main():
         return
     heartbeat.mark('stopped')
 
-if __name__ == '__main__': main()
+if __name__ == '__main__': sys.exit(main())
