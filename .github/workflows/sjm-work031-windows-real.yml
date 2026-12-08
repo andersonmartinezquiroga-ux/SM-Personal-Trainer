@@ -34,7 +34,7 @@ jobs:
           $exe = Join-Path $runtime 'ollama.exe'
           if (!(Test-Path $exe -PathType Leaf)) { throw 'Ollama executable not found' }
           "SJM_OLLAMA_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Verify Qwen and two authenticated missions across a Windows restart
+      - name: Verify transport regressions and Qwen Windows restart
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -57,7 +57,7 @@ jobs:
             if (!$selected -or $selected.digest -ne '359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7') { throw 'Model digest mismatch' }
             Set-Location supercerebro360/work
             $env:PYTHONPATH = (Resolve-Path ..).Path
-            python -m unittest -v test_supervisor.Tests.test_child_input_is_eof
+            python -m unittest -v test_http_transport test_work_panel test_supervisor.Tests.test_child_input_is_eof
             if ($LASTEXITCODE -ne 0) { throw 'Subprocess isolation failed' }
             python acceptance_lifecycle.py --model qwen3:4b --root "$env:RUNNER_TEMP/lifecycle" --autorizar-prueba
             if ($LASTEXITCODE -ne 0) { throw 'Real lifecycle acceptance failed' }
