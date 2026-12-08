@@ -1,0 +1,28 @@
+"""Owner-only mission proposal routes; the panel performs authentication first."""
+import json
+import re
+
+ROUTES = {'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
+          'ai-mission-status': {'id'}, 'ai-mission-approve': {'id'}, 'ai-mission-reject': {'id'}}
+
+
+def dispatch(planner, action, data):
+    if planner is None:
+        return 503, {'error':'planner_unavailable'}
+    if action == 'ai-mission-propose':
+        result = planner.submit(data['instruction'])
+        return (503 if result['status']=='runtime_unavailable' else 200), result
+    if action == 'ai-mission-list':
+        with planner.worker.tx() as db:
+            rows = db.execute("SELECT id,instruction,steps FROM mission_proposals WHERE status='awaiting_approval' ORDER BY updated,id LIMIT 50").fetchall()
+        return 200, {'pending':[{'id':i,'instruction':t,'steps':json.loads(s)} for i,t,s in rows]}
+    ident = data['id']
+    if not re.fullmatch(r'[a-f0-9]{64}', ident):
+        raise ValueError('invalid proposal id')
+    current = planner.status(ident)
+    if current is None:
+        return 404, {'error':'proposal_not_found'}
+    if action == 'ai-mission-status':
+        return 200, current
+    changed = planner.decide(ident, action=='ai-mission-approve')
+    return (200 if changed else 409), {'changed':changed,'proposal':planner.status(ident)}
