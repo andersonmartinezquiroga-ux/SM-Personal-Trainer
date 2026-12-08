@@ -69,3 +69,7 @@ Prueba de aceptación aislada disponible; 12/12 pruebas seleccionadas con propue
 
 ## Actualización WORK 020 — 2026-12-08
 Respaldo/restauración offline de SQLite y entregables finales, compatibilidad de rutas Windows/Linux; 72 pruebas seleccionadas distintas aprobadas en tres bloques (17+31+24), 7 nuevas. Regresión discover completa excedió límite, no aprobada; navegador bloqueado, IA simulada, modelo real y ejecución permanente pendientes. Ver work/RELEVO-020.md. ZIP 020: 42 archivos, 50957 bytes, SHA256 e2dec772076a0080a32c1da2cac2a7a2e10b347d7fbf9ed86d64e1cf20ac9ad0. Siguiente WORK 021: inferencia real y equipo persistente autorizado, cerrar pruebas restantes. Propietario solicita intervenciones más largas y agrupadas para objetivo 14 dic; priorizar resultados y no repetir simulaciones. Cero gastos; no modificar CONTROL/main.
+
+
+## Orden operativa del propietario — 2026-12-08
+A partir de ahora, realizar intervenciones aproximadamente siete veces más extensas en alcance de trabajo útil que las intervenciones breves anteriores, agrupando diagnóstico, desarrollo, reparación, integración, pruebas y registro. Priorizar resolver bloqueos críticos del modelo real y ejecución permanente, sin repetir pruebas innecesarias. No interpretar 7x como garantía de duración, trabajo fuera del turno ni ejecución en segundo plano. Mantener actualizaciones durante el trabajo, presupuesto 0 COP/0 USD, objetivo 14 diciembre, CONTROL 360 y radares intactos, y evidencia de resultados reales. Punto de continuación WORK 021, sin reiniciar ni duplicar.
