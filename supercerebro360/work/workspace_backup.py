@@ -92,7 +92,7 @@ def restore(archive, destination):
         with tempfile.TemporaryDirectory(dir=dest.parent) as staging:
             root=Path(staging)/'data';root.mkdir()
             for name, meta in files.items():
-                if name!='work.sqlite' and not re.fullmatch(r'deliverables/[0-9a-f]{64}/[1-3]/(?:index\.html|calculator\.py|research\.json)',name):
+                if name!='work.sqlite' and not re.fullmatch(r'deliverables/[0-9a-f]{64}/[1-3]/(?:index\.html|calculator\.py|research\.json|data_report\.json)',name):
                     raise ValueError('invalid archive member')
                 raw=z.read(name)
                 if len(raw)!=meta['bytes'] or digest(raw)!=meta['sha256']:
