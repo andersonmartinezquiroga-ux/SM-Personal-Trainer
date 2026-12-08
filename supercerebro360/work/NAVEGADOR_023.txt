@@ -1,0 +1,8 @@
+WORK 023 — Alternativa local sin Ollama (experimental).
+1. Extraer el paquete en una carpeta privada. Requiere Python 3.9+ y navegador moderno.
+2. Abrir INICIAR_IA_NAVEGADOR.bat. Visitar http://127.0.0.1:8767/ en el mismo computador.
+3. Autorizar la descarga de Qwen y dependencias, usar Wi-Fi. No ingresar datos sensibles. No compartir la clave de WORK con el laboratorio. Si falla la carga, detener y conservar el mensaje de error.
+4. Generar una propuesta, revisar su contenido y copiar el JSON de las etapas.
+5. Abrir INICIAR_TODO.bat en otra consola, usar el panel local http://127.0.0.1:8766/ y pegar en Plan JSON de Misiones. Revisar y autorizar explícitamente. No iniciar dos ejecutores para la misma raíz.
+6. Consultar estado de misión y descargar entregables verificados. Cerrar los procesos mediante Ctrl+C.
+No se ha comprobado la carga real del modelo ni la interfaz visual en un navegador. Se requiere internet inicialmente; no garantiza acceso sin conexión posterior. El modelo no accede al ejecutor. El traspaso es manual. El laboratorio no requiere Ollama ni API paga, pero depende de recursos del equipo y descarga de archivos externos.
