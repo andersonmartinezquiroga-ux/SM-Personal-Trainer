@@ -10,7 +10,7 @@ from job_control import ROUTES as JOB_ROUTES, dispatch as dispatch_job
 from missions import Missions
 from mission_planner import MissionPlanner, local_proposer
 from bound_inputs import local_bound_proposer
-from local_chat import make_chat
+from local_chat import make_chat, ChatUnavailable
 from mission_panel import ROUTES as PROPOSAL_ROUTES, dispatch as dispatch_proposal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -95,7 +95,8 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
                     return self.send_data(status, result)
                 if action=='chat':
                     if chat is None: return self.send_data(503,{'error':'chat_unavailable'})
-                    return self.send_data(200,chat(data['question']))
+                    try: return self.send_data(200,chat(data['question']))
+                    except ChatUnavailable as exc: return self.send_data(503,{'error':str(exc)})
                 if action=='health': return self.send_data(200,snapshot(worker))
                 if action in PROPOSAL_ROUTES:
                     status, result = dispatch_proposal(mission_planner, action, data)
