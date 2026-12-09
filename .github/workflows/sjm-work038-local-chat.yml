@@ -25,7 +25,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
           echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
-      - name: Real Qwen 4B conversation
+      - name: Real Qwen 4B structured conversation and diagnostics
         shell: bash
         run: |
           set -euo pipefail
