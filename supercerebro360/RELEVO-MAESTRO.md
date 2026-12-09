@@ -149,3 +149,7 @@ Formato nativo Qwen2.5 pequeño sin mejora: 0/3 exactos run 48206718129. Se aña
 
 ## Actualización WORK 039 — 2026-12-08
 Chat Qwen4B corregido con esquema de respuesta, validación y códigos acotados. Primera aceptación 2/5 (tres HTTP 503), segunda 5/5 real run 48213074929, tres respuestas exactas, auth y cero trabajos; 20/20 pruebas locales y mismas 20/20 CI. ZIP 039: 86 archivos, 110651 bytes, SHA256 6a48f9ad24848df3b0bd353008ee3c69b103f87aa7edbac37b5881ab29b2e0f3. Ver work/RELEVO-039.md. WORK 040: activación y uso real en PC autorizado; no conectar motor a portal sin seguridad ni afirmar Android o 24/7. Portal 035 y CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 040 — 2026-12-08
+Verificador aislado de equipo propietario, catálogo local, conversación y continuidad real con resultado_equipo.json; no descarga ni instala. 19/19 pruebas controladas (5 nuevas). ZIP 040 90 archivos, 114086 bytes SHA256 e9a9f6c86d4cc375ad59c0dc58320e532e1aaa429d3fc75c5ea4c1a32db1d903; 86 archivos anteriores intactos. Ver work/RELEVO-040.md. Siguiente acción indispensable: ejecutar VERIFICAR_MI_EQUIPO.bat en PC autorizado y recibir informe. No afirmar funcionamiento permanente ni Android sin prueba física; no repetir ensayos de laboratorio para sustituir activación. CONTROL/main y portal intactos, presupuesto cero.
