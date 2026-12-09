@@ -141,3 +141,7 @@ Primera inferencia real Qwen0.6B en Chrome Linux emulación móvil 360x800, cinc
 
 ## Actualización WORK 037 — 2026-12-08
 Candidato Qwen2.5 0.5B respondió realmente, 0/3 criterios exactos (aritmética correcta pero formato incorrecto), run 48206325404. Prueba aislada de formato conversacional nativo iniciada run 48206718129, resultado pendiente. Portal 035 y paquete WORK 033 intactos. Ver work/RELEVO-037.md. WORK 038: comprobar resultado, si falla priorizar motor 4B validado y activación autorizada; no repetir ensayos sin evidencia ni confundir laboratorio con Android real. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 038 — 2026-12-08
+Formato nativo Qwen2.5 pequeño sin mejora: 0/3 exactos run 48206718129. Se añadió chat local sin herramientas ni historial al panel WORK con Qwen instalado, ruta autenticada y salida no ejecutable. CI Qwen4B run 48208632505 en curso, resultado pendiente. Ver work/RELEVO-038.md. No nuevo ZIP; portal 035 y base WORK 033 intactos. WORK 039: comprobar aceptación real, activar equipo propietario y evitar repetir ensayos sin evidencia. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
