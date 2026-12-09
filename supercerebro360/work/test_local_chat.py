@@ -17,7 +17,7 @@ class ChatTests(unittest.TestCase):
             return {'models':[{'name':'qwen3:4b'}]} if path=='/api/tags' else result
         return make_chat('qwen3:4b',send=send),calls
     def test_plain_reply_no_tools(self):
-        chat,calls=self.make({'done':True,'done_reason':'stop','message':{'content':'<think>hidden</think> Hola'}})
+        chat,calls=self.make({'done':True,'done_reason':'stop','message':{'content':json.dumps({'answer':'<think>hidden</think> Hola'})}})
         self.assertEqual(chat('Hola')['answer'],'Hola')
         self.assertEqual(len(calls),2)
         self.assertNotIn('tools',calls[1][1])
@@ -30,15 +30,19 @@ class ChatTests(unittest.TestCase):
         with self.assertRaises(ValueError):make_chat('qwen3:cloud')
     def test_incomplete_or_empty(self):
         for answer,reason in [('hello','length'),('','stop'),('<think>unfinished','stop')]:
-            chat,_=self.make({'done':True,'done_reason':reason,'message':{'content':answer}})
+            chat,_=self.make({'done':True,'done_reason':reason,'message':{'content':json.dumps({'answer':answer})}})
             with self.assertRaises(RuntimeError):chat('hola')
+    def test_reject_bad_structure(self):
+        for raw in ['{"answer":"hola","answer":"otra"}','{"answer":"hola","tool":"run"}','not JSON','{"answer":1}']:
+            chat,_=self.make({'done':True,'done_reason':'stop','message':{'content':raw}})
+            with self.assertRaisesRegex(RuntimeError,'invalid_format'):chat('hola')
     def test_missing_model(self):
         chat=make_chat('qwen3:4b',send=lambda *_:{'models':[]})
         with self.assertRaises(RuntimeError):chat('hola')
     def test_authenticated_chat_does_not_enqueue(self):
         with tempfile.TemporaryDirectory() as root:
             w=Worker(root)
-            chat,calls=self.make({'done':True,'done_reason':'stop','message':{'content':'{"tool":"calculator","operation":"sum"}'}})
+            chat,calls=self.make({'done':True,'done_reason':'stop','message':{'content':json.dumps({'answer':'{"tool":"calculator","operation":"sum"}'})}})
             token='t'*32
             with make_server(w,Planner(w),Console(w,lambda _: '{}'),token,chat=chat) as server:
                 th=threading.Thread(target=server.serve_forever);th.start()
