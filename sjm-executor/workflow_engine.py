@@ -57,6 +57,36 @@ def _safe_fields(value):
         clean[k] = v
     return clean
 
+def _reviewed_radio_group(url, metadata, required):
+    """Recognize only the observed YPAI Spanish-video radio group.
+
+    Do not relax duplicate checks for other fields, forms, or changed labels.
+    This is metadata classification only, never consent or submission.
+    """
+    if url != "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co":
+        return False
+    if not isinstance(metadata, list) or not isinstance(required, list):
+        return False
+    expected = {"Yes, Spanish is my first language", "No, Spanish is not my first language"}
+    for rows, require_flag in ((metadata, True), (required, False)):
+        if any(not isinstance(x, dict) or not isinstance(x.get("name"), str)
+               or not x["name"].strip() for x in rows):
+            return False
+        group = [x for x in rows if x["name"] == "l1"]
+        other = [x["name"] for x in rows if x["name"] != "l1"]
+        if len(other) != len(set(other)) or len(group) != 2:
+            return False
+        if any(x.get("type") != "radio" or x.get("identity") != "name"
+               or x.get("visible") is not True or x.get("enabled") is not True
+               or x.get("custom_choice") is not False
+               or (require_flag and x.get("required") is not True)
+               or not isinstance(x.get("label"), str) for x in group):
+            return False
+        if {x["label"] for x in group} != expected:
+            return False
+    return True
+
+
 def prepare_workflow(url, requested_fields=None):
     """Return public evidence + staged instructions without false submission."""
     checked_url(url)  # strict allowlisted HTTPS origin/path before any browser call
@@ -103,14 +133,15 @@ def prepare_workflow(url, requested_fields=None):
         if isinstance(x, dict) and isinstance(x.get("name"), str)
         and x["name"].strip()
     ] if isinstance(required, list) else []
+    reviewed_radio_duplicate = _reviewed_radio_group(url, metadata, required)
     metadata_complete = (
         not partial_wizard
         and isinstance(metadata, list) and bool(metadata)
         and len(valid_fields) == len(metadata)
-        and len(set(field_names)) == len(field_names)
+        and (len(set(field_names)) == len(field_names) or reviewed_radio_duplicate)
         and isinstance(required, list)
         and len(valid_required) == len(required)
-        and len(set(valid_required)) == len(valid_required)
+        and (len(set(valid_required)) == len(valid_required) or reviewed_radio_duplicate)
         and set(valid_required) == required_from_fields
         and type(unknown) is int and unknown == 0
     )
