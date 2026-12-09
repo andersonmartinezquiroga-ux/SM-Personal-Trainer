@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from executor import run
 from applicant import inspect
 from workflow_engine import prepare_workflow
-from submit_ypai import apply_ypai_role, ROLE_CONFIG, validate_role_request, clean_person, clean_motion_applicant
+from submit_ypai import apply_ypai_role, ROLE_CONFIG, SPEECH_ROLE, validate_role_request, clean_person, clean_motion_applicant
 from test_form import H
 
 lock = threading.Lock()
@@ -34,7 +34,15 @@ def normalize_role_result(result):
     if not isinstance(result, dict):
         return submission_outcome_uncertain()
     attempted = result.get("attempted_submit")
-    if (attempted is True and result.get("confirmed") is True
+    if (result.get("role_slug") == SPEECH_ROLE and attempted is True
+            and result.get("confirmed") is False
+            and result.get("status") == "submission_awaiting_official_receipt"
+            and type(result.get("outgoing_post_count")) is int
+            and result["outgoing_post_count"] == 1
+            and type(result.get("transport_http_status")) is int
+            and 200 <= result["transport_http_status"] < 300):
+        return dict(result, submitted=None, receipt_verified=False, automatic_retry_allowed=False)
+    if (attempted is True and result.get("role_slug") != SPEECH_ROLE and result.get("confirmed") is True
             and result.get("status") == "application_received"
             and result.get("confirmation_marker") in
                 ("application received", "thank you for applying")
@@ -371,6 +379,9 @@ class API(BaseHTTPRequestHandler):
             # and the final reviewed form have been independently verified.
             # Enabling this transport does NOT bypass the runner's mandatory
             # one-time database reservation or authorize any other role.
+            if (params.get("role_slug") == SPEECH_ROLE
+                    and os.environ.get("C360_SPEECH_LIVE_ROUTE_ENABLED", "") != "1"):
+                return self.reply(403, {"error": "speech_send_disabled", "submitted": False})
             if (params.get("role_slug") == "motion-performer-co"
                     and os.environ.get("C360_MOTION_LIVE_ROUTE_ENABLED", "") != "1"):
                 return self.reply(403, {
@@ -381,7 +392,7 @@ class API(BaseHTTPRequestHandler):
             # once the runner starts cannot safely be called "not submitted".
             try:
                 validate_role_request(params.get("role_slug"), case_key)
-                validator = clean_motion_applicant if params.get("role_slug") == "motion-performer-co" else clean_person
+                validator = clean_motion_applicant if params.get("role_slug") in ("motion-performer-co", SPEECH_ROLE) else clean_person
                 validator(params.get("name"), params.get("email"), params.get("country"),
                           params.get("privacy_consent"), params.get("contributor_agreement"))
             except (ValueError, TypeError) as exc:
@@ -400,7 +411,9 @@ class API(BaseHTTPRequestHandler):
                     params.get("contributor_agreement"),
                 )
                 outcome = normalize_role_result(result)
-                return self.reply(502 if outcome["submitted"] is None else 200, outcome)
+                status = (202 if outcome.get("status") == "submission_awaiting_official_receipt"
+                          else 502 if outcome["submitted"] is None else 200)
+                return self.reply(status, outcome)
             except Exception as exc:
                 print("role submission outcome uncertain:" + type(exc).__name__, flush=True)
                 return self.reply(502, submission_outcome_uncertain(exc))
