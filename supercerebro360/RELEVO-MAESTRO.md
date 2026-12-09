@@ -145,3 +145,7 @@ Candidato Qwen2.5 0.5B respondió realmente, 0/3 criterios exactos (aritmética 
 
 ## Actualización WORK 038 — 2026-12-08
 Formato nativo Qwen2.5 pequeño sin mejora: 0/3 exactos run 48206718129. Se añadió chat local sin herramientas ni historial al panel WORK con Qwen instalado, ruta autenticada y salida no ejecutable. CI Qwen4B run 48208632505 en curso, resultado pendiente. Ver work/RELEVO-038.md. No nuevo ZIP; portal 035 y base WORK 033 intactos. WORK 039: comprobar aceptación real, activar equipo propietario y evitar repetir ensayos sin evidencia. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 039 — 2026-12-08
+Chat Qwen4B corregido con esquema de respuesta, validación y códigos acotados. Primera aceptación 2/5 (tres HTTP 503), segunda 5/5 real run 48213074929, tres respuestas exactas, auth y cero trabajos; 20/20 pruebas locales y mismas 20/20 CI. ZIP 039: 86 archivos, 110651 bytes, SHA256 6a48f9ad24848df3b0bd353008ee3c69b103f87aa7edbac37b5881ab29b2e0f3. Ver work/RELEVO-039.md. WORK 040: activación y uso real en PC autorizado; no conectar motor a portal sin seguridad ni afirmar Android o 24/7. Portal 035 y CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
