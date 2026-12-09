@@ -15,7 +15,14 @@ import uuid
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 
+SPEECH_ROLE = "conversational-speech-contributor-co"
+SPEECH_CASE = "radar3:employment:ypai-conversational-speech-contributor-co-20261125"
 ROLE_CONFIG = {
+    SPEECH_ROLE: {
+        "case_key": SPEECH_CASE,
+        "opening": "Conversational Speech Contributor",
+        "already_submitted": False,
+    },
     "data-annotator-co": {
         "case_key": "radar:commercial:ingresos-ypai-data-annotator-co-20261016",
         "opening": "Data Annotator",
@@ -106,9 +113,14 @@ def role_url(role_slug):
 
 def verified_submit_endpoint(role_slug):
     # Exact server-side configuration, never a client-supplied destination.
-    if role_slug != "motion-performer-co":
+    if role_slug == SPEECH_ROLE:
+        if os.environ.get("C360_SPEECH_LIVE_ROUTE_ENABLED", "") != "1":
+            raise ValueError("role_submission_disabled")
+        endpoint = os.environ.get("YPAI_SPEECH_SUBMIT_URL", "")
+    elif role_slug == "motion-performer-co":
+        endpoint = os.environ.get("YPAI_MOTION_SUBMIT_URL", "")
+    else:
         raise ValueError("role_submission_disabled")
-    endpoint = os.environ.get("YPAI_MOTION_SUBMIT_URL", "")
     # Observed twice during isolated click diagnostic 416. The network was
     # disabled; neither request reached YPAI. Retain a separate explicit opt-in.
     if endpoint != "https://freelancer.ypai.ai/api/jobs/apply":
@@ -202,16 +214,93 @@ def motion_readiness_before_browser(name, email):
     return True
 
 
+def speech_gate(call, name, email):
+    """Private role-specific bridge; sends a fingerprint, never applicant values."""
+    if call not in ("readiness", "claim"):
+        raise ValueError("invalid_gate_operation")
+    token = os.environ.get("YPAI_SPEECH_BRIDGE_TOKEN", "")
+    if not 25 <= len(token) <= 512:
+        raise ValueError("speech_authorized_bridge_required")
+    endpoint = ("https://dfqjwlsgqetyxdrsuviy.supabase.co/functions/v1/"
+                "radar_ypai_speech_" + call + "_v1")
+    payload = json.dumps({"identity_digest": motion_applicant_digest(name, email)},
+                         separators=(",", ":")).encode()
+    req = Request(endpoint, data=payload, method="POST",
+                  headers={"Authorization": "Bearer " + token,
+                           "Content-Type": "application/json"})
+    try:
+        with build_opener(ClaimNoRedirect()).open(req, timeout=10) as response:
+            raw = response.read(4097)
+            if response.status != 200 or len(raw) > 4096:
+                raise ValueError("speech_gate_denied")
+        data = json.loads(raw)
+        if (not isinstance(data, dict) or data.get("case_key") != SPEECH_CASE
+                or data.get("official_url") != BASE + SPEECH_ROLE
+                or data.get("external_submission") is not False
+                or data.get("identity_digest_matches_reviewed_applicant") is not True
+                or data.get("existing_profile_confirmed") is not True
+                or data.get("exact_role_deduplicated") is not True
+                or data.get("application_privacy_only") is not True):
+            raise ValueError("speech_review_and_exact_consent_required")
+        if call == "readiness":
+            if data.get("safe_to_submit") is not True or data.get("reserved") is not False:
+                raise ValueError("speech_preflight_required")
+            return True
+        if data.get("reserved") is not True:
+            raise ValueError("speech_reservation_denied")
+        return str(uuid.UUID(data["claim_id"]))
+    except Exception:
+        raise ValueError("speech_gate_denied_or_uncertain_no_retry") from None
+
+
 def visible_role_receipt(page, opening):
     heading = page.get_by_text("Application received", exact=True)
     message = page.get_by_text("Thank you for applying for " + opening + ".", exact=False)
     return (heading.count() == 1 and heading.first.is_visible()
             and message.count() == 1 and message.first.is_visible())
 
+class OneApplicationPost:
+    """Allow one exact browser transmission and bind its response to that same POST."""
+
+    def __init__(self, endpoint):
+        self.endpoint = endpoint
+        self.armed = False
+        self.request = None
+        self.status = None
+        self.blocked_duplicates = 0
+
+    def arm(self, claim_id):
+        # A durable database reservation must already exist; never arm a second time.
+        if self.armed or self.request is not None:
+            raise ValueError("submission_already_armed")
+        uuid.UUID(claim_id)
+        self.armed = True
+
+    def admit(self, request):
+        if request.method != "POST" or request.url != self.endpoint:
+            return False
+        if not self.armed:
+            return False
+        if self.request is not None:
+            self.blocked_duplicates += 1
+            return False
+        self.request = request
+        return True
+
+    def observe(self, response):
+        if (self.request is not None and response.request is self.request
+                and response.url == self.endpoint and self.status is None):
+            self.status = response.status
+
+    def transport_ok(self):
+        return type(self.status) is int and 200 <= self.status < 300
+
+
 def apply_ypai_role(role_slug, case_key, name, email, country,
                     privacy_consent, contributor_agreement):
     cfg = validate_role_request(role_slug, case_key)
-    validator = clean_motion_applicant if role_slug == "motion-performer-co" else clean_person
+    speech = role_slug == SPEECH_ROLE
+    validator = clean_motion_applicant if (speech or role_slug == "motion-performer-co") else clean_person
     name, email = validator(
         name, email, country, privacy_consent, contributor_agreement
     )
@@ -234,11 +323,13 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
         "status": "preparing",
         "checked_utc": datetime.now(timezone.utc).isoformat(),
     }
-    if role_slug == "motion-performer-co":
+    readiness = (lambda: speech_gate("readiness", name, email)) if speech else (lambda: motion_readiness_before_browser(name, email))
+    reserve = (lambda: speech_gate("claim", name, email)) if speech else reserve_motion_once
+    if speech or role_slug == "motion-performer-co":
         # An approved application/privacy consent is NOT a reviewed final form.
         # YPAI permits public onboarding; don't invent a prior login or owner review.
         try:
-            motion_readiness_before_browser(name, email)
+            readiness()
         except ValueError as exc:
             out["status"] = "blocked_owner_final_form_review_required"
             out["blocker"] = str(exc)
@@ -256,13 +347,9 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
         )
         page = ctx.new_page()
         page.set_default_timeout(6500)
-        posts = []
-        post_statuses = []
+        application_post = OneApplicationPost(endpoint)
         filling_started = False
-        def record_post_response(response):
-            if response.request.method == "POST" and response.url == endpoint:
-                post_statuses.append(response.status)
-        page.on("response", record_post_response)
+        page.on("response", application_post.observe)
 
         def route_guard(route):
             try:
@@ -277,8 +364,7 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                         return route.abort()
                     return route.continue_()
                 # Permit exactly one verified form POST only AFTER the explicit click boundary.
-                if req.method == "POST" and req.url == endpoint and out["attempted_submit"] and not posts:
-                    posts.append({"host": host, "path": u.path[:130]})
+                if application_post.admit(req):
                     return route.continue_()
             except Exception:
                 pass
@@ -441,30 +527,35 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # The owner review expires quickly. Revalidate the exact applicant
             # after browser preparation, before consuming the durable claim.
             try:
-                motion_readiness_before_browser(name, email)
+                readiness()
             except ValueError:
                 out["status"]="blocked_owner_review_changed_during_preparation"
                 out["automatic_retry_allowed"]=False
                 return out
             try:
-                out["submission_claim_id"]=reserve_motion_once()
+                out["submission_claim_id"]=reserve()
             except ValueError:
                 out["status"]="blocked_durable_claim_denied_or_uncertain"
                 out["automatic_retry_allowed"]=False
                 return out
             # Exactly one click. Never retry automatically after ambiguity.
+            application_post.arm(out["submission_claim_id"])
             out["attempted_submit"] = True
             buttons.first.click(timeout=10000, no_wait_after=True)
             try:
                 page.wait_for_timeout(5000)
-                if (len(posts) == 1 and len(post_statuses) == 1
-                        and 200 <= post_statuses[0] < 300
+                if speech and application_post.transport_ok():
+                    # A successful transport is never official evidence for audio.
+                    # Wait for a separately verified exact-role portal or email receipt.
+                    out["status"] = "submission_awaiting_official_receipt"
+                    out["transport_http_status"] = application_post.status
+                elif (application_post.transport_ok()
                         and visible_role_receipt(page, cfg["opening"])
                         and urlparse(page.url).hostname == "freelancer.ypai.ai"):
                     out["confirmed"] = True
                     out["status"] = "application_received"
                     out["confirmation_marker"] = "application received"
-                    out["receipt_http_status"] = post_statuses[0]
+                    out["receipt_http_status"] = application_post.status
                     out["receipt_visible_after_click"] = True
                 else:
                     alerts = page.locator('[role="alert"],[aria-live="assertive"]')
@@ -474,7 +565,8 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                     )
             except BrowserTimeout:
                 out["status"] = "submission_uncertain_timeout"
-            out["outgoing_post_count"] = len(posts)
+            out["outgoing_post_count"] = int(application_post.request is not None)
+            out["blocked_duplicate_post_count"] = application_post.blocked_duplicates
             return out
         finally:
             ctx.close()
