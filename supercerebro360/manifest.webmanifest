@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "SÚPERCEREBRO SJM 360",
+  "short_name": "SJM 360",
+  "start_url": "/chat.html",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "es",
+  "background_color": "#0a1526",
+  "theme_color": "#0a1526",
+  "icons": [
+    {
+      "src": "/sjm-icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
