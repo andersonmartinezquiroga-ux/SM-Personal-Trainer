@@ -1,0 +1,21 @@
+name: SJM MOBILE 042 - voice controls
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-mobile042.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check voice consent, bounded input and regression
+        run: |
+          cd supercerebro360
+          node --check mobile-voice.mjs
+          node --test test-mobile-voice.mjs test-chat-session.mjs
+          python3 -m json.tool manifest.webmanifest >/dev/null
