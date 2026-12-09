@@ -651,6 +651,7 @@ def inspect(url, fields=None):
         motion_public_scripts=[]
         motion_role=(source=="freelancer.ypai.ai" and
                      urlparse(url).path=="/jobs/openings/motion-performer-co")
+        speech_role=(url=="https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co")
         def remember_motion_public_script(response):
             try:
                 dest=urlparse(response.url)
@@ -1027,7 +1028,7 @@ def inspect(url, fields=None):
             result['draft_field_failure_reasons']=reasons
             result["filled_field_names"]=filled
             result["no_user_values_returned"]=True
-        if motion_role and not fields and result["application_form_visible"] and not result["challenge_detected"]:
+        if (motion_role or speech_role) and not fields and result["application_form_visible"] and not result["challenge_detected"]:
             # Strictly local diagnostic. All requests are aborted and Chromium is
             # offline BEFORE any synthetic value or form interaction. The result
             # contains request method/path only, never values, cookies or bodies.
@@ -1063,6 +1064,13 @@ def inspect(url, fields=None):
                         probe["public_button_labels"]=[(x.inner_text() or "").strip()[:70] for x in page.get_by_role("button").all()[:20] if x.is_visible()]
                         raise ValueError("public_apply_control_not_unique")
                     visible[0].click(timeout=3000,no_wait_after=True)
+                if speech_role:
+                    probe["preexisting_visible_confirmation"] = any(
+                        m.is_visible() for m in
+                        page.get_by_text("Application received", exact=True).all()
+                    )
+                    if probe["preexisting_visible_confirmation"]:
+                        raise ValueError("preexisting_visible_confirmation")
                 probe["step"]="name"
                 form.locator('[name="name"]').fill("Offline Test",timeout=3000)
                 probe["step"]="email"
@@ -1115,7 +1123,7 @@ def inspect(url, fields=None):
                 probe["diagnostic_error"]=type(exc).__name__
                 if isinstance(exc,ValueError):
                     probe["diagnostic_reason"]=str(exc)[:100]
-            result["motion_offline_diagnostic"]=probe
+            result["motion_offline_diagnostic" if motion_role else "speech_offline_diagnostic"]=probe
         ctx.close()
         browser.close()
     return result
