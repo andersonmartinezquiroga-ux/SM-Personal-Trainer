@@ -133,3 +133,7 @@ Guardián Windows 15/15 aprobado, run 48175103173. Portal estático independient
 
 ## Actualización WORK 035 — 2026-12-08
 Chat local experimental Qwen0.6B en portal personal, historial efímero, carga consentida y errores explícitos. CI 6/6 pruebas simuladas run 48180795201; despliegue dpl_RCZt1n4jP6yvWhoyZ7ijpR3uVQ8F READY, ocho rutas HTTP 200 verificadas por conector, chat https://sjm-supercerebro-lab034.vercel.app/chat.html . No inferencia real navegador ni renderizado Motorola comprobados. ZIP 033 y CONTROL/main intactos; presupuesto cero. Ver work/RELEVO-035.md. WORK 036: comprobación real Motorola y activación PC autorizado, ampliación de herramientas; objetivo 14 dic sin garantía.
+
+
+## Actualización WORK 036 — 2026-12-08
+Primera inferencia real Qwen0.6B en Chrome Linux emulación móvil 360x800, cinco comprobaciones UI/infraestructura, respuesta no exacta y aceptación de calidad fallida, run 48206142442. Candidato Qwen2.5 0.5B Instruct int8 512MB, tres criterios independientes, run 48206325404 pendiente. Portal 035 intacto. Ver work/RELEVO-036.md. WORK 037: comprobar candidato y dispositivos autorizados; no confundir emulación con Android ni inferencia con calidad. CONTROL/main intactos, presupuesto cero, objetivo 14 dic sin garantía.
