@@ -3,6 +3,7 @@
 -- triage_tick MD5 568ecd02d495d50d5bab9c0471fa194f
 -- sync_preparation_action MD5 bfaa39b39a4281ae360bb1c30b5876c0
 -- This file runs only in the disposable PostgreSQL CI service, never in Supabase production.
+-- The CI workflow runs this after the fee-filter regression and before rollback verification.
 
 CREATE TABLE sjm_ops.mando18_modo (
     id bigint PRIMARY KEY,
