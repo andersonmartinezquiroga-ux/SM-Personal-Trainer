@@ -144,10 +144,15 @@ The script has not been run against Supabase or the live service. Its SQL is add
 
 ## Corrected assertion count
 
-The previous targeted run contains **15 assertions: 12 passed and 3 intentionally failed security/role gates**. The 22 earlier PostgreSQL checks were not repeated.
+The latest targeted run contains **17 assertions: 14 passed and 3 intentionally failed security/role gates**. Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48563126135. The read-only snapshot query and its READ ONLY transaction check passed against the disposable synthetic PostgreSQL 16 fixture. The 22 earlier PostgreSQL checks were not repeated.
 
 
 The read-only snapshot query was type-checked against PostgreSQL 16 during its first CI attempt; the run caught a catalog function argument type mismatch in the sequence/table ACL default selector. The candidate SQL now casts that object-kind selector explicitly to PostgreSQL's internal `"char"` type, and the isolated rehearsal is being rerun against this corrected revision.
 
 
 The snapshot SQL was validated in PostgreSQL 16 CI. The first attempts caught and corrected a SQL literal-quoting issue in the internal `"char"` cast used for the ACL default selector. The next isolated run verifies the corrected query and the existing behavior/rollback assertions together.
+
+
+## Latest isolated run
+
+Run `48563126135` completed successfully as a CI diagnostic job. It validated the snapshot query in a read-only PostgreSQL 16 transaction and retained the three expected security/role blockers. The JSON artifact is `america-compatibility-preflight` (artifact ID `16413850745`). The report status remains `diagnostic_completed_real_service_compatibility_blocked`; CI success is not deployment approval.
