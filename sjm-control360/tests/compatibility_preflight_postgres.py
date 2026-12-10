@@ -381,6 +381,18 @@ try:
         and "PUBLIC" not in helper_acl,
         helper_acl,
     )
+    helper_meta = function_meta(helper_sig)
+    invoker_table_select = conn.execute(
+        "SELECT pg_catalog.has_table_privilege(%s, 'sjm_ops.c360_route_assignment_events_v1', 'SELECT')",
+        (INVOKER,),
+    ).fetchone()["has_table_privilege"]
+    check(
+        "assignment helper is SECURITY DEFINER and INVOKER caller has no direct assignment-table SELECT",
+        helper_meta["security_definer"]
+        and helper_meta["owner"] == OWNER
+        and not invoker_table_select,
+        {"helper_owner": helper_meta["owner"], "helper_security_definer": helper_meta["security_definer"], "invoker_table_select": invoker_table_select},
+    )
     check(
         "selector SECURITY mode preservation audit",
         selector_security_unchanged,
