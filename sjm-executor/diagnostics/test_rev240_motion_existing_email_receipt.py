@@ -65,6 +65,7 @@ def make_raw_message(
     ),
     dkim_domain="ypai.ai",
     dkim_selector="resend",
+    signed_headers=None,
 ):
     if body is None:
         body = (
@@ -94,7 +95,7 @@ def make_raw_message(
         domain=dkim_domain.encode("ascii"),
         privkey=PRIVATE_PEM,
         canonicalize=(b"relaxed", b"simple"),
-        include_headers=[
+        include_headers=signed_headers or [
             b"from", b"to", b"subject", b"date", b"message-id",
             b"mime-version", b"content-type",
         ],
@@ -496,6 +497,18 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
         self.blocked(
             "dkim_selector_mismatch",
             raw_result=provider_result(make_raw_message(dkim_selector="other")),
+        )
+
+    def test_dkim_must_sign_message_identity_headers(self):
+        raw = make_raw_message(
+            signed_headers=[
+                b"from", b"to", b"subject", b"date",
+                b"mime-version", b"content-type",
+            ]
+        )
+        self.blocked(
+            "dkim_required_header_not_signed_message-id",
+            raw_result=provider_result(raw),
         )
 
     def test_reference_must_be_one_uuid_on_its_own_reference_line(self):
