@@ -2,96 +2,103 @@
 
 **Base commit:** 2eff302d8e771b69b591db39a4ab485abdf788e8  
 **Working branch:** rev240-chat8-persisted-followup-consumer  
-**Scope:** read-only consumer boundary after the Chat 10 persisted-receipt writer readback.  
-**Final tested code commit:** e64a78521bf6a7b74ff1bff5f019d55c25c83e7e  
-**Disposition:** CONSUMER_CONTRACT_TESTS_PASS / REAL_GMAIL_FOLLOWUP_BLOCKED / LIVE_WRITER_HANDOFF_NOT_AVAILABLE
+**Pinned Chat 10 writer source:** 6283cbd49407c80f1402def99062d43a395067a1  
+**Tested consumer code commit:** 4ac3b36543516bf1dbf5dc87c71f68818b2c1b26  
+**Disposition:** CONSUMER_TO_FILE_BACKED_WRITER_PASS / REAL_GMAIL_FOLLOWUP_BLOCKED / PRODUCTION_HANDOFF_BLOCKED
 
 ## Existing writer contract reused
 
-The consumer accepts the exact dictionary shape returned by Chat 10's TempFileSpeechLab.persisted_rows():
+The consumer accepts the exact three-row dictionary returned by the existing Chat 10 TempFileSpeechLab.persisted_rows() method:
 
 - reservations
 - official_receipts
 - receipt_audit
 
-It does not call record_receipt, create a reservation, write SQL, update a claim, or create an audit record. It does not reimplement the writer.
+The consumer does not create reservations, write receipts, write audit rows, change claim state, or implement another writer.
 
-The consumer checks the writer's exact pinned synthetic identity:
+It validates the pinned synthetic identity:
 
 - Fixture: SJM-REV240-YPAI-SPEECH-001
 - Fixture SHA-256: fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639
-- Local-only UUID: c4c1b396-2d9b-58ca-9215-31871995bec6
+- UUID: c4c1b396-2d9b-58ca-9215-31871995bec6
 - Case: radar240:synthetic:ypai-speech:shared-001
 - URL: https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co
 - Role: Conversational Speech Contributor
-- Synthetic reference: SPEECH-SYNTH-REF-001
+- Synthetic employer reference: SPEECH-SYNTH-REF-001
 
-It requires reservation state receipt_verified, the exact official_receipt_recorded audit event, matching payload/evidence digests, the same fixture/UUID/case/URL across the three rows, exact reference and receipt marker, one successful POST marker in the persisted writer record, and ordered reservation/attempt/receipt/audit timestamps.
+It requires reservation state receipt_verified, exact official_receipt_recorded audit event, matching payload/evidence digests, the same fixture/UUID/case/URL across the three rows, exact employer reference and receipt marker, the one-POST writer invariant, and ordered reservation/attempt/receipt/audit timestamps.
 
-The audit row schema intentionally has no role_label; the consumer validates only the fields that the actual writer's audit table returns.
+The audit row schema intentionally has no role_label column. The consumer checks only columns the existing writer actually returns.
+
+## Actual writer-to-consumer integration
+
+The offline CI checks out the existing Chat 10 writer source at commit 6283cbd49407c80f1402def99062d43a395067a1. The integration test imports the existing TempFileSpeechLab class from test_speech_receipt_restart.py, not a copied writer.
+
+The test:
+1. Creates a temporary file-backed SQLite database using the existing Chat 10 test class.
+2. Uses the existing reserve() and record_receipt() methods with the exact synthetic fixture identity.
+3. Injects a constant synthetic evidence-verifier callback for this consumer-boundary test. It does not call HMAC sign/verify or rerun the Chat 10 HMAC harness.
+4. Calls the existing persisted_rows() method after the writer commits, obtaining the three rows from the temporary SQLite file.
+5. Passes that exact result directly to the Chat 8 consumer and verifies that the follow-up decision binds to the same UUID, case, URL and employer reference.
+
+The test confirms that the temporary database file exists and contains data during the readback. It does not rerun Chat 10's two-process restart, atomicity, HMAC or writer test suite. Those are separate existing Chat 10 checks.
+
+The integration is a real code-to-code boundary test against the pinned writer implementation, but the data remains synthetic and the temporary file is deleted after the test. It is not a production receipt or a durable production store.
 
 ## Gmail identity boundary
 
-The connected Gmail read_email contract supplies message ID, thread ID, from, body and timestamp. It does not supply a structured, authenticated sender identity cryptographically or otherwise verified by the connector and bound to those exact message fields.
+The connected Gmail read_email / batch_read_email contracts expose message ID, thread ID, from, recipients, subject, snippet, body, labels, timestamp, and optional attachment metadata. read_email can also return original raw MIME and raw base64url; reply_detail can return authoritative reply recipients.
+
+The schema does not expose a structured authenticated sender identity or message-bound DKIM/SPF/DMARC verification result. Raw MIME and reply_recipients are not, by themselves, an authenticated identity assertion.
 
 Consequently:
 
 - GmailConnectorIdentityAdapter always rejects with gmail_connector_has_no_message_bound_authenticated_identity.
-- A free-form from header, extra caller field, raw MIME text, or verified=true boolean cannot open the production path.
-- The consumer requires a typed identity result from a separately trusted adapter, bound to provider message ID, thread ID, sender, timestamp and body SHA-256.
-- The only positive adapter in this test is an explicit synthetic test double. It is not a Gmail authenticator, does not use HMAC, and does not authorize production.
+- A free-form From header, raw MIME text, extra caller field, or verified=true boolean cannot open the production route.
+- The consumer requires a typed identity result from a separately trusted adapter, bound to exact provider message ID, thread ID, sender address, received timestamp and body SHA-256.
+- The synthetic test adapter is only a test double. It is not a Gmail authenticator and cannot authorize production.
+- Adapter authentication may occur after the message's received timestamp; the received timestamp itself must match exactly. Authentication timestamps must be timezone-aware.
 
-The production Gmail route remains closed until a real adapter supplies message-bound authenticated identity.
+No Gmail mailbox search or message read was performed. The Gmail tool contract was inspected without opening user mail.
 
 ## Consumer behavior
 
 The consumer:
 1. Validates the exact persisted writer readback.
-2. Requests message identity from the configured adapter; missing/untrusted identity fails closed.
+2. Requests identity from the configured adapter; missing or untrusted identity fails closed.
 3. Uses only newly authored body text, excluding recognized quoted/forwarded/header sections.
-4. Requires exactly one explicit reference and exactly one known reply classification.
+4. Requires exactly one explicit employer reference and exactly one known reply classification.
 5. Requires the message reference to equal the persisted writer reference.
 6. Requires the reply timestamp to be later than the persisted receipt.
-7. Returns a read-only synthetic follow-up decision. It creates no rows, notifications, portal calls or external effects.
+7. Returns a read-only synthetic follow-up decision with production_followup_allowed=false.
 
-No HMAC implementation or HMAC test harness was copied or rerun. The consumer module contains no HMAC, SQLite, SQL writer or notification-outbox dependency.
+It creates no receipt rows, audit rows, follow-up rows, notifications, portal calls or external effects. The consumer module contains no HMAC, SQLite, SQL writer or notification-outbox dependency.
 
-## Readback fixture limitation
+## Exact CI execution
 
-REV240_CHAT10_PERSISTED_READBACK_SYNTHETIC.json is explicitly a **synthetic contract fixture**, not a captured live database row set. It pins the schema and identity values from Chat 10's writer contract and restart test. Chat 10's SQLite file is created in a temporary directory for its test and removed when that test finishes; no durable production receipt store or deployed readback endpoint is available to hand to this consumer in this round.
-
-Therefore this round proves that the consumer accepts/rejects the writer's exact readback contract. It does **not** claim to have consumed a real persisted receipt, a real application, or a real employer response. A future runtime handoff needs an authorized read-only adapter to the durable writer store.
-
-## Exact test execution
-
-GitHub Actions run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48555307555
+GitHub Actions run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48563051761
 
 - Workflow: REV240 persisted follow-up consumer (offline)
-- Commit: e64a78521bf6a7b74ff1bff5f019d55c25c83e7e
+- Tested consumer code commit: 4ac3b36543516bf1dbf5dc87c71f68818b2c1b26
+- Pinned writer source: 6283cbd49407c80f1402def99062d43a395067a1
 - Runner: Ubuntu 24.04
 - Python: 3.11.18
-- python -m py_compile rev240_persisted_followup_consumer.py test_rev240_persisted_followup_consumer.py — PASS
-- python -m unittest -v test_rev240_persisted_followup_consumer — PASS
+- py_compile: PASS
+- unittest consumer boundary: PASS
 
 Exact terminal summary:
 
-    Ran 29 tests in 0.006s
+    Ran 32 tests in 0.162s
 
     OK
 
-All 29 named consumer tests passed. They cover exact positive synthetic binding; missing Gmail adapter identity; caller-supplied identity fields/booleans; wrong adapter/provider/sender; message/thread/body-digest mismatch; authentication timestamp ordering; foreign, quoted, subject-only and ambiguous references; uncertain reply type; reply-before-receipt; wrong UUID/case/URL/reference; reservation not in receipt_verified; audit digest/time mismatch; exact writer row schema; and absence of HMAC/database-writer dependencies.
+The 32 tests cover the synthetic readback contract, actual file-backed Chat 10 persisted_rows() integration, exact UUID/case/URL/reference, audit and payload digest agreement, missing Gmail adapter identity, caller-supplied identity fields/booleans, wrong adapter/provider/sender, message/thread/received-time/body-digest binding, timezone-aware adapter timestamp, post-receipt authentication timing, foreign/quoted/subject-only/ambiguous references, uncertain reply classification, reply-before-receipt, invalid writer state, audit time/digest mismatch, exact writer schema, and no HMAC/database-writer dependency in the consumer.
 
-## Safety boundary
+## Production blockers and safety boundary
 
-- No mailbox search or read.
-- No portal access or submissions.
-- No production database or writer access.
-- No HMAC test harness rerun.
-- No receipt writer implementation or SQL writes.
-- No notification or follow-up persistence.
-- No deployment.
-- No permission changes.
-- main unchanged.
-- No global continuity checkpoints added.
+The following remain unresolved and intentionally closed:
 
-**Remaining blockers for real follow-up:** (1) a durable, authorized read-only handoff from the writer's persisted store; and (2) a trusted Gmail adapter that returns authenticated sender identity bound to the exact provider message. Until both exist, production follow-up stays disabled.
+1. **Durable writer handoff:** Chat 10's file-backed writer is currently a temporary test lab; its file is removed after tests. No authorized durable production receipt store or read-only runtime adapter was supplied.
+2. **Authenticated Gmail identity:** the connected Gmail message contract does not provide a structured sender-authentication result bound to the exact message. Until a trusted adapter supplies that evidence, production follow-up remains disabled.
+
+No mailbox search/read, portal access, submissions, production database access, production writer access, HMAC harness rerun, notification creation, deployment, permission change, main change, or global continuity checkpoint was performed.
