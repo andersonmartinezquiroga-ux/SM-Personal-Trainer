@@ -326,11 +326,14 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
             ("application_url", "https://example.invalid/apply"),
             ("role_label", "Another role"),
             ("receipt_origin", "site_confirmation"),
-            ("gmail_message_id", "ffeeddccbbaa0099"),
             ("employer_reference", "different reference"),
         ):
             with self.subTest(key=key):
                 self.blocked("receipt_row_mismatch_" + key, row=receipt_row(**{key: value}))
+        self.blocked(
+            "gmail_message_id_binding_mismatch",
+            row=receipt_row(gmail_message_id="ffeeddccbbaa0099"),
+        )
 
     def test_recorded_at_cannot_precede_received_at(self):
         self.blocked(
