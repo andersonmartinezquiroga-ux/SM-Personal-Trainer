@@ -228,6 +228,49 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertTrue(replay["replayed"])
         self.assertEqual(counts(), (1, 1, 1))
 
+    def test_migration_rejects_same_named_wrong_site_reference_index(self):
+        with connect() as conn:
+            conn.execute(
+                "DROP INDEX sjm_ops.official_application_receipts_v1_site_reference_uq"
+            )
+            conn.execute(
+                """CREATE UNIQUE INDEX official_application_receipts_v1_site_reference_uq
+                   ON sjm_ops.official_application_receipts_v1 (role_label)"""
+            )
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_incompatible_site_reference_index",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            wrong_definition = conn.execute("""
+                SELECT pg_catalog.pg_get_indexdef(
+                  'sjm_ops.official_application_receipts_v1_site_reference_uq'::regclass
+                )
+            """).fetchone()[0]
+            self.assertIn("(role_label)", wrong_definition)
+            conn.execute(
+                "DROP INDEX sjm_ops.official_application_receipts_v1_site_reference_uq"
+            )
+
+        # Repair only the deliberately malformed synthetic fixture and prove
+        # the exact migration can then complete.
+        with connect() as conn:
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        with connect() as conn:
+            correct_definition = conn.execute("""
+                SELECT pg_catalog.pg_get_indexdef(
+                  'sjm_ops.official_application_receipts_v1_site_reference_uq'::regclass
+                )
+            """).fetchone()[0]
+        self.assertIn("(employer_reference)", correct_definition)
+        self.assertIn("WHERE", correct_definition)
+        self.assertIn("site_confirmation", correct_definition)
+
     def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
         received = datetime.now(timezone.utc) - timedelta(days=2)
         with connect() as conn:
