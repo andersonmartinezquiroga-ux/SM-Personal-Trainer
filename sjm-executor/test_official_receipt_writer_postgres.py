@@ -261,5 +261,101 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
             ).fetchone()[0])
 
 
+
+    def test_exact_receipt_and_audit_readback_from_new_connection(self):
+        payload = make_payload()
+        result = call_writer(payload)
+        self.assertTrue(result["recorded"])
+        # call_writer has closed its connection before these independent reads.
+        with connect() as conn:
+            receipt = conn.execute("""
+              SELECT application_url, case_key, role_label, receipt_origin,
+                     employer_reference, received_at
+              FROM sjm_ops.official_application_receipts_v1
+              WHERE case_key=%s AND application_url=%s
+            """, (CASE, URL)).fetchone()
+            evidence = conn.execute("""
+              SELECT claim_id, case_key, application_url, role_label, receipt_origin,
+                     employer_reference, employer_reference_line, attempt_started_at,
+                     received_at, portal_response_url, portal_response_method,
+                     portal_page_url, portal_page_origin, portal_http_status,
+                     outgoing_post_count, receipt_marker, confirmation_text,
+                     receipt_evidence_sha256, payload_sha256, recorded_at
+              FROM sjm_ops.official_application_receipt_evidence_v1
+              WHERE claim_id=%s AND case_key=%s AND application_url=%s
+            """, (payload["claim_id"], CASE, URL)).fetchone()
+            claim_state = conn.execute("""
+              SELECT state FROM sjm_ops.application_submission_claims_v1
+              WHERE claim_id=%s AND case_key=%s AND application_url=%s
+            """, (payload["claim_id"], CASE, URL)).fetchone()
+        self.assertIsNotNone(receipt)
+        self.assertIsNotNone(evidence)
+        self.assertIsNotNone(claim_state)
+        self.assertEqual(receipt[:5], (URL, CASE, ROLE, "site_confirmation", REF))
+        self.assertEqual(receipt[5], datetime.fromisoformat(payload["received_at"]))
+        self.assertEqual(str(evidence[0]), payload["claim_id"])
+        self.assertEqual(evidence[1:18], (
+            CASE, URL, ROLE, "site_confirmation", REF,
+            payload["employer_reference_line"],
+            datetime.fromisoformat(payload["attempt_started_at"]),
+            datetime.fromisoformat(payload["received_at"]),
+            ENDPOINT, "POST", PAGE, "https://freelancer.ypai.ai",
+            200, 1, "Application received",
+            "Thank you for applying for " + ROLE + ".",
+            payload["receipt_evidence_sha256"],
+        ))
+        self.assertEqual(evidence[18], payload["payload_sha256"])
+        self.assertGreaterEqual(evidence[19], datetime.fromisoformat(payload["received_at"]))
+        self.assertEqual(claim_state[0], "receipt_verified")
+
+    def test_uuid_reserved_to_another_expediente_cannot_be_rebound(self):
+        other_case = CASE + ":synthetic-other"
+        other_url = "https://freelancer.ypai.ai/jobs/openings/other-synthetic"
+        other_claim = "00000000-0000-4000-8000-000000000999"
+        with connect() as conn:
+            conn.execute(
+                "INSERT INTO sjm_ops.cases(case_key, source_url, status) VALUES (%s,%s,'application_sent')",
+                (other_case, other_url),
+            )
+            conn.execute(
+                """INSERT INTO sjm_ops.application_submission_claims_v1
+                   (case_key, application_url, claim_id, claimed_at, state)
+                   VALUES (%s,%s,%s,%s,'reserved')""",
+                (other_case, other_url, other_claim, datetime.now(timezone.utc) - timedelta(minutes=1)),
+            )
+        result = call_writer(make_payload(claim_id=other_claim))
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "exact_reserved_claim_not_found")
+        self.assertEqual(counts(), (0, 0, 0))
+
+    def test_reference_owned_by_another_expediente_is_rejected(self):
+        other_case = CASE + ":synthetic-reference-owner"
+        other_url = "https://freelancer.ypai.ai/jobs/openings/other-reference-owner"
+        other_claim = "00000000-0000-4000-8000-000000000998"
+        other_reference = "YPAI-CI-SYNTH-OTHER-5678"
+        with connect() as conn:
+            conn.execute(
+                "INSERT INTO sjm_ops.cases(case_key, source_url, status) VALUES (%s,%s,'application_sent')",
+                (other_case, other_url),
+            )
+            conn.execute(
+                """INSERT INTO sjm_ops.application_submission_claims_v1
+                   (case_key, application_url, claim_id, claimed_at, state)
+                   VALUES (%s,%s,%s,%s,'reserved')""",
+                (other_case, other_url, other_claim, datetime.now(timezone.utc) - timedelta(minutes=1)),
+            )
+            conn.execute(
+                """INSERT INTO sjm_ops.official_application_receipts_v1
+                   (application_url, case_key, role_label, receipt_origin,
+                    gmail_message_id, employer_reference, received_at)
+                   VALUES (%s,%s,%s,'site_confirmation',NULL,%s,%s)""",
+                (other_url, other_case, "Synthetic Other Role", other_reference,
+                 datetime.now(timezone.utc) - timedelta(minutes=1)),
+            )
+        result = call_writer(make_payload(reference=other_reference))
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "employer_reference_bound_to_another_case")
+        self.assertEqual(counts(), (1, 0, 0))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
