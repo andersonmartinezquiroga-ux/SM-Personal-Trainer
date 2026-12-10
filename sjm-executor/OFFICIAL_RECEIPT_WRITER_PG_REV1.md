@@ -130,3 +130,34 @@ The new preflight SQL was executed against the disposable PostgreSQL fixture, no
 - Result: 15 offline adapter/API tests, 17 PostgreSQL 16 writer tests, preflight test, and compile step all passed.
 
 This only validates the preflight's syntax and behavior against the disposable CI schema. It does not establish production schema compatibility or prove that the Vault secret exists in the active project.
+
+
+## Deepened compatibility bank — 2026-12-10
+
+The read-only preflight now has a stronger acceptance test and runs as two distinct principals on disposable PostgreSQL:
+
+1. sjm_preflight_reader receives only schema USAGE and table SELECT. Its session default is transaction_read_only=on. It cannot execute the writer, create objects, or insert/update/delete evidence. Because RLS hides rows from this role, the duplicate-index check explicitly reports UNKNOWN rather than a misleading zero.
+2. The disposable CI superuser runs the same script in a read-only transaction. Only this RLS-bypassing pass computes aggregate duplicate-group counts; the fixture reports zero for all three unique-index preconditions. No row values are returned.
+
+The acceptance test now asserts:
+- All 38 required columns have the expected PostgreSQL types.
+- All five required indexes exist, are unique and valid; the site-reference index is partial.
+- All three evidence constraints exist and are validated.
+- RLS remains enabled on claims, receipt summaries and evidence.
+- Both append-only triggers exist and are enabled.
+- The RPC remains SECURITY DEFINER with an empty search_path.
+- The RPC owner has the schema/table/Vault capabilities needed by the writer and bypasses RLS.
+- Required roles exist; service_role has RPC EXECUTE while anon, authenticated and the preflight reader do not.
+- The read-only preflight leaves all fixture row counts unchanged and emits only a boolean for Vault-secret presence.
+
+The test also normalizes PostgreSQL timestamptz readback to datetime instants, avoiding a false failure caused by PostgreSQL trimming trailing fractional zeroes.
+
+Latest passing CI:
+- Commit: 9be2f4ce1b5f1574eb8aa50b17fbfd629c768021
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48594159445
+- 15 offline adapter/API tests passed.
+- 17 PostgreSQL 16 tests passed.
+- 1 restricted/read-only compatibility preflight test passed.
+- Python compilation passed.
+
+Important boundary: this is a stronger acceptance bank against the disposable CI schema, not a production Supabase schema inspection. The real schema, real duplicate counts, production RPC owner and actual Vault-secret presence remain unverified. No production connection, migration, deployment, portal, submission, permission change or main-branch write was performed.
