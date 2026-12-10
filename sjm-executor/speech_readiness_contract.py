@@ -64,7 +64,7 @@ def validate_speech_readiness_envelope(envelope: object) -> dict:
     """Validate the proposed server envelope around the existing read-only core.
 
     Required envelope:
-      contract, source_function, read_only=True,
+      contract, source_function, authorized=True, read_only=True,
       reservation_performed=False, external_submission=False,
       readiness=<exact core result>
 
@@ -77,6 +77,8 @@ def validate_speech_readiness_envelope(envelope: object) -> dict:
         return _blocked("contract_mismatch")
     if envelope.get("source_function") != SOURCE_FUNCTION:
         return _blocked("source_function_mismatch")
+    if envelope.get("authorized") is not True:
+        return _blocked("executor_not_authorized")
     if envelope.get("read_only") is not True:
         return _blocked("read_only_not_verified")
     if envelope.get("reservation_performed") is not False:

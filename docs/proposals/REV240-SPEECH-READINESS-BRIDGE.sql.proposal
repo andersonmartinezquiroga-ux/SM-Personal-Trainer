@@ -1,0 +1,137 @@
+-- PROPOSAL ONLY — NOT A MIGRATION. DO NOT APPLY.
+-- Requires a separate security review and explicit authorization.
+-- This proposal mirrors the inspected Motion bridge's server-secret pattern,
+-- but it is Speech-specific and calls ONLY the read-only Speech readiness core.
+-- It does not call the Speech claim core, write a claim, or submit a form.
+
+CREATE OR REPLACE FUNCTION sjm_ops.c360_speech_readiness_for_executor_v1(
+    p_secret text,
+    p_identity_digest text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    expected text;
+    readiness jsonb;
+BEGIN
+    IF p_secret IS NULL
+       OR pg_catalog.length(p_secret) < 25
+       OR pg_catalog.length(p_secret) > 512 THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'contract', 'SJM-REV240-SPEECH-READINESS/1',
+            'source_function', 'sjm_ops.radar_ypai_speech_readiness_core_v1',
+            'authorized', false,
+            'read_only', true,
+            'reservation_performed', false,
+            'external_submission', false,
+            'readiness', NULL,
+            'reason', 'unauthorized_executor'
+        );
+    END IF;
+
+    SELECT decrypted_secret
+      INTO expected
+      FROM vault.decrypted_secrets
+     WHERE name = 'sjm_ypai_submit_token_20261017'
+     LIMIT 1;
+
+    IF expected IS NULL
+       OR pg_catalog.length(expected) < 25
+       OR pg_catalog.sha256(pg_catalog.convert_to(expected, 'UTF8'))
+          <> pg_catalog.sha256(pg_catalog.convert_to(p_secret, 'UTF8')) THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'contract', 'SJM-REV240-SPEECH-READINESS/1',
+            'source_function', 'sjm_ops.radar_ypai_speech_readiness_core_v1',
+            'authorized', false,
+            'read_only', true,
+            'reservation_performed', false,
+            'external_submission', false,
+            'readiness', NULL,
+            'reason', 'unauthorized_executor'
+        );
+    END IF;
+
+    IF p_identity_digest IS NULL
+       OR p_identity_digest !~ '^[a-f0-9]{64}$' THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'contract', 'SJM-REV240-SPEECH-READINESS/1',
+            'source_function', 'sjm_ops.radar_ypai_speech_readiness_core_v1',
+            'authorized', false,
+            'read_only', true,
+            'reservation_performed', false,
+            'external_submission', false,
+            'readiness', NULL,
+            'reason', 'identity_digest_invalid'
+        );
+    END IF;
+
+    readiness :=
+        sjm_ops.radar_ypai_speech_readiness_core_v1(p_identity_digest);
+
+    IF readiness IS NULL OR pg_catalog.jsonb_typeof(readiness) <> 'object' THEN
+        RETURN pg_catalog.jsonb_build_object(
+            'contract', 'SJM-REV240-SPEECH-READINESS/1',
+            'source_function', 'sjm_ops.radar_ypai_speech_readiness_core_v1',
+            'authorized', true,
+            'read_only', true,
+            'reservation_performed', false,
+            'external_submission', false,
+            'readiness', NULL,
+            'reason', 'readiness_core_result_invalid'
+        );
+    END IF;
+
+    RETURN pg_catalog.jsonb_build_object(
+        'contract', 'SJM-REV240-SPEECH-READINESS/1',
+        'source_function', 'sjm_ops.radar_ypai_speech_readiness_core_v1',
+        'authorized', true,
+        'read_only', true,
+        'reservation_performed', false,
+        'external_submission', false,
+        'claim_allowed', false,
+        'submit_allowed', false,
+        'readiness', readiness
+    );
+END;
+$function$;
+
+-- The migration executor must own these functions as postgres, matching the
+-- inspected Motion pattern. These statements are proposed only.
+ALTER FUNCTION sjm_ops.c360_speech_readiness_for_executor_v1(text, text)
+    OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION sjm_ops.c360_speech_readiness_for_executor_v1(text, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION sjm_ops.c360_speech_readiness_for_executor_v1(text, text)
+    TO service_role;
+
+CREATE OR REPLACE FUNCTION public.sjm_c360_speech_readiness_bridge_v1(
+    p_secret text,
+    p_identity_digest text
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+    SELECT sjm_ops.c360_speech_readiness_for_executor_v1(
+        p_secret,
+        p_identity_digest
+    )
+$function$;
+
+ALTER FUNCTION public.sjm_c360_speech_readiness_bridge_v1(text, text)
+    OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_speech_readiness_bridge_v1(text, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_speech_readiness_bridge_v1(text, text)
+    TO service_role;
+
+-- Explicit non-goals: no claim function, no INSERT/UPDATE/DELETE, no
+-- generic allowlist edits, no consent writes, no receipt-writer calls.

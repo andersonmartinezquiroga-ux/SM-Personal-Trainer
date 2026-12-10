@@ -41,6 +41,7 @@ def valid_envelope():
     return {
         "contract": CONTRACT,
         "source_function": SOURCE_FUNCTION,
+        "authorized": True,
         "read_only": True,
         "reservation_performed": False,
         "external_submission": False,
@@ -101,6 +102,21 @@ class SpeechReadinessContractTests(unittest.TestCase):
         envelope = valid_envelope()
         envelope["source_function"] = "sjm_ops.radar_ypai_speech_claim_core_v1"
         self.assert_denied(envelope, "source_function_mismatch")
+
+    def test_unauthorized_executor_is_denied(self):
+        envelope = valid_envelope()
+        envelope["authorized"] = False
+        self.assert_denied(envelope, "executor_not_authorized")
+
+    def test_missing_executor_authorization_is_denied(self):
+        envelope = valid_envelope()
+        del envelope["authorized"]
+        self.assert_denied(envelope, "executor_not_authorized")
+
+    def test_string_true_is_not_executor_authorization(self):
+        envelope = valid_envelope()
+        envelope["authorized"] = "true"
+        self.assert_denied(envelope, "executor_not_authorized")
 
     def test_non_read_only_envelope_is_denied(self):
         envelope = valid_envelope()

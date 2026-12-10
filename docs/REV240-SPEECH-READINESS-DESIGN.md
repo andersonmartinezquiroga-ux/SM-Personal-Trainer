@@ -46,6 +46,7 @@ The server wrapper must pin the case key and URL itself, validate the digest sha
 {
   "contract": "SJM-REV240-SPEECH-READINESS/1",
   "source_function": "sjm_ops.radar_ypai_speech_readiness_core_v1",
+  "authorized": true,
   "read_only": true,
   "reservation_performed": false,
   "external_submission": false,
@@ -61,10 +62,27 @@ The server wrapper must pin the case key and URL itself, validate the digest sha
 
 The sample `readiness` object is abbreviated; the bridge must return every boolean field required by the validator. A positive validator result means only `preflight_passed_no_reservation`. It never permits a claim or submit. The separate claim core is not called.
 
+
+## Server-to-server wrapper proposal (not applied)
+
+The inspected Motion implementation uses a STABLE SECURITY DEFINER private function to validate the existing Vault-backed server secret, then an exposed SECURITY INVOKER RPC wrapper. The Speech proposal mirrors that pattern without granting service_role direct access to the existing Speech core.
+
+- Private helper: sjm_ops.c360_speech_readiness_for_executor_v1(text,text).
+- Public RPC: public.sjm_c360_speech_readiness_bridge_v1(text,text).
+- The helper checks the existing Vault secret by SHA-256 comparison and requires a lowercase 64-character identity digest.
+- It calls only sjm_ops.radar_ypai_speech_readiness_core_v1(p_identity_digest).
+- The response includes authorized=true only after server-secret validation; the Python consumer now fails closed if authorized is absent or not the literal boolean true.
+- The public RPC and private helper are proposed for service_role only. No access is granted to anon or authenticated.
+- The proposal contains no claim call, DML, receipt-writer call, browser call, or submission.
+
+The exact SQL is stored at docs/proposals/REV240-SPEECH-READINESS-BRIDGE.sql.proposal. It is not under a migration directory, is not applied, and is not deployable through the current branch's workflow. The two service_role grants are proposed ACL changes and require separate authorization/security review. The current production ACL remains unchanged.
+
+The static tests inspect this proposal's security properties only. They do not execute it against PostgreSQL or prove Vault/function behavior.
+
 ## Explicit blockers before production wiring
 
-- A callable, narrowly scoped server-to-server wrapper does not currently exist.
-- The private core's current ACL does not permit `service_role` execution. Resolving this requires a deliberate database/API permission review; this change does not make it.
+- A callable, narrowly scoped server-to-server wrapper does not currently exist; only an un-applied SQL proposal exists.
+- The private core's current ACL does not permit `service_role` execution. The proposal avoids granting direct core access but would introduce two narrowly scoped `service_role` grants; those ACL changes require explicit security approval and have not been made.
 - Preserve the Speech-specific consent scope already encoded in the core: `submit_application` plus `accept_application_privacy`; do not substitute `accept_contributor_terms` from the unrelated generic gate.
 - A Speech-specific executor path has not been implemented; the existing Motion runner intentionally rejects the Speech slug.
 - Preserve the exact production case/URL binding, zero-cost check, current form/identity review, hold/pause, duplicate checks, and fail-closed behavior.
@@ -73,6 +91,6 @@ The sample `readiness` object is abbreviated; the bridge must return every boole
 
 ## Verification scope
 
-`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, read-only envelope assertions, and fail-closed behavior. `test_submit_ypai.py` additionally verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. CI does **not** execute the Supabase core or prove the database returns a positive result.
+`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, read-only envelope assertions, and fail-closed behavior. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI does **not** execute the Supabase core, proposal SQL, or Vault.
 
 No Supabase changes, grants, allowlist changes, receipt-writer changes, browser/portal requests, submissions, or deployments are part of this design.

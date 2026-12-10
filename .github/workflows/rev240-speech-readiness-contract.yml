@@ -8,6 +8,8 @@ on:
       - sjm-executor/test_speech_readiness_contract.py
       - sjm-executor/submit_ypai.py
       - sjm-executor/test_submit_ypai.py
+      - sjm-executor/test_speech_bridge_proposal.py
+      - docs/proposals/REV240-SPEECH-READINESS-BRIDGE.sql.proposal
       - sjm-executor/requirements.txt
       - docs/REV240-SPEECH-READINESS-DESIGN.md
       - .github/workflows/rev240-speech-readiness-contract.yml
@@ -27,6 +29,6 @@ jobs:
       - name: Compile and run read-only contract plus executor isolation tests
         run: |
           set -euo pipefail
-          python -m py_compile sjm-executor/speech_readiness_contract.py sjm-executor/test_speech_readiness_contract.py sjm-executor/submit_ypai.py sjm-executor/test_submit_ypai.py
+          python -m py_compile sjm-executor/speech_readiness_contract.py sjm-executor/test_speech_readiness_contract.py sjm-executor/submit_ypai.py sjm-executor/test_submit_ypai.py sjm-executor/test_speech_bridge_proposal.py
           cd sjm-executor
-          python -m unittest -v test_speech_readiness_contract test_submit_ypai
+          python -m unittest -v test_speech_readiness_contract test_submit_ypai test_speech_bridge_proposal
