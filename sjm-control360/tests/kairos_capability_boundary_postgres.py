@@ -532,6 +532,53 @@ def create_fixture(c):
       $function$
     """)
     c.execute("""
+      CREATE FUNCTION public.sjm_mando18(t text,n integer)
+      RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+      AS $function$
+      BEGIN
+        IF t NOT IN ('leer','siga','pendientes','seguimiento','depurar','reparar','buscar')
+           OR n IS NULL OR n NOT BETWEEN 0 AND 18 THEN
+          RAISE EXCEPTION 'Orden global no válida' USING ERRCODE='22023';
+        END IF;
+        IF t='siga' THEN
+          IF NOT sjm_ops.kairos_authorize_v1('control.siga',NULL) THEN
+            RAISE EXCEPTION 'SIGA reservado al propietario' USING ERRCODE='42501';
+          END IF;
+        ELSIF NOT sjm_ops.kairos_authorize_v1('dashboard.read',NULL) THEN
+          RAISE EXCEPTION 'MANDO global reservado al propietario' USING ERRCODE='42501';
+        END IF;
+        RETURN pg_catalog.jsonb_build_object(
+          'scope','legacy_global_owner','radar',n,'fanout_all_radars',(n=0),
+          'dispatched',false
+        );
+      END;
+      $function$
+    """)
+    c.execute("""
+      CREATE FUNCTION public.sjm_mando18_v2(t text,n integer)
+      RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+      AS $function$
+      DECLARE v jsonb;
+      BEGIN
+        v:=public.sjm_mando18('leer',0);
+        RETURN v||pg_catalog.jsonb_build_object('global_queue',true);
+      END;
+      $function$
+    """)
+    c.execute("""
+      CREATE FUNCTION public.sjm_kairos_owner_siga_v1(p_command text)
+      RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+      AS $function$
+      BEGIN
+        IF p_command NOT IN ('SIGA','CONTROL SIGA','SIGA TODOS')
+           OR NOT sjm_ops.kairos_authorize_v1('control.siga',NULL) THEN
+          RAISE EXCEPTION 'SIGA reservado al propietario' USING ERRCODE='42501';
+        END IF;
+        RETURN pg_catalog.jsonb_build_object('ok',true,'external_submission_verified',false);
+      END;
+      $function$
+    """)
+    c.execute("""
       CREATE FUNCTION public.sjm_c360_mobile_read_v1()
       RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
       AS $function$
@@ -569,7 +616,10 @@ def create_fixture(c):
       ("public.sjm_kairos_queue_request_v1(smallint,text)",),
       ("public.sjm_kairos_queue_review_v1(uuid,text)",),
       ("public.sjm_kairos_access_admin_v1(uuid,text,smallint,text)",),
+      ("public.sjm_mando18(text,integer)",),
+      ("public.sjm_mando18_v2(text,integer)",),
       ("public.sjm_mando18_v3(text,smallint)",),
+      ("public.sjm_kairos_owner_siga_v1(text)",),
       ("public.sjm_c360_mobile_read_v1()",),
       ("public.sjm_kairos_owner_panel_snapshot_v1()",),
     ]
@@ -722,6 +772,20 @@ try:
     check("system owner retains each explicit global control capability",
           all(owner_commands),dict(zip(global_commands,owner_commands)))
 
+    legacy_owner=call_as("owner","SELECT public.sjm_mando18('leer',0)")
+    legacy_v2=call_as("owner","SELECT public.sjm_mando18_v2('leer',0)")
+    check("legacy MANDO18 and v2 global queue endpoints remain owner-only",
+          expect_denied("alerts","SELECT public.sjm_mando18('leer',0)")
+          and expect_denied("radar_operator","SELECT public.sjm_mando18('buscar',0)")
+          and expect_denied("radar_operator","SELECT public.sjm_mando18_v2('leer',0)")
+          and legacy_owner["fanout_all_radars"] is True
+          and legacy_v2["global_queue"] is True,
+          {"legacy":legacy_owner,"v2":legacy_v2})
+    check("separate owner SIGA endpoint rejects limited profiles",
+          expect_denied("alerts","SELECT public.sjm_kairos_owner_siga_v1('SIGA')")
+          and expect_denied("radar_operator","SELECT public.sjm_kairos_owner_siga_v1('SIGA')")
+          and call_as("owner","SELECT public.sjm_kairos_owner_siga_v1('SIGA')")["ok"] is True)
+
     check("mobile global dashboard is owner-only",
           expect_denied("alerts","SELECT public.sjm_c360_mobile_read_v1()")
           and call_as("owner","SELECT public.sjm_c360_mobile_read_v1()")["readOnly"] is True)
@@ -769,8 +833,33 @@ try:
           revoked["changed_count"]==2
           and expect_denied("none","SELECT public.sjm_kairos_alerts_read_v2(NULL)"),
           revoked)
+
+    radar_profile=call_as("owner",
+        "SELECT public.sjm_kairos_access_admin_v1(%s,'radar_operator',7::smallint,'grant')",
+        (USERS["none"],))
+    radar_profile_access=call_as("none","SELECT public.sjm_kairos_radar_read_v1(7::smallint)")
+    radar_profile_request=call_as("none",
+        "SELECT public.sjm_kairos_queue_request_v1(7::smallint,'depurar')")
+    check("owner can delegate a radar_operator profile with exact radar scope",
+          radar_profile["changed_count"]==3
+          and len(radar_profile_access)==1
+          and radar_profile_request["dispatched"] is False,
+          {"grant":radar_profile,"request":radar_profile_request})
+    check("delegated radar_operator still cannot access global control",
+          expect_denied("none","SELECT public.sjm_mando18_v3('pausar',NULL)")
+          and expect_denied("none","SELECT public.sjm_mando18('buscar',0)"))
+
+    radar_revoke=call_as("owner",
+        "SELECT public.sjm_kairos_access_admin_v1(%s,'radar_operator',7::smallint,'revoke')",
+        (USERS["none"],))
+    check("radar-scoped revocation removes read and request access immediately",
+          radar_revoke["changed_count"]==3
+          and expect_denied("none","SELECT public.sjm_kairos_radar_read_v1(7::smallint)")
+          and expect_denied("none","SELECT public.sjm_kairos_queue_request_v1(7::smallint,'buscar')"),
+          radar_revoke)
+
     audit_count=conn.execute("SELECT count(*) AS n FROM sjm_ops.kairos_access_audit_v1").fetchone()["n"]
-    check("grant and revoke both leave private audit records",audit_count==2,audit_count)
+    check("grant and revoke both leave private audit records",audit_count==4,audit_count)
 
     # Revoked, expired, unconfirmed and stale sessions fail closed.
     check("expired capability is denied",
