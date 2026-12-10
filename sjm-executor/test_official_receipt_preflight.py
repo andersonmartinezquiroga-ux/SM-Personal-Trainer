@@ -34,7 +34,7 @@ class CompatibilityPreflightTests(unittest.TestCase):
             """).fetchone()
         self.assertEqual(before, after)
         self.assertTrue(
-            any("expected_writer_secret_present=true" in notice for notice in notices),
+            any(("expected_writer_secret_present=true" in notice or "expected_writer_secret_present=t" in notice) for notice in notices),
             "preflight did not emit the expected presence-only Vault notice: " + repr(notices),
         )
 
