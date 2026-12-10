@@ -68,7 +68,7 @@ class Lab:
                               (event_id,)).fetchone()
         if row is None:
             return {"linked": False, "reason": "trusted_reply_producer_unavailable"}
-        # No trusted producer/attestation implementation exists; remain fail-closed.
+        # This legacy candidate stub is not wired to the structured producer; remain fail-closed.
         return {"linked": False, "reason": "producer_attestation_contract_not_implemented"}
 
     def counts(self):
