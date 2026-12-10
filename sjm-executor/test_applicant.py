@@ -2,6 +2,12 @@
 import unittest
 from applicant import checked_url,inspect,is_security_challenge_title,is_source_access_blocked_title,is_safe_readonly_asset,is_safe_public_ashby_query,lever_required_resume_visible,checked_browser_location
 import json
+from playwright.sync_api import sync_playwright
+from applicant import (
+    run_ypai_speech_offline_diagnostic,
+    verify_ypai_speech_form_state,
+    validate_ypai_speech_form,
+)
 
 class SecurityTests(unittest.TestCase):
     def test_three_registered_instructor_pages_readonly(self):
@@ -466,3 +472,135 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_url("https://jobs.ashbyhq.com/other/path")
 if __name__=="__main__":unittest.main()
+
+
+class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
+    URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
+
+    BASE_HTML = """<!doctype html>
+    <html><head><title>Conversational Speech Contributor, Colombia | YPAI Jobs</title></head>
+    <body>
+      <button type="button" id="apply">Apply now</button>
+      <form id="application" hidden>
+        <label>Full name <input name="name" type="text" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label><input name="consent" type="checkbox" required>
+          I consent to YPAI processing my application for this role</label>
+        <label>CV (optional) <input name="cv" type="file" accept=".pdf,.doc,.docx"></label>
+        <button type="submit">Submit application</button>
+      </form>
+      <script>
+        document.getElementById("apply").addEventListener("click", () => {
+          document.getElementById("application").hidden = false;
+        });
+      </script>
+    </body></html>"""
+
+    def _open_simulated_page(self, browser, html=None):
+        context = browser.new_context()
+        page = context.new_page()
+        page.route("**/*", lambda route: route.fulfill(
+            status=200, content_type="text/html",
+            body=html if html is not None else self.BASE_HTML
+        ) if route.request.url == self.URL else route.abort())
+        page.goto(self.URL, wait_until="domcontentloaded")
+        return context, page
+
+    def test_exact_ypai_form_without_country_stops_before_consent_or_submit(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            context, page = self._open_simulated_page(browser)
+            try:
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                self.assertTrue(result["offline"])
+                self.assertEqual(page.url, self.URL)
+                self.assertEqual(result["required_fields"], ["name", "email", "consent"])
+                self.assertFalse(result["country_required"])
+                self.assertTrue(result["cv_optional"])
+                self.assertEqual(result["verified_fields"], ["name", "email"])
+                self.assertEqual(result["stop_reason"], "owner_consent_required")
+                self.assertFalse(result["consent_touched"])
+                self.assertFalse(result["submit_clicked"])
+                self.assertFalse(result["external_submission"])
+                self.assertFalse(page.locator("input[name=consent]").is_checked())
+            finally:
+                context.close()
+                browser.close()
+
+    def test_stops_if_required_fields_change_during_simulation(self):
+        html = self.BASE_HTML.replace(
+            "</script>",
+            """document.querySelector('input[name=email]').addEventListener('input', () => {
+              if (!document.querySelector('input[name=phone]')) {
+                const phone = document.createElement('input');
+                phone.name = 'phone'; phone.type = 'tel'; phone.required = true;
+                document.getElementById('application').appendChild(phone);
+              }
+            });</script>"""
+        )
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            context, page = self._open_simulated_page(browser, html)
+            try:
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                self.assertEqual(result["verified_fields"], ["name"])
+                self.assertEqual(result["stop_reason"], "form_fields_changed")
+                self.assertFalse(result["submit_clicked"])
+                self.assertFalse(result["external_submission"])
+            finally:
+                context.close()
+                browser.close()
+
+    def test_stops_on_login_session(self):
+        html = self.BASE_HTML.replace(
+            '<button type="button" id="apply">Apply now</button>',
+            '<input type="password" name="password" autocomplete="current-password">'
+        )
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            context, page = self._open_simulated_page(browser, html)
+            try:
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                self.assertEqual(result["stop_reason"], "personal_session_required")
+                self.assertEqual(result["verified_fields"], [])
+                self.assertFalse(result["submit_clicked"])
+            finally:
+                context.close()
+                browser.close()
+
+    def test_stops_on_human_challenge(self):
+        html = self.BASE_HTML.replace(
+            "<title>Conversational Speech Contributor, Colombia | YPAI Jobs</title>",
+            "<title>Verify you are human</title>"
+        )
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            context, page = self._open_simulated_page(browser, html)
+            try:
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                self.assertEqual(result["stop_reason"], "human_challenge_required")
+                self.assertEqual(result["verified_fields"], [])
+                self.assertFalse(result["submit_clicked"])
+            finally:
+                context.close()
+                browser.close()
+
+    def test_rejects_wrong_url_and_required_schema(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            context, page = self._open_simulated_page(browser)
+            try:
+                result = run_ypai_speech_offline_diagnostic(
+                    page, context, "https://freelancer.ypai.ai/jobs/openings/other-role"
+                )
+                self.assertEqual(result["stop_reason"], "wrong_registered_form_url")
+                page.locator("#apply").click()
+                page.locator("#application").locator("input[name=email]").evaluate(
+                    "(el) => { el.name='phone'; el.type='tel'; }"
+                )
+                self.assertEqual(validate_ypai_speech_form(page.locator("#application")),
+                                 ("required_field_schema_changed", ["name", "consent", "phone"]))
+            finally:
+                context.close()
+                browser.close()
+
