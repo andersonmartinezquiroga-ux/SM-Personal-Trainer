@@ -8,16 +8,16 @@
 
 ## 1. Current verified baseline
 
-Read-only Supabase snapshot captured on 2026-12-10 at 18:58 UTC:
+Latest read-only Supabase snapshot captured on 2026-12-10 at **19:17 UTC**:
 
 - PostgreSQL 17.11; `session_user=current_user=postgres`; transaction read-only.
 - Both selectors are owned by `postgres`, SECURITY INVOKER, with empty `search_path`, and ACL `{postgres=X/postgres}`.
 - Current selector definition MD5 fingerprints:
   - `radar_mundial_operational_batch_v2(text)`: `e8c2149b118b3f00220ce830fa909447`
   - `radar_mundial_relevo_lote_v1(text)`: `e8c877b631ecdc460dbb9f702afc40a5`
-- Latest continuity checkpoint: revision **539**; no `america_exclusive_assignment_v1` key.
+- Latest continuity checkpoint: revision **548**; no `america_exclusive_assignment_v1` key.
 - Candidate table, helper and guard function were absent at this inspection.
-- Cron 13 (15-minute orchestrator) and cron 27 (30-minute America handoff) run as `postgres`. No cron schedule changes are part of this procedure.
+- Cron 13 (15-minute orchestrator) and cron 27 (30-minute America handoff) run as `postgres`; both are active and their last three recorded executions succeeded. Latest successful runs were 19:15 UTC (job 13) and 19:00 UTC (job 27). No cron schedule changes are part of this procedure.
 
 Candidate file identity at the latest completed rehearsal:
 

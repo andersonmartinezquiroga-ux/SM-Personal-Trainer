@@ -104,6 +104,16 @@ Verified:
 
 The older PostgreSQL 16 workflow was converted to manual-only because it retained a stale pinned-blob guard. Its earlier failure is not a candidate SQL failure. The PostgreSQL 17 run above is the current authoritative rehearsal. The manual rerun workflow also uses the same current PostgreSQL 17 test and rollback artifacts.
 
+## Final pre-deployment recheck — 2026-12-10 19:17 UTC
+
+A second read-only Supabase check confirmed the original state is still intact:
+
+- PostgreSQL 17.11; `session_user=current_user=postgres`; transaction read-only.
+- Selector owners, SECURITY INVOKER modes, empty search paths, ACLs and MD5 fingerprints are unchanged from the captured baseline.
+- The candidate event table, helper and guard function remain absent.
+- Latest continuity checkpoint is revision **548**, with no `america_exclusive_assignment_v1` key.
+- Cron 13 and 27 remain active under `postgres`; their last three recorded runs succeeded. Cron 13's latest run completed at 19:15 UTC; cron 27's latest run completed at 19:00 UTC.
+
 ## Decision and remaining gate
 
 **Keep the candidate isolated. Do not apply or deploy it yet.** The live catalog/runtime snapshot and the PostgreSQL 17 compatibility rehearsal are now complete. The audit-preserving rollback SQL and operator runbook are now included and exercised in CI. What remains is explicit production-application approval and an operator-reviewed deployment/rollback window. No active America assignment is seeded by this migration; activating one is a separate action and is not authorized by this test.

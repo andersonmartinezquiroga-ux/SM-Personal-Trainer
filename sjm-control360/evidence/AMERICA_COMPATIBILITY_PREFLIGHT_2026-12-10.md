@@ -57,6 +57,10 @@ The read-only post-application query `sjm-control360/sql/diagnostics/20261210_am
 
 The production apply, verification and rollback gates are documented in `sjm-control360/docs/AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md`.
 
+## Final live-state recheck — 2026-12-10 19:17 UTC
+
+A read-only recheck confirms PostgreSQL 17.11, the original selector owner/ACL/security fingerprints, and absence of all candidate objects. The latest checkpoint is revision **548** with no America assignment key. Cron 13 and 27 are active under postgres and their last three recorded runs succeeded. No production mutation was made.
+
 ## Remaining production gate
 
 **Do not deploy or activate America yet.** The live catalog and runtime-role context are now captured and the PostgreSQL 17 compatibility rehearsal passes. Production application and rollback still require explicit approval and an operator-reviewed window. The migration does not seed an active assignment.
