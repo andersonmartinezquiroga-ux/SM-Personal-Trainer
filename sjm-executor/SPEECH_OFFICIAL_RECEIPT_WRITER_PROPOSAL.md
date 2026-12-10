@@ -97,3 +97,29 @@ The two earlier CI failures were test-only defects: a UUID object was compared w
 ## Remaining implementation boundary
 
 The sealed capture/store module and Edge Function source are not yet wired into the current production executor route. The current Motion executor remains unchanged. The SQL file is still a proposal and the Edge Function source is still undeployed. No live reservation, application attempt or receipt write is possible through this branch alone.
+
+
+## Reservation-only Speech claim bridge proposal
+
+A second, separate proposal now covers the upstream reservation boundary:
+- SQL: `sjm-executor/sql/speech_claim_bridge_v1.sql.proposal`
+- Edge Function: `supabase/functions/sjm_c360_speech_claim_bridge_v1/index.ts`
+- RPC: `public.sjm_c360_speech_claim_bridge_v1(text,text)`
+
+The bridge calls only the existing `sjm_ops.radar_ypai_speech_claim_core_v1(text)`. Read-only inspection confirmed that core is VOLATILE, SECURITY INVOKER, postgres-only, takes only the opaque identity digest, takes an advisory transaction lock, calls the exact Speech readiness core, and inserts only the exact Speech reservation if the readiness core returns `safe_to_submit=true`. Its success reason explicitly remains `reservation_only_live_form_review_required`; it sets `external_submission=false`.
+
+The proposed wrapper validates the existing Vault-backed executor token and digest format, pins the exact Speech case/URL, returns only a minimal reservation result, and keeps `submit_allowed=false`. The core call and success-shape checks are inside a PostgreSQL subtransaction: an impossible case/URL/UUID or core exception rolls back any inserted reservation before returning a closed error. The service-role bridge has no direct table privileges and does not grant access to the underlying claim core. The Edge Function accepts only an opaque identity digest and performs one RPC call with no retry.
+
+The bridge is **not** a submission endpoint. It does not call the receipt writer, open a browser, click a button, contact YPAI or authorize the final form submission. A successful reservation still requires a separate live-form review.
+
+## Current aggregate case snapshot
+
+A fresh aggregate-only query against the active Supabase project returned:
+- exact Speech case row: 1;
+- exact Speech claim/reservation rows: 0;
+- exact Speech receipt summary rows: 0;
+- dedicated Speech evidence table present: false.
+
+Only counts and table presence were queried; no applicant rows, identity digest, consent content or secrets were read. No claim was created. The last Chat 9 readiness snapshot still showed no fresh owner-review, final-form preflight or consent approvals; it was not refreshed in this task.
+
+The claim bridge and receipt writer SQL/Edge Function sources remain branch-only proposals. No production function, grant, table, Edge Function, claim, receipt, portal action or deployment was created.
