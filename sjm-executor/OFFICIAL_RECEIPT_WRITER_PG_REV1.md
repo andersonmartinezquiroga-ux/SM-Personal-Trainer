@@ -161,3 +161,20 @@ Latest passing CI:
 - Python compilation passed.
 
 Important boundary: this is a stronger acceptance bank against the disposable CI schema, not a production Supabase schema inspection. The real schema, real duplicate counts, production RPC owner and actual Vault-secret presence remain unverified. No production connection, migration, deployment, portal, submission, permission change or main-branch write was performed.
+
+
+## Migration replay and exact index-shape acceptance — 2026-12-10
+
+A further regression test now reruns the exact proposed migration over a disposable database that already contains a synthetic legacy verified_employer_email receipt. It proves the migration is repeatable, does not overwrite the legacy Gmail receipt or reference, and still permits the pre-existing email-receipt update lifecycle after reapplication.
+
+The compatibility bank now verifies not only index names, but each unique index's key columns and the partial site-reference predicate. This catches a same-named but incorrectly defined index instead of accepting it as compatible.
+
+Latest passing CI:
+- Commit: bb34a1047e8debd0f2f28b337a881491f7e93a8e
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48594570412
+- 15 offline adapter/API tests passed.
+- 18 PostgreSQL 16 tests passed, including migration reapply with pre-existing legacy email receipt.
+- 1 restricted/read-only compatibility preflight test passed.
+- Python compilation passed.
+
+Production remains unverified. The preflight and migration rehearsal used disposable CI PostgreSQL only; they do not prove the active Supabase schema or actual production data is compatible. No live DB, portal, submission, deployment, permission change or main-branch write was performed.
