@@ -438,11 +438,15 @@ class API(BaseHTTPRequestHandler):
                                             "simulated_local_form_submission": bool(submission.get("submitted"))})
             if not isinstance(params.get("url"), str):
                 return self.reply(400, {"error": "url_required"})
-            allowed = {"url"} if self.path == "/jobs/inspect" else {"url", "fields"}
+            allowed = ({"url"} if self.path == "/jobs/inspect" else
+                       {"url", "fields", "draft_context"} if self.path == "/jobs/prepare" else
+                       {"url", "fields"})
             if set(params) - allowed:
                 return self.reply(400, {"error": "unsupported_parameters"})
             if self.path == "/jobs/prepare":
-                return self.reply(200, prepare_workflow(params["url"], params.get("fields", {})))
+                return self.reply(200, prepare_workflow(
+                    params["url"], params.get("fields", {}), params.get("draft_context")
+                ))
             result = inspect(params["url"], fields=params.get("fields", {}))
             return self.reply(200, result)
         except (ValueError, json.JSONDecodeError) as exc:
