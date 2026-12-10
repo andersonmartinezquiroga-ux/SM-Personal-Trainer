@@ -73,6 +73,7 @@ class CompatibilityPreflightTests(unittest.TestCase):
     def test_preflight_is_read_only_and_reports_presence_boolean_only(self):
         self.assertTrue(DSN, "TEST_DATABASE_URL is required; no fallback")
         notices = []
+        privileged_notices = []
         with psycopg.connect(DSN, autocommit=True) as conn:
             # The fixture owner creates a deliberately limited metadata reader.
             conn.execute("""
@@ -123,6 +124,12 @@ class CompatibilityPreflightTests(unittest.TestCase):
                 "preflight did not emit the expected presence-only Vault notice: "
                 + repr(notices),
             )
+            self.assertTrue(
+                any("duplicate_index_preconditions=unknown" in notice
+                    for notice in notices),
+                "RLS-restricted role must report duplicate counts as UNKNOWN: "
+                + repr(notices),
+            )
 
             # Assert the complete column/type contract, not merely SQL execution.
             values_sql = ",".join(["(%s,%s,%s,%s)"] * len(EXPECTED_COLUMNS))
@@ -149,34 +156,48 @@ class CompatibilityPreflightTests(unittest.TestCase):
             ]
             self.assertEqual(mismatches, [])
 
-            indexes = {
-                row[0] for row in conn.execute("""
-                    SELECT indexname FROM pg_catalog.pg_indexes
-                    WHERE schemaname='sjm_ops'
-                """).fetchall()
-            }
-            self.assertTrue(REQUIRED_INDEXES.issubset(indexes),
-                            "required indexes missing: " + repr(REQUIRED_INDEXES - indexes))
+            index_rows = conn.execute("""
+                SELECT idx.relname, i.indisunique, i.indisvalid,
+                       i.indpred IS NOT NULL,
+                       pg_catalog.pg_get_indexdef(idx.oid)
+                FROM pg_catalog.pg_index i
+                JOIN pg_catalog.pg_class idx ON idx.oid=i.indexrelid
+                JOIN pg_catalog.pg_class tbl ON tbl.oid=i.indrelid
+                JOIN pg_catalog.pg_namespace ns ON ns.oid=tbl.relnamespace
+                WHERE ns.nspname='sjm_ops'
+            """).fetchall()
+            index_by_name = {row[0]: row[1:] for row in index_rows}
+            self.assertTrue(REQUIRED_INDEXES.issubset(index_by_name),
+                            "required indexes missing: " + repr(REQUIRED_INDEXES - set(index_by_name)))
+            self.assertTrue(all(index_by_name[name][0] and index_by_name[name][1]
+                                for name in REQUIRED_INDEXES),
+                            "all required indexes must be unique and valid")
+            site_ref_index = index_by_name["official_application_receipts_v1_site_reference_uq"]
+            self.assertTrue(site_ref_index[2], "site reference index must be partial")
+            self.assertIn("receipt_origin", site_ref_index[3])
+            self.assertIn("employer_reference", site_ref_index[3])
 
-            constraints = {
-                row[0] for row in conn.execute("""
-                    SELECT conname FROM pg_catalog.pg_constraint con
-                    JOIN pg_catalog.pg_class tbl ON tbl.oid=con.conrelid
-                    JOIN pg_catalog.pg_namespace ns ON ns.oid=tbl.relnamespace
-                    WHERE ns.nspname='sjm_ops'
-                      AND tbl.relname='official_application_receipt_evidence_v1'
-                """).fetchall()
-            }
+            constraint_rows = conn.execute("""
+                SELECT conname, convalidated FROM pg_catalog.pg_constraint con
+                JOIN pg_catalog.pg_class tbl ON tbl.oid=con.conrelid
+                JOIN pg_catalog.pg_namespace ns ON ns.oid=tbl.relnamespace
+                WHERE ns.nspname='sjm_ops'
+                  AND tbl.relname='official_application_receipt_evidence_v1'
+            """).fetchall()
+            constraints = {row[0]: row[1] for row in constraint_rows}
             self.assertTrue(REQUIRED_CONSTRAINTS.issubset(constraints),
-                            "required constraints missing: " + repr(REQUIRED_CONSTRAINTS - constraints))
+                            "required constraints missing: " + repr(REQUIRED_CONSTRAINTS - set(constraints)))
+            self.assertTrue(all(constraints[name] for name in REQUIRED_CONSTRAINTS),
+                            "all required constraints must be validated")
 
-            triggers = {
-                row[0] for row in conn.execute("""
-                    SELECT tgname FROM pg_catalog.pg_trigger
-                    WHERE NOT tgisinternal AND tgname = ANY(%s)
-                """, (list(REQUIRED_TRIGGERS),)).fetchall()
-            }
-            self.assertEqual(triggers, REQUIRED_TRIGGERS)
+            trigger_rows = conn.execute("""
+                SELECT tgname, tgenabled FROM pg_catalog.pg_trigger
+                WHERE NOT tgisinternal AND tgname = ANY(%s)
+            """, (list(REQUIRED_TRIGGERS),)).fetchall()
+            triggers = {row[0]: row[1] for row in trigger_rows}
+            self.assertEqual(set(triggers), REQUIRED_TRIGGERS)
+            self.assertTrue(all(state == "O" for state in triggers.values()),
+                            "both append-only triggers must be enabled")
 
             rls = {
                 row[0]: row[1] for row in conn.execute("""
@@ -214,13 +235,53 @@ class CompatibilityPreflightTests(unittest.TestCase):
                 "writer search_path must remain empty",
             )
 
-            self.assertFalse(conn.execute("""
+            owner_capabilities = conn.execute("""
+                SELECT r.rolsuper, r.rolbypassrls,
+                       pg_catalog.has_schema_privilege(p.proowner, 'sjm_ops', 'USAGE'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.cases', 'SELECT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'SELECT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'UPDATE'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'SELECT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'INSERT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'SELECT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'INSERT'),
+                       pg_catalog.has_table_privilege(p.proowner, 'vault.decrypted_secrets', 'SELECT')
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+                JOIN pg_catalog.pg_roles r ON r.oid=p.proowner
+                WHERE n.nspname='public'
+                  AND p.proname='sjm_c360_official_receipt_writer_v1'
+            """).fetchone()
+            self.assertIsNotNone(owner_capabilities, "writer owner capability row missing")
+            self.assertTrue(owner_capabilities[0] or owner_capabilities[1],
+                            "SECURITY DEFINER owner must bypass RLS")
+            self.assertTrue(all(owner_capabilities[2:]),
+                            "SECURITY DEFINER owner lacks a required schema/table privilege")
+
+            required_roles = {
+                row[0] for row in conn.execute("""
+                    SELECT rolname FROM pg_catalog.pg_roles
+                    WHERE rolname = ANY(%s)
+                """, (["anon", "authenticated", "service_role"],)).fetchall()
+            }
+            self.assertEqual(required_roles, {"anon", "authenticated", "service_role"})
+
+            self.assertTrue(conn.execute("""
                 SELECT has_function_privilege(
-                  'sjm_preflight_reader',
+                  'service_role',
                   'public.sjm_c360_official_receipt_writer_v1(text,jsonb)',
                   'EXECUTE'
                 )
             """).fetchone()[0])
+            for role in ("anon", "authenticated", "sjm_preflight_reader"):
+                self.assertFalse(conn.execute("""
+                    SELECT has_function_privilege(
+                      %s,
+                      'public.sjm_c360_official_receipt_writer_v1(text,jsonb)',
+                      'EXECUTE'
+                    )
+                """, (role,)).fetchone()[0])
+
             self.assertFalse(conn.execute("""
                 SELECT has_schema_privilege('sjm_preflight_reader','sjm_ops','CREATE')
             """).fetchone()[0])
@@ -232,6 +293,32 @@ class CompatibilityPreflightTests(unittest.TestCase):
                 ).fetchone()[0])
 
             conn.execute("RESET ROLE")
+            # The superuser run can see through RLS and must report real aggregate
+            # duplicate counts, still inside the session's read-only default.
+            conn.add_notice_handler(
+                lambda diag: privileged_notices.append(diag.message_primary.lower())
+            )
+            conn.execute(script)
+            self.assertTrue(
+                any("duplicate_claim_identity_groups=0" in notice
+                    for notice in privileged_notices),
+                "RLS-bypassing preflight must report claim duplicate count: "
+                + repr(privileged_notices),
+            )
+            self.assertTrue(
+                any("duplicate_receipt_case_url_groups=0" in notice
+                    for notice in privileged_notices),
+                "RLS-bypassing preflight must report receipt identity duplicates: "
+                + repr(privileged_notices),
+            )
+            self.assertTrue(
+                any("duplicate_site_reference_groups=0" in notice
+                    for notice in privileged_notices),
+                "RLS-bypassing preflight must report site-reference duplicates: "
+                + repr(privileged_notices),
+            )
+            self.assertEqual(conn.execute("SHOW transaction_read_only").fetchone()[0],
+                             "on")
             after = conn.execute("""
                 SELECT
                   (SELECT count(*) FROM sjm_ops.cases),
