@@ -14,6 +14,7 @@ import json
 import uuid
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
+from radar_submission_flow import prepare_reserved_attempt
 
 ROLE_CONFIG = {
     "data-annotator-co": {
@@ -258,10 +259,15 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
         page.set_default_timeout(6500)
         posts = []
         post_statuses = []
+        admitted_requests = []
+        attempt = None
         filling_started = False
         def record_post_response(response):
-            if response.request.method == "POST" and response.url == endpoint:
+            if (attempt is not None and admitted_requests
+                    and response.request == admitted_requests[0]
+                    and response.request.method == "POST" and response.url == endpoint):
                 post_statuses.append(response.status)
+                attempt.record_response("POST", endpoint, response.status)
         page.on("response", record_post_response)
 
         def route_guard(route):
@@ -277,7 +283,9 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                         return route.abort()
                     return route.continue_()
                 # Permit exactly one verified form POST only AFTER the explicit click boundary.
-                if req.method == "POST" and req.url == endpoint and out["attempted_submit"] and not posts:
+                if (attempt is not None and out["attempted_submit"]
+                        and attempt.allow(req.method, req.url)):
+                    admitted_requests.append(req)
                     posts.append({"host": host, "path": u.path[:130]})
                     return route.continue_()
             except Exception:
@@ -441,13 +449,13 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # The owner review expires quickly. Revalidate the exact applicant
             # after browser preparation, before consuming the durable claim.
             try:
-                motion_readiness_before_browser(name, email)
-            except ValueError:
-                out["status"]="blocked_owner_review_changed_during_preparation"
-                out["automatic_retry_allowed"]=False
-                return out
-            try:
-                out["submission_claim_id"]=reserve_motion_once()
+                attempt = prepare_reserved_attempt(
+                    endpoint=endpoint, opening=cfg["opening"], form_verified=True,
+                    adapter_verified=(endpoint == verified_submit_endpoint(role_slug)),
+                    preexisting_receipt=visible_role_receipt(page, cfg["opening"]),
+                    revalidate=lambda: motion_readiness_before_browser(name, email),
+                    reserve=reserve_motion_once)
+                out["submission_claim_id"] = str(attempt.claim)
             except ValueError:
                 out["status"]="blocked_durable_claim_denied_or_uncertain"
                 out["automatic_retry_allowed"]=False
@@ -457,10 +465,12 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             buttons.first.click(timeout=10000, no_wait_after=True)
             try:
                 page.wait_for_timeout(5000)
+                fresh_receipt = (visible_role_receipt(page, cfg["opening"])
+                                 and urlparse(page.url).hostname == "freelancer.ypai.ai")
+                decision = attempt.outcome(fresh_visible_receipt=fresh_receipt,
+                                           receipt_opening=cfg["opening"])
                 if (len(posts) == 1 and len(post_statuses) == 1
-                        and 200 <= post_statuses[0] < 300
-                        and visible_role_receipt(page, cfg["opening"])
-                        and urlparse(page.url).hostname == "freelancer.ypai.ai"):
+                        and decision["submitted"] is True):
                     out["confirmed"] = True
                     out["status"] = "application_received"
                     out["confirmation_marker"] = "application received"
