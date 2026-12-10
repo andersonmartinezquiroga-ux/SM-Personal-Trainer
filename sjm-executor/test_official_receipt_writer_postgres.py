@@ -195,6 +195,44 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertEqual(counts(), (1, 1, 1))
 
 
+
+    def test_replay_rejects_modified_receipt_summary_row(self):
+        payload = make_payload()
+        self.assertTrue(call_writer(payload)["recorded"])
+        with connect() as conn:
+            conn.execute(
+                """UPDATE sjm_ops.official_application_receipts_v1
+                   SET gmail_message_id='unexpected-gmail-link'
+                   WHERE case_key=%s AND application_url=%s""",
+                (CASE, URL),
+            )
+        result = call_writer(payload)
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "existing_receipt_conflict")
+        self.assertEqual(counts(), (1, 1, 1))
+
+    def test_initial_readback_requires_exact_receipt_summary_identity(self):
+        payload = make_payload()
+        with connect() as conn:
+            conn.execute("""
+              CREATE OR REPLACE FUNCTION sjm_ops.test_corrupt_receipt_summary_v1()
+              RETURNS trigger LANGUAGE plpgsql AS $
+              BEGIN
+                NEW.role_label := 'unexpected synthetic role';
+                RETURN NEW;
+              END
+              $;
+              CREATE TRIGGER test_corrupt_receipt_summary_v1
+              BEFORE INSERT ON sjm_ops.official_application_receipts_v1
+              FOR EACH ROW EXECUTE FUNCTION sjm_ops.test_corrupt_receipt_summary_v1();
+            """)
+        with self.assertRaises(psycopg.Error):
+            call_writer(payload)
+        with connect() as conn:
+            conn.execute("DROP TRIGGER test_corrupt_receipt_summary_v1 ON sjm_ops.official_application_receipts_v1")
+            conn.execute("DROP FUNCTION sjm_ops.test_corrupt_receipt_summary_v1()")
+        self.assertEqual(counts(), (0, 0, 0))
+
     def test_replay_rejects_changed_attempt_timestamp_even_if_digest_is_reused(self):
         first = make_payload()
         self.assertTrue(call_writer(first)["recorded"])
