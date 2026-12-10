@@ -100,6 +100,22 @@ class OfficialReceiptStoreTests(unittest.TestCase):
         self.assertNotIn("receipt_text", data)
         self.assertEqual(len(data["receipt_evidence_sha256"]), 64)
 
+    def test_hashes_bind_normalized_visible_receipt_and_canonical_payload(self):
+        payload = make_payload()
+        data = payload.to_dict()
+        self.assertEqual(
+            data["receipt_evidence_sha256"],
+            hashlib.sha256(BODY.encode("utf-8")).hexdigest(),
+        )
+        unsigned = {key: value for key, value in data.items()
+                    if key != "payload_sha256"}
+        expected_payload_digest = hashlib.sha256(
+            json.dumps(
+                unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(data["payload_sha256"], expected_payload_digest)
+
     def test_rejects_wrong_case_url_role_or_uuid(self):
         for changes in (
             {"case_key": "wrong-case"},
