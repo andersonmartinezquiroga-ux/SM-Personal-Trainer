@@ -40,6 +40,11 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the pinned Chat 8 production readback validator
+        uses: actions/checkout@v4
+        with:
+          ref: e557c76df4a9bf29ea24a2903daaf0453834e7d9
+          path: chat8
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -51,6 +56,11 @@ jobs:
       - name: Run real PostgreSQL transaction, ACL and readback tests
         working-directory: sjm-executor
         run: python -m unittest -v test_speech_official_receipt_writer_postgres
+      - name: Verify actual PostgreSQL writer response through pinned Chat 8 validator
+        working-directory: sjm-executor
+        env:
+          PYTHONPATH: ${{ github.workspace }}/chat8/sjm-executor/diagnostics
+        run: python -m unittest -v test_speech_writer_to_chat8_readback
       - name: Compile Speech receipt adapter
         working-directory: sjm-executor
         run: python -m py_compile speech_official_receipt_store.py
