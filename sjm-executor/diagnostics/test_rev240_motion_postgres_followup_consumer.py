@@ -368,8 +368,8 @@ class MotionPostgresFollowupConsumerTests(unittest.TestCase):
 
     def test_payload_and_evidence_digests_are_validated(self):
         changed = deepcopy(self.readback)
-        changed["payload_sha256"] = "0" * 64
-        self.blocked("writer_payload_digest_mismatch", readback=changed)
+        changed["payload_sha256"] = "not-a-digest"
+        self.blocked("writer_payload_sha256_invalid", readback=changed)
         changed = deepcopy(self.readback)
         changed["receipt_evidence_sha256"] = "not-a-digest"
         self.blocked("writer_receipt_evidence_sha256_invalid", readback=changed)
