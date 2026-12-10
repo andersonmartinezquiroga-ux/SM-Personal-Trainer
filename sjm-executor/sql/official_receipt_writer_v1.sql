@@ -236,6 +236,18 @@ BEGIN
     RAISE EXCEPTION 'receipt_writer_incompatible_evidence_columns';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_attrdef d
+      ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE a.attrelid = 'sjm_ops.official_application_receipt_evidence_v1'::regclass
+      AND a.attname = 'recorded_at'
+      AND a.attnum > 0 AND NOT a.attisdropped
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_evidence_recorded_at_default';
+  END IF;
+
   WITH expected(constraint_name) AS (
     VALUES
       ('official_application_receipt_evidence_case_url_uq'),
