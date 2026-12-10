@@ -24,6 +24,10 @@ def submission_outcome_uncertain(exc=None):
         "confirmed": False,
         "automatic_retry_allowed": False,
         "required_action": "reconcile_official_receipt_before_any_retry",
+        "portal_receipt_observed": False,
+        "official_receipt_recorded": False,
+        "ready_for_followup": False,
+        "receipt_storage_state": "not_verified",
     }
     if exc is not None:
         result["type"] = type(exc).__name__
@@ -43,9 +47,16 @@ def normalize_role_result(result):
             and result.get("receipt_visible_after_click") is True
             and type(result.get("receipt_http_status")) is int
             and 200 <= result["receipt_http_status"] < 300):
-        return dict(result, submitted=True, automatic_retry_allowed=False)
+        # A portal acknowledgment is not proof of storage in the official register.
+        # Keep the original submission outcome for existing callers; do not allow
+        # runner-provided flags to certify storage or start downstream follow-up.
+        return dict(result, submitted=True, automatic_retry_allowed=False,
+                    official_receipt_recorded=False, ready_for_followup=False,
+                    portal_receipt_observed=True, receipt_storage_state="pending_verification")
     if attempted is False and result.get("confirmed") is False and str(result.get("status","")).startswith("blocked_"):
-        return dict(result, submitted=False, automatic_retry_allowed=False)
+        return dict(result, submitted=False, automatic_retry_allowed=False,
+                    official_receipt_recorded=False, ready_for_followup=False,
+                    portal_receipt_observed=False, receipt_storage_state="not_applicable")
     return dict(result, **submission_outcome_uncertain())
 
 def release_commit():
