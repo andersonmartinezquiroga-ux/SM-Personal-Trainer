@@ -976,5 +976,110 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
                 )
             portal_inspector.assert_not_called()
 
+
+    def _validate_with_nonconsent_readback(self, filled_names):
+        from workflow_engine import _prepare_workflow_from_public
+        public = self._validate()
+        public["draft_offline"] = True
+        public["filled_field_names"] = list(filled_names)
+        values = {
+            "name": "Synthetic Example",
+            "email": "example@example.invalid",
+        }
+        requested = {name: values[name] for name in filled_names}
+        return _prepare_workflow_from_public(
+            self.fixture["application_url"], requested, public
+        )
+
+    def test_missing_name_blocks_even_when_email_has_synthetic_readback(self):
+        result = self._validate_with_nonconsent_readback(["email"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent", "name"],
+        )
+        self.assertEqual(result["draft_verification"]["verified_field_names"], ["email"])
+        self.assertEqual(result["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
+        )
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+
+    def test_missing_email_blocks_even_when_name_has_synthetic_readback(self):
+        result = self._validate_with_nonconsent_readback(["name"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent", "email"],
+        )
+        self.assertEqual(result["draft_verification"]["verified_field_names"], ["name"])
+        self.assertEqual(result["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
+        )
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+
+    def test_consent_remains_blocked_after_nonconsent_fields_read_back(self):
+        result = self._validate_with_nonconsent_readback(["name", "email"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent"],
+        )
+        self.assertEqual(
+            result["draft_verification"]["verified_field_names"], ["name", "email"]
+        )
+        self.assertNotIn("consent", result["draft_verification"]["verified_field_names"])
+        self.assertEqual(result["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
+        )
+        self.assertFalse(result["authorization_handoff"]["attempted"])
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+
+    def test_required_cv_attachment_missing_blocks_synthetic_readiness(self):
+        from workflow_engine import _prepare_workflow_from_public
+        public = self._validate()
+        public["fields"] = [
+            dict(row, required=True) if row["name"] == "cv" else dict(row)
+            for row in public["fields"]
+        ]
+        public["required_fields"] = list(public["required_fields"]) + [{"name": "cv"}]
+        public["document_requirements"] = [{"field_name": "cv", "required": True}]
+        result = _prepare_workflow_from_public(
+            self.fixture["application_url"], {}, public
+        )
+        self.assertTrue(result["full_form_readiness"]["metadata_complete"])
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_document_names_missing"], ["cv"]
+        )
+        self.assertIn("cv", result["full_form_readiness"]["required_field_names_missing"])
+        self.assertEqual(result["workflow_stage"], "required_fields_unfilled")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
+        )
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+
+    def test_required_file_without_matching_document_contract_blocks_metadata(self):
+        from workflow_engine import _prepare_workflow_from_public
+        public = self._validate()
+        public["fields"] = [
+            dict(row, required=True) if row["name"] == "cv" else dict(row)
+            for row in public["fields"]
+        ]
+        # Deliberately stale adapter document metadata: a required file cannot
+        # be treated as optional or silently omitted from the upload contract.
+        public["document_requirements"] = [{"field_name": "cv", "required": False}]
+        result = _prepare_workflow_from_public(
+            self.fixture["application_url"], {}, public
+        )
+        self.assertTrue(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertFalse(result["full_form_readiness"]["metadata_complete"])
+        self.assertEqual(result["next_action"], "inspect_complete_form_metadata")
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+
 if __name__ == "__main__":
     unittest.main()
