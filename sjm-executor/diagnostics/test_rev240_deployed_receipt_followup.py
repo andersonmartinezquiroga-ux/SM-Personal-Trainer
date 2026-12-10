@@ -404,7 +404,7 @@ class DeployedReceiptFollowupTests(unittest.TestCase):
             dnsfunc=self.dnsfunc,
         )
         with self.assertRaisesRegex(
-            FollowupBlocked, "gmail_connector_exact_message_id_mismatch"
+            FollowupBlocked, "gmail_authenticated_exact_message_read_failed"
         ):
             consume_deployed_receipt_followup(
                 self.receipt_readback,
@@ -427,7 +427,7 @@ class DeployedReceiptFollowupTests(unittest.TestCase):
             dnsfunc=self.dnsfunc,
         )
         with self.assertRaisesRegex(
-            FollowupBlocked, "gmail_connector_read_email_missing_fields"
+            FollowupBlocked, "gmail_authenticated_exact_message_read_failed"
         ):
             consume_deployed_receipt_followup(
                 self.receipt_readback,
