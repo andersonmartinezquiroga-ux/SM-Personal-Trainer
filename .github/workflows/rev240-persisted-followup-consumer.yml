@@ -18,8 +18,16 @@ jobs:
   consumer-boundary:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      REV240_CHAT10_WRITER_SOURCE: \${{ github.workspace }}/writer-source
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the existing Chat 10 writer at its pinned commit
+        uses: actions/checkout@v4
+        with:
+          ref: 6283cbd49407c80f1402def99062d43a395067a1
+          path: writer-source
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
