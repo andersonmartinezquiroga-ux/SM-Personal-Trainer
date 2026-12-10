@@ -212,3 +212,14 @@ Passing current-base CI:
 - 32 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation all passed.
 
 No PR, merge, production DB, deployment, or portal submission occurred.
+
+
+## Evidence timestamps and reservation ordering — 2026-12-10
+Added fail-closed checks for three timestamp invariants: summary.received_at registration default and NOT NULL; evidence.recorded_at default and NOT NULL; claims.claimed_at NOT NULL. The writer omits the two recorded_at values and relies on DB defaults. A NULL claimed_at would undermine the reservation-before-attempt comparison. New disposable PostgreSQL regressions remove these constraints/defaults and prove migration rejection.
+
+Passing current-base CI:
+- Commit: 6ef5bd9bb3dc8d0226a5dd7da4a877be0a709a1f
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613871206
+- 32 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation all passed.
+
+No production DB inspection, schema change, deployment, or submission occurred.
