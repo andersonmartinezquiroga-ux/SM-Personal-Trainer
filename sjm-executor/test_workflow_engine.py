@@ -948,8 +948,7 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
     def test_authorized_draft_values_fill_local_form_but_required_fields_still_block(self):
         from applicant import navigate_public_page, checked_browser_location
         with patch("applicant.navigate_public_page",
-                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
-             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
             result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
 
         self.assertEqual(result["draft_verification"]["verified_field_names"],
@@ -975,8 +974,7 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
     def test_missing_required_field_blocks_progression(self):
         from applicant import navigate_public_page, checked_browser_location
         with patch("applicant.navigate_public_page",
-                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
-             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
             result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
         self.assertIn("name", result["full_form_readiness"]["required_field_names_missing"])
         self.assertIn("email", result["full_form_readiness"]["required_field_names_missing"])
@@ -1015,8 +1013,7 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
     def test_optional_cv_absence_on_verified_ypai_form_is_not_misreported_as_required(self):
         from applicant import navigate_public_page, checked_browser_location
         with patch("applicant.navigate_public_page",
-                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
-             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
             result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
         self.assertEqual(result["full_form_readiness"]["required_document_names_missing"], [])
         self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
