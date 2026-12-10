@@ -327,6 +327,10 @@ class SpeechReceiptSQLiteLab:
                 or audit.get("evidence_sha256") != receipt.get("evidence_sha256")
                 or reservation.get("state") != "receipt_verified"):
             raise ReceiptConflict("audit_or_reservation_readback_mismatch")
+        recorded_at = _utc(audit.get("recorded_at"), "audit_recorded_at")
+        received_at = _utc(unsigned["received_at"], "received_at")
+        if recorded_at < received_at:
+            raise ReceiptConflict("audit_recorded_before_receipt")
 
     def counts(self):
         return {
