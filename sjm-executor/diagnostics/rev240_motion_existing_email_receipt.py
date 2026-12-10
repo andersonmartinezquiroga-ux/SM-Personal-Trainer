@@ -172,9 +172,11 @@ class GmailConnectorIdentityAdapter:
     def __init__(
         self,
         read_message: Callable[..., dict[str, Any]] | None,
+        read_profile: Callable[..., dict[str, Any]] | None,
         dnsfunc: Callable[..., bytes] | None = None,
     ) -> None:
         self._read_message = read_message
+        self._read_profile = read_profile
         self._dnsfunc = dnsfunc
 
     def authenticate(
@@ -184,6 +186,20 @@ class GmailConnectorIdentityAdapter:
     ) -> AuthenticatedGmailReceipt:
         if not callable(self._read_message):
             raise EmailReceiptBlocked("authenticated_gmail_reader_unavailable")
+        if not callable(self._read_profile):
+            raise EmailReceiptBlocked("authenticated_gmail_profile_unavailable")
+        try:
+            profile = self._read_profile()
+        except Exception:
+            raise EmailReceiptBlocked("authenticated_gmail_profile_read_failed") from None
+        if not isinstance(profile, dict):
+            raise EmailReceiptBlocked("authenticated_gmail_profile_invalid")
+        account_email = profile.get("email")
+        if not isinstance(account_email, str) or not re.fullmatch(
+            r"[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+", account_email.strip()
+        ):
+            raise EmailReceiptBlocked("authenticated_gmail_profile_email_missing")
+        account_email = account_email.strip().lower()
         if not isinstance(message_id, str) or not re.fullmatch(r"[0-9a-f]{16,64}", message_id):
             raise EmailReceiptBlocked("gmail_message_id_invalid")
         try:
@@ -225,6 +241,8 @@ class GmailConnectorIdentityAdapter:
         to_addresses = _header_addresses(parsed, "To")
         if len(from_addresses) != 1 or from_addresses[0] != EXPECTED_FROM:
             raise EmailReceiptBlocked("employer_sender_mismatch")
+        if account_email not in to_addresses:
+            raise EmailReceiptBlocked("gmail_recipient_not_connected_mailbox")
         subject = str(parsed.get("Subject", "")).strip()
         if subject != EXPECTED_SUBJECT or result.get("subject") != subject:
             raise EmailReceiptBlocked("employer_subject_mismatch")
