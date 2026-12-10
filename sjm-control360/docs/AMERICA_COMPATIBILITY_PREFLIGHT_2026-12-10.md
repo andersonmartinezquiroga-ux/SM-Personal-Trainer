@@ -84,3 +84,15 @@ This is a real rollback rehearsal in PostgreSQL, but it is **not** a full live-s
 ## Evidence
 
 The workflow artifact `america-compatibility-preflight` contains the JSON execution record. A successful CI run means the diagnostic rehearsal completed; it does **not** mean the live-service deployment is approved.
+
+
+## First ACL/security probe observations
+
+The first isolated PostgreSQL run established, with synthetic baseline functions and roles:
+
+- Existing selector ACL entries were preserved by `CREATE OR REPLACE FUNCTION`.
+- The new assignment table had no `PUBLIC` table privileges under standard PostgreSQL defaults.
+- The new helper did have `PUBLIC EXECUTE` under standard PostgreSQL defaults.
+- Both synthetic baseline selectors started as `SECURITY DEFINER` and became `SECURITY INVOKER` after the candidate replacement.
+
+The first run stopped at the security-mode assertion before the technical-note, pause, and rollback stages. The harness was then adjusted to retain these as explicit blockers and continue the remaining isolated checks. The final CI artifact, not this first attempt, is the source for whether those later stages completed.
