@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Targeted PostgreSQL compatibility/ACL/rollback rehearsal.
+"""PostgreSQL 17 compatibility/ACL/rollback rehearsal.
 
-This is deliberately NOT a replay of the earlier 22 assertions and NOT a
-verification against the live service. It uses temporary synthetic roles and
-the candidate migration in a disposable PostgreSQL database. The report keeps
-real-service compatibility blocked until an approved schema/ACL snapshot exists.
+The disposable fixture is shaped from a read-only live Supabase 17.11 catalog
+snapshot: exact selector signatures, owners, SECURITY INVOKER modes, ACLs,
+claim-gate return/signature, and relevant relation types. It uses synthetic
+rows and NOLOGIN roles only; it never applies DDL or DML to production.
 """
 from __future__ import annotations
 
@@ -222,18 +222,19 @@ def create_fixture():
         ) RETURNS text
         LANGUAGE sql STABLE SET search_path TO ''
         AS $function$
-            SELECT CASE
-                WHEN NOT EXISTS (
-                    SELECT 1 FROM sjm_ops.c360_radar_directory_v1 d
-                    WHERE d.radar_id = p_radar_id
-                ) THEN 'unknown_radar'
-                WHEN NOT EXISTS (
-                    SELECT 1 FROM sjm_ops.control360_registry_v1 r
-                    WHERE r.source_system = p_source_system
-                      AND r.source_id = p_source_id
-                ) THEN 'unregistered_source'
-                ELSE 'owner_review_only'
-            END
+         select case
+         when not exists(select 1 from sjm_ops.c360_radar_directory_v1 d where d.radar_id=p_radar_id) then 'unknown_radar'
+         when not exists(select 1 from sjm_ops.control360_registry_v1 r where r.source_system=p_source_system and r.source_id=p_source_id) then 'unregistered_source'
+         when exists(
+         select 1 from sjm_ops.control360_radar_queue_reconciled_v4 q
+         where ((q.source_system=p_source_system and q.source_id=p_source_id) or
+         exists(select 1 from sjm_ops.c360_radar_case_aliases_v1 a join sjm_ops.c360_radar_case_aliases_v1 b using(case_key)
+         where a.source_system=p_source_system and a.source_id=p_source_id and b.source_system=q.source_system and b.source_id=q.source_id))
+         and (q.permiso_ejecucion in ('ARCHIVADO','BLOQUEADO','ACUSE_AUDITAR','SEGUIMIENTO_NO_DUPLICAR') or q.permiso_ejecucion like 'YA_ENVIADA%' or q.accion_por_conciliacion in ('NO_REENVIAR_SEGUIMIENTO','COMPROBAR_SIN_REENVIAR','VERIFICAR_Y_SEGUIR'))
+         ) then 'no_new_submission'
+         when not exists(select 1 from sjm_ops.c360_radar_case_aliases_v1 a where a.source_system=p_source_system and a.source_id=p_source_id) then 'identity_review_required'
+         when exists(select 1 from sjm_ops.c360_radar_case_aliases_v1 a join sjm_ops.c360_radar_case_ownership_v1 o using(case_key) where a.source_system=p_source_system and a.source_id=p_source_id and o.owner_radar_id=p_radar_id) then 'owner_review_only'
+         else 'other_radar_owns_case' end
         $function$
     """)
     conn.execute("""
@@ -243,11 +244,38 @@ def create_fixture():
             route text, last_advance_at timestamptz, last_reference text,
             last_hint text, closure_candidates jsonb
         )
-        LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO ''
+        LANGUAGE sql STABLE SET search_path TO ''
         AS $function$
-            SELECT NULL::bigint, NULL::integer, NULL::text, NULL::text,
-                   NULL::text, NULL::timestamptz, NULL::text, NULL::text,
-                   NULL::jsonb WHERE false
+        WITH latest AS MATERIALIZED (
+         SELECT summary->'america_exclusive_assignment_v1'->>'state' state,
+                summary->'america_exclusive_assignment_v1'->>'worker' worker
+         FROM sjm_ops.control_continuity_checkpoints_v1
+         ORDER BY revision DESC LIMIT 1
+        ), orders AS MATERIALIZED (
+         SELECT r.* FROM sjm_ops.c360_mando18_routing_v1 r
+         JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
+         CROSS JOIN latest l
+         WHERE r.route=p_route AND (p_route IN ('cierre','europa_mena','asia_africa') OR (p_route='america' AND l.state='active' AND l.worker='cierre'))
+         ORDER BY r.last_evidence_at NULLS FIRST,r.route_priority,r.order_id LIMIT 6
+        ), pending AS MATERIALIZED (
+         SELECT q.source_system,q.source_id,q.resolved_radar,q.organization,q.opportunity,q.official_url,q.next_action,q.permiso_ejecucion,q.deadline,q.last_changed_at
+         FROM sjm_ops.control360_radar_queue_reconciled_v4 q
+         WHERE p_route='cierre' AND q.pendiente_de_gestion_corregido IS TRUE
+           AND q.resolved_radar IN (SELECT o.radar_id FROM orders o)
+        )
+        SELECT o.order_id,o.radar_id,o.mission,o.tarea,o.route,a.fecha,a.referencia,left(a.detalle,240),
+         CASE WHEN p_route='cierre' THEN coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (
+          SELECT p.source_system,p.source_id,p.organization,left(p.opportunity,110) opportunity,p.official_url,left(p.next_action,200) next_action,p.permiso_ejecucion,p.deadline,
+          sjm_ops.c360_radar_claim_gate_v1(p.source_system,p.source_id,p.resolved_radar) AS claim_gate
+          FROM pending p WHERE p.resolved_radar=o.radar_id
+          ORDER BY p.last_changed_at NULLS FIRST,p.source_id LIMIT 2
+         ) x),'[]'::jsonb) ELSE '[]'::jsonb END
+        FROM orders o
+        LEFT JOIN LATERAL (
+         SELECT h.fecha,h.referencia,h.detalle FROM sjm_ops.mando18_avances h
+         WHERE h.orden=o.order_id ORDER BY h.fecha DESC LIMIT 1
+        ) a ON true
+        ORDER BY a.fecha NULLS FIRST,o.route_priority,o.order_id
         $function$
     """)
     conn.execute("""
@@ -256,10 +284,26 @@ def create_fixture():
             revision bigint, order_id bigint, radar_id integer, tarea text,
             last_at timestamptz, last_hint text
         )
-        LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO ''
+        LANGUAGE sql STABLE SET search_path TO ''
         AS $function$
-            SELECT NULL::bigint, NULL::bigint, NULL::integer, NULL::text,
-                   NULL::timestamptz, NULL::text WHERE false
+         WITH latest AS MATERIALIZED (
+           SELECT c.revision,
+                  c.summary->'america_exclusive_assignment_v1'->>'state' AS state,
+                  c.summary->'america_exclusive_assignment_v1'->>'worker' AS worker
+           FROM sjm_ops.control_continuity_checkpoints_v1 c
+           ORDER BY c.revision DESC LIMIT 1
+         )
+         SELECT k.revision::bigint,r.order_id::bigint,r.radar_id::integer,r.tarea::text,a.fecha,
+                pg_catalog.left(a.detalle,200)
+         FROM latest k
+         JOIN sjm_ops.c360_mando18_routing_v1 r ON r.route=p_route
+         JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
+         LEFT JOIN LATERAL (
+           SELECT h.fecha,h.detalle FROM sjm_ops.mando18_avances h
+           WHERE h.orden=r.order_id ORDER BY h.fecha DESC LIMIT 1
+         ) a ON true
+         WHERE p_route='cierre' OR (p_route='america' AND k.state='active' AND k.worker='cierre')
+         ORDER BY r.route_priority,r.order_id LIMIT 6
         $function$
     """)
     conn.execute("""
@@ -411,6 +455,13 @@ try:
         conn.execute("SELECT pg_catalog.format_type(a.atttypid,a.atttypmod) AS t FROM pg_catalog.pg_attribute a WHERE a.attrelid='sjm_ops.control360_radar_queue_reconciled_v4'::regclass AND a.attname='resolved_radar'").fetchone()["t"] == "smallint"
         and conn.execute("SELECT pg_catalog.format_type(a.atttypid,a.atttypmod) AS t FROM pg_catalog.pg_attribute a WHERE a.attrelid='sjm_ops.c360_mando18_routing_v1'::regclass AND a.attname='route_priority'").fetchone()["t"] == "bigint",
         "resolved_radar smallint; route_priority bigint",
+    )
+    pre_migration_operational = select_rows("sjm_ops.radar_mundial_operational_batch_v2(text)", "america")
+    pre_migration_relay = select_rows("sjm_ops.radar_mundial_relevo_lote_v1(text)", "america")
+    check(
+        "captured live selector bodies keep America closed when the latest checkpoint has no assignment key",
+        len(pre_migration_operational) == 0 and len(pre_migration_relay) == 0,
+        {"operational_rows": len(pre_migration_operational), "relay_rows": len(pre_migration_relay)},
     )
 
     # A PUBLIC-callable INVOKER selector cannot be kept working with a private
