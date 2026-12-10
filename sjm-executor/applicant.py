@@ -839,8 +839,9 @@ def inspect(url, fields=None):
             # This is a public initial-step snapshot, not full-form evidence.
             result["fields"]=visible_tusclases_wizard_fields(page)
         else:
+            forms = page.locator("form").all()
             groups = [[public_field_metadata(node) for node in form.locator("input, select, textarea").all()[:45]]
-                      for form in page.locator("form").all()[:20]]
+                      for form in forms[:20]]
             # Ashby can render the exact application without an HTML form element.
             if not groups and source=="jobs.ashbyhq.com" and urlparse(page.url).path.endswith("/application"):
                 groups = [[public_field_metadata(node) for node in page.locator("input, select, textarea").all()[:45]]]
@@ -849,6 +850,8 @@ def inspect(url, fields=None):
             surface, index = application_surface(
                 groups, login_link=login_link, personal_access=result["personal_access_required"],
                 challenge=result["challenge_detected"], allow_hidden=source=="freelancer.ypai.ai")
+            if len(forms)>20 and surface=="exact_application_surface":
+                surface, index = "ambiguous_application_surface", None
             result["application_surface_status"]=surface
             result["personal_access_required"] = surface=="personal_access_required"
             if index is not None:
