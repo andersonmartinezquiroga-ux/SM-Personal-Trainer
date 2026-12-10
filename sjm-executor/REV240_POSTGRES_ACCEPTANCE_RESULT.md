@@ -201,3 +201,14 @@ Passing CI:
 - 31 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation passed.
 
 No production credentials or applicant data were read; only synthetic CI fixtures were used.
+
+
+## Default-off route acceptance — 2026-12-10
+Added a regression proving the Motion live route remains disabled by default. Even with a valid executor token and exact approved case, absence of C360_MOTION_LIVE_ROUTE_ENABLED returns 403 before calling the browser adapter.
+
+Passing current-base CI:
+- Commit: 0cf861f8d8793a1406da3db5c5fc426623a3ffe4
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48612903806
+- 32 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation all passed.
+
+No PR, merge, production DB, deployment, or portal submission occurred.
