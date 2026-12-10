@@ -159,8 +159,7 @@ SELECT pg_catalog.jsonb_pretty(
                 (SELECT count(*) FROM sjm_ops.radar_mundial_operational_batch_v2('asia_africa')),
             'relay_cierre',
                 (SELECT count(*) FROM sjm_ops.radar_mundial_relevo_lote_v1('cierre'))
-        ),
-
+        )
     )
 );
 -- VERIFY_QUERY_END
