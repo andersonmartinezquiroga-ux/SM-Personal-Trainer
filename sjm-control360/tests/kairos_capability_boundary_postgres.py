@@ -662,22 +662,22 @@ try:
           acked[0]["seen"] is True and other_owner_view[0]["seen"] is False,
           {"alerts_user":acked,"owner":other_owner_view})
 
-    radar7=call_as("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7)")
+    radar7=call_as("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7::smallint)")
     check("radar_viewer can read assigned radar 7 only",len(radar7)==1 and radar7[0]["reference"]=="r7-1",radar7)
     check("radar_viewer cannot read unassigned radar 8",
-          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(8)"))
+          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(8::smallint)"))
     check("radar_viewer cannot request global radar 0",
-          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(0)"))
+          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(0::smallint)"))
 
-    queue7=call_as("radar_operator","SELECT public.sjm_kairos_queue_read_v1(7)")
+    queue7=call_as("radar_operator","SELECT public.sjm_kairos_queue_read_v1(7::smallint)")
     check("radar_operator can read only its assigned radar queue",
           len(queue7)==1 and queue7[0]["task"]=="buscar",queue7)
     check("radar_operator cannot read another radar queue",
-          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_read_v1(8)"))
+          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_read_v1(8::smallint)"))
 
     before_queue=conn.execute("SELECT count(*) AS n FROM sjm_ops.kairos_queue_fixture_v1").fetchone()["n"]
     request=call_as("radar_operator",
-        "SELECT public.sjm_kairos_queue_request_v1(7,'buscar')").get("request_id")
+        "SELECT public.sjm_kairos_queue_request_v1(7::smallint,'buscar')").get("request_id")
     req_row=conn.execute("""
       SELECT requester_id,radar_id,task,state FROM sjm_ops.kairos_queue_requests_v1
       WHERE request_id=%s
@@ -689,10 +689,10 @@ try:
     check("operator request does not directly dispatch or mutate the global work queue",
           before_queue==after_queue,{"before":before_queue,"after":after_queue})
     check("operator cannot submit for radar 8 or radar 0",
-          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(8,'buscar')")
-          and expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(0,'buscar')"))
+          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(8::smallint,'buscar')")
+          and expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(0::smallint,'buscar')"))
     check("operator cannot submit SIGA or an unapproved task type",
-          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(7,'siga')"))
+          expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(7::smallint,'siga')"))
 
     check("non-owner cannot review a queue request",
           expect_denied("radar_operator","SELECT public.sjm_kairos_queue_review_v1(%s,'approve')",(request,)))
@@ -752,7 +752,7 @@ try:
             (USERS["owner"],)))
     check("delegation rejects invalid radar scope and unconfirmed target",
           expect_denied("owner",
-            "SELECT public.sjm_kairos_access_admin_v1(%s,'radar_viewer',0,'grant')",
+            "SELECT public.sjm_kairos_access_admin_v1(%s,'radar_viewer',0::smallint,'grant')",
             (USERS["none"],))
           and expect_denied("owner",
             "SELECT public.sjm_kairos_access_admin_v1(%s,'alerts_viewer',NULL,'grant')",
@@ -774,16 +774,16 @@ try:
 
     # Revoked, expired, unconfirmed and stale sessions fail closed.
     check("expired capability is denied",
-          expect_denied("expired_cap","SELECT public.sjm_kairos_radar_read_v1(7)"))
+          expect_denied("expired_cap","SELECT public.sjm_kairos_radar_read_v1(7::smallint)"))
     check("revoked capability is denied",
-          expect_denied("revoked_cap","SELECT public.sjm_kairos_radar_read_v1(7)"))
+          expect_denied("revoked_cap","SELECT public.sjm_kairos_radar_read_v1(7::smallint)"))
     check("unconfirmed account is denied even if a capability row exists",
-          expect_denied("unconfirmed","SELECT public.sjm_kairos_radar_read_v1(7)"))
+          expect_denied("unconfirmed","SELECT public.sjm_kairos_radar_read_v1(7::smallint)"))
     check("missing or mismatched auth.sessions row is denied",
-          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7)",
+          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7::smallint)",
                         session_override=uuid.uuid4()))
     check("anonymous authenticated-role session is denied",
-          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7)",
+          expect_denied("radar_viewer","SELECT public.sjm_kairos_radar_read_v1(7::smallint)",
                         claim_overrides={"is_anonymous":True}))
     check("user_metadata role spoof does not grant capabilities",
           expect_denied("none","SELECT public.sjm_mando18_v3('pausar',NULL)",
