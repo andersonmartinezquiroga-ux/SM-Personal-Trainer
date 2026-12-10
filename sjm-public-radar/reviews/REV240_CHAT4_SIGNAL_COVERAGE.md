@@ -17,11 +17,11 @@ These are review signals only. No rule grants eligibility. Unknown location/lang
 
 ## Verification — PostgreSQL 17.11
 
-GitHub Actions run [48624664684](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624664684): **success**.
+GitHub Actions run [48625032349](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48625032349): **success**.
 
 Exact PASS notices:
 - 34 fee cases, 5 signal-contract checks, original Rev240 QA case, and 4 ACL checks.
-- 29 non-fee signal cases across country, language, consent and profile.
+- 31 non-fee signal cases across country, language, consent and profile.
 - Production triage tick and preparation sync route unknown requirements to human review; no eligibility confirmation, stage change, receipt, claim, or external submission.
 - Rollback restores the authoritative original filter and preserves restricted API-role ACLs.
 - The final run includes the alias-normalization fixture and passes the complete fee, non-fee, integration and rollback suites.
