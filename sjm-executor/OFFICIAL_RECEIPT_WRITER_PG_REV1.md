@@ -288,3 +288,17 @@ Latest CI:
 - Python compilation passed.
 
 No production credentials or applicant data were read. The CI secret is synthetic and confined to the disposable PostgreSQL service.
+
+
+## Default-off route acceptance — 2026-12-10
+Added an API regression proving that even with an explicitly approved case and a valid executor token, the Motion live route returns 403 while C360_MOTION_LIVE_ROUTE_ENABLED is absent. The browser adapter is not called and no submission can begin. This keeps the new writer work from silently enabling a real portal submission.
+
+Latest CI:
+- Commit: 0cf861f8d8793a1406da3db5c5fc426623a3ffe4
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48612903806
+- 32 offline adapter/API/submit-guard/bridge-config tests passed.
+- 20 PostgreSQL 16 tests passed.
+- 1 metadata-only read-only compatibility preflight test passed.
+- Python compilation passed.
+
+The branch remains isolated; no PR, merge, live DB, deployment, or application submission.
