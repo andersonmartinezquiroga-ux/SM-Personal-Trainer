@@ -179,3 +179,14 @@ Passing current-base CI:
 - 29 offline adapter/API/submit-guard tests, 20 PostgreSQL 16 tests, one read-only preflight test, and Python compilation all passed.
 
 No production Supabase inspection or change occurred. These checks remain on an isolated branch and disposable PostgreSQL.
+
+
+## Supabase gateway-auth configuration — 2026-12-10
+Added a function-scoped supabase/config.toml entry that disables gateway JWT verification only for sjm_c360_official_receipt_writer_v1. The function itself requires the existing SJM SUBMISSION_TOKEN, forwards it to the private SECURITY DEFINER RPC, and rejects non-POST, malformed bearer, oversized body, and redirect outcomes. Static CI checks confirm the setting is scoped to this function and no other function loses gateway JWT verification.
+
+Passing CI on the current-base isolated branch:
+- Commit: 39bb03f0496ad0a7d4bcd8b25ad03246ee96e384
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48611972979
+- 31 offline adapter/API/submit-guard/bridge-config tests, 20 PostgreSQL 16 tests, one read-only compatibility preflight test, and Python compile all passed.
+
+No Supabase deployment or production configuration change occurred.
