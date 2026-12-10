@@ -196,20 +196,47 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
 
 
 
-    def test_replay_rejects_modified_receipt_summary_row(self):
+    def test_site_confirmation_receipt_summary_is_append_only(self):
         payload = make_payload()
         self.assertTrue(call_writer(payload)["recorded"])
         with connect() as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """UPDATE sjm_ops.official_application_receipts_v1
+                       SET employer_reference='YPAI-CI-SYNTH-TAMPER'
+                       WHERE case_key=%s AND application_url=%s""",
+                    (CASE, URL),
+                )
+        with connect() as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """DELETE FROM sjm_ops.official_application_receipts_v1
+                       WHERE case_key=%s AND application_url=%s""",
+                    (CASE, URL),
+                )
+        # A legitimate identical replay still verifies the unchanged row.
+        replay = call_writer(payload)
+        self.assertTrue(replay["recorded"])
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(counts(), (1, 1, 1))
+
+    def test_verified_employer_email_receipt_keeps_existing_mutability(self):
+        with connect() as conn:
+            conn.execute(
+                """INSERT INTO sjm_ops.official_application_receipts_v1
+                   (application_url,case_key,role_label,receipt_origin,
+                    gmail_message_id,employer_reference,received_at)
+                   VALUES (%s,%s,%s,'verified_employer_email',%s,%s,%s)""",
+                (URL, CASE, ROLE, "synthetic-email-id",
+                 "synthetic email reference", datetime.now(timezone.utc)),
+            )
             conn.execute(
                 """UPDATE sjm_ops.official_application_receipts_v1
-                   SET gmail_message_id='unexpected-gmail-link'
+                   SET gmail_message_id='synthetic-email-id-updated'
                    WHERE case_key=%s AND application_url=%s""",
                 (CASE, URL),
             )
-        result = call_writer(payload)
-        self.assertFalse(result["recorded"])
-        self.assertEqual(result["reason"], "existing_receipt_conflict")
-        self.assertEqual(counts(), (1, 1, 1))
+        self.assertEqual(counts(), (1, 0, 0))
 
     def test_initial_readback_requires_exact_receipt_summary_identity(self):
         payload = make_payload()
