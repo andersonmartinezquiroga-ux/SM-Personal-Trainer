@@ -331,6 +331,39 @@ VALUES (
 );
 
 
+-- A country label shown above the job description is part of location evidence.
+INSERT INTO sjm_ops.cases(case_key,project_key,lane,status,source_url,due_at)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'commercial',
+ 'radar',
+ 'identified',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ NULL
+);
+
+INSERT INTO sjm_ops.application_pipeline(case_key,official_url,stage,required_action,human_intervention)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ 'needs_eligibility',
+ 'Verify official country eligibility',
+ true
+);
+
+INSERT INTO sjm_ops.radar_mundial_official_listing_evidence_v1(
+ case_key,content_digest,location_scope,title,description_excerpt,official_url,last_observed
+)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'rev240-us-location-heading-003-v1',
+ 'United States of America',
+ 'Sports Specialist',
+ 'Workplace type: Remote.',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ now()
+);
+
 DO $unknown_to_review_integration$
 DECLARE
     triage_result jsonb;
@@ -338,12 +371,13 @@ DECLARE
     triage_row record;
     pipeline_row record;
     alias_pipeline_row record;
+    us_pipeline_row record;
 BEGIN
     triage_result := sjm_ops.radar_mundial_eligibility_triage_tick_v1();
 
     IF triage_result->>'status' <> 'ok'
-       OR (triage_result->>'new_triage')::integer <> 2
-       OR (triage_result->>'location_review')::integer <> 2
+       OR (triage_result->>'new_triage')::integer <> 3
+       OR (triage_result->>'location_review')::integer <> 3
        OR (triage_result->>'eligibility_confirmed')::boolean IS DISTINCT FROM false
        OR (triage_result->>'external_submissions')::integer <> 0 THEN
         RAISE EXCEPTION 'triage tick did not fail closed: %', triage_result;
@@ -375,6 +409,17 @@ BEGIN
        OR triage_row.profile_signal <> 'profile_unconfirmed'
        OR triage_row.review_state <> 'location_review_required' THEN
         RAISE EXCEPTION 'Greenhouse EU alias evidence was not accepted into review: %', row_to_json(triage_row);
+    END IF;
+
+    SELECT * INTO STRICT triage_row
+    FROM sjm_ops.radar_mundial_eligibility_triage_v1
+    WHERE case_key='radar4:test:us-location-heading-003'
+      AND rule_version=2;
+
+    IF triage_row.location_signal <> 'country_restriction_mentioned'
+       OR triage_row.review_state <> 'location_review_required'
+       OR triage_row.work_language_signal <> 'work_language_unconfirmed' THEN
+        RAISE EXCEPTION 'US location heading was not treated as a geographic review signal: %', row_to_json(triage_row);
     END IF;
 
     sync_result := sjm_ops.radar_mundial_sync_preparation_action_v1();
@@ -413,11 +458,22 @@ BEGIN
         RAISE EXCEPTION 'Greenhouse EU alias did not remain in human review: %', row_to_json(alias_pipeline_row);
     END IF;
 
+    SELECT * INTO STRICT us_pipeline_row
+    FROM sjm_ops.application_pipeline
+    WHERE case_key='radar4:test:us-location-heading-003';
+
+    IF us_pipeline_row.stage <> 'needs_eligibility'
+       OR us_pipeline_row.human_intervention IS DISTINCT FROM true
+       OR strpos(us_pipeline_row.required_action,'Restricción geográfica mencionada; verificar incompatibilidad con Colombia.')=0
+       OR strpos(us_pipeline_row.required_action,'No confirma elegibilidad ni autoriza enviar')=0 THEN
+        RAISE EXCEPTION 'US location heading did not remain in human review: %', row_to_json(us_pipeline_row);
+    END IF;
+
     IF EXISTS (SELECT 1 FROM sjm_ops.official_application_receipts_v1)
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1) THEN
         RAISE EXCEPTION 'unexpected submission receipt or claim created';
     END IF;
 
-    RAISE NOTICE 'PASS: triage and preparation route unknown requirements to review; Greenhouse EU-host alias normalized; no eligibility confirmation, stage change, receipt, claim, or external submission';
+    RAISE NOTICE 'PASS: triage/preparation route unknown requirements to review; Greenhouse EU alias normalized; explicit US location heading flagged; no eligibility confirmation, stage change, receipt, claim, or external submission';
 END
 $unknown_to_review_integration$;
