@@ -30,6 +30,20 @@ PHONE = re.compile(r'\b(phone|telephone|tel[eé]fono|celular|mobile|whatsapp)\b'
 CV = re.compile(r'\b(cv|resume|r[eé]sum[eé]|curriculum|curr[ií]culo|hoja de vida)\b', re.I)
 LEGAL = re.compile(r'\b(consent|consentimiento|privacy|privacidad|terms|t[eé]rminos|policy|pol[ií]tica|data protection|protecci[oó]n de datos|authorization|autorizaci[oó]n|agreement)\b', re.I)
 
+
+# One shared, explicitly synthetic identity for the YPAI Speech offline fixture.
+# This is deliberately distinct from every live radar/application case key.
+YPAI_SPEECH_SYNTHETIC_CASE_ID = "synthetic:ypai-speech:conversational-speech-contributor-co:v1"
+YPAI_SPEECH_SYNTHETIC_URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
+YPAI_SPEECH_SYNTHETIC_FIELDS = (
+    {"name": "name", "type": "text", "label": "Full name", "required": True},
+    {"name": "email", "type": "email", "label": "Email", "required": True},
+    {"name": "consent", "type": "checkbox",
+     "label": "Consent to process this application", "required": True},
+    {"name": "cv", "type": "file", "label": "CV (optional)", "required": False},
+)
+
+
 def application_surface(groups, *, login_link=False, personal_access=False, challenge=False, allow_hidden=False):
     """Select exactly one application form by its own fields, not page-wide inputs."""
     if challenge:
@@ -147,4 +161,38 @@ def classify_application_form(url, fields, *, challenge=False, source_blocked=Fa
         ],
         'submitted': False,
         'automatic_submission_enabled': False,
+    }
+
+
+def build_ypai_speech_synthetic_fixture(case_id, url):
+    """Build shared local metadata only; never opens the YPAI portal or fills data."""
+    if (case_id != YPAI_SPEECH_SYNTHETIC_CASE_ID
+            or url != YPAI_SPEECH_SYNTHETIC_URL):
+        raise ValueError("ypai_speech_synthetic_fixture_identity_mismatch")
+    fields = [dict(item) for item in YPAI_SPEECH_SYNTHETIC_FIELDS]
+    required_fields = [{"name": item["name"]} for item in fields if item["required"]]
+    summary = classify_application_form(url, fields, form_visible=True)
+    return {
+        "fixture_identity": {
+            "case_id": YPAI_SPEECH_SYNTHETIC_CASE_ID,
+            "url": YPAI_SPEECH_SYNTHETIC_URL,
+            "synthetic": True,
+        },
+        "url": YPAI_SPEECH_SYNTHETIC_URL,
+        "submitted": False,
+        "external_submission": False,
+        "listing_visible": True,
+        "application_form_visible": True,
+        "source_access_blocked": False,
+        "challenge_detected": False,
+        "personal_access_required": False,
+        "consent_or_captcha_present": True,
+        "adapter_summary": summary,
+        "fields": fields,
+        "required_fields": required_fields,
+        "unidentified_required_count": 0,
+        "document_requirements": [{"field_name": "cv", "required": False}],
+        "required_file_upload": False,
+        "filled_field_names": [],
+        "draft_offline": False,
     }
