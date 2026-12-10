@@ -39,9 +39,30 @@ YPAI_SPEECH_SYNTHETIC_FIELDS = (
     {"name": "name", "type": "text", "label": "Full name", "required": True},
     {"name": "email", "type": "email", "label": "Email", "required": True},
     {"name": "consent", "type": "checkbox",
-     "label": "Consent to process this application", "required": True},
+     "label": "I consent to YPAI processing my application for this role", "required": True},
     {"name": "cv", "type": "file", "label": "CV (optional)", "required": False},
 )
+
+
+
+YPAI_SPEECH_SYNTHETIC_HTML = """<!doctype html>
+<html><head><title>Conversational Speech Contributor, Colombia | YPAI Jobs</title></head>
+<body>
+  <button type="button" id="apply">Apply now</button>
+  <form id="application" hidden>
+    <label>Full name <input name="name" type="text" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <label><input name="consent" type="checkbox" required>
+      I consent to YPAI processing my application for this role</label>
+    <label>CV (optional) <input name="cv" type="file" accept=".pdf,.doc,.docx"></label>
+    <button type="submit">Submit application</button>
+  </form>
+  <script>
+    document.getElementById("apply").addEventListener("click", () => {
+      document.getElementById("application").hidden = false;
+    });
+  </script>
+</body></html>"""
 
 
 def application_surface(groups, *, login_link=False, personal_access=False, challenge=False, allow_hidden=False):
