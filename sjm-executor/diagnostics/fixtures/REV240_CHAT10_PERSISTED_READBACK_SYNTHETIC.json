@@ -1,0 +1,53 @@
+{
+  "fixture_id": "SJM-REV240-YPAI-SPEECH-001",
+  "fixture_mode": "synthetic_contract_fixture",
+  "network_access": false,
+  "not_live_database_rows": true,
+  "not_a_real_application_receipt": true,
+  "source_writer_commit": "6283cbd49407c80f1402def99062d43a395067a1",
+  "source_writer_blob": "bd05a87fdc077066a952257819681673a0b94698",
+  "source_readback_method": "TempFileSpeechLab.persisted_rows",
+  "readback_contract": "three dictionaries: reservations, official_receipts, receipt_audit",
+  "rows": {
+    "reservations": {
+      "fixture_id": "SJM-REV240-YPAI-SPEECH-001",
+      "fixture_sha256": "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639",
+      "claim_id": "c4c1b396-2d9b-58ca-9215-31871995bec6",
+      "case_key": "radar240:synthetic:ypai-speech:shared-001",
+      "application_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+      "role_label": "Conversational Speech Contributor",
+      "claimed_at": "2026-12-09T22:00:00+00:00",
+      "state": "receipt_verified"
+    },
+    "official_receipts": {
+      "fixture_id": "SJM-REV240-YPAI-SPEECH-001",
+      "fixture_sha256": "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639",
+      "claim_id": "c4c1b396-2d9b-58ca-9215-31871995bec6",
+      "case_key": "radar240:synthetic:ypai-speech:shared-001",
+      "application_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+      "role_label": "Conversational Speech Contributor",
+      "receipt_origin": "synthetic_fixture",
+      "employer_reference": "SPEECH-SYNTH-REF-001",
+      "attempt_started_at": "2026-12-09T22:10:00+00:00",
+      "received_at": "2026-12-09T22:10:30+00:00",
+      "portal_http_status": 200,
+      "outgoing_post_count": 1,
+      "receipt_marker": "Application received",
+      "receipt_text_sha256": "541a70d31eb6510b598f262a0c1dc656e3b641d942421ca718b4ed98193bbe84",
+      "evidence_sha256": "00b19c1b3c1fa43ab5ce4075cf14ac6361d2e5cedde228168564e62e9d20bd76",
+      "payload_sha256": "fd9a715fd329774c782d21e6e7aaa818dd1dcf95f4037b1954a4d8b06462b01b"
+    },
+    "receipt_audit": {
+      "audit_id": 1,
+      "fixture_id": "SJM-REV240-YPAI-SPEECH-001",
+      "fixture_sha256": "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639",
+      "claim_id": "c4c1b396-2d9b-58ca-9215-31871995bec6",
+      "case_key": "radar240:synthetic:ypai-speech:shared-001",
+      "application_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+      "event": "official_receipt_recorded",
+      "payload_sha256": "fd9a715fd329774c782d21e6e7aaa818dd1dcf95f4037b1954a4d8b06462b01b",
+      "evidence_sha256": "00b19c1b3c1fa43ab5ce4075cf14ac6361d2e5cedde228168564e62e9d20bd76",
+      "recorded_at": "2026-12-10T12:00:00+00:00"
+    }
+  }
+}
