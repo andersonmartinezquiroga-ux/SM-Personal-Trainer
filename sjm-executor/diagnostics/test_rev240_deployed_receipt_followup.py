@@ -28,6 +28,7 @@ from rev240_deployed_receipt_followup import (
     DEPLOYED_WRITER_COMMIT,
     ROLE_LABEL,
     FollowupBlocked,
+    GmailConnectorSnapshotAdapter,
     GmailReplyIdentityAdapter,
     consume_deployed_receipt_followup,
 )
@@ -366,6 +367,90 @@ class DeployedReceiptFollowupTests(unittest.TestCase):
         self.assertFalse(result["mail_sent"])
         for forbidden in ("body", "body_text", "raw_mime", "mailbox_address", "sender_address"):
             self.assertNotIn(forbidden, result)
+
+    def test_connected_gmail_oauth_payload_bridge_verifies_exact_raw_message(self):
+        message = self.fixture_message("positive")
+        provider_result = self.signed_provider_result(message)
+        bridge = GmailConnectorSnapshotAdapter(
+            {"result": {"email": FIXTURE["identity"]["mailbox_address"]}},
+            {"result": provider_result},
+            trusted_sender_domains=(
+                FIXTURE["identity"]["trusted_sender_domain"],
+            ),
+            dnsfunc=self.dnsfunc,
+        )
+        result = consume_deployed_receipt_followup(
+            self.receipt_readback,
+            self.writer_summary,
+            message["id"],
+            bridge.identity_adapter(),
+            [],
+        )
+        self.assertEqual(result["status"], "read_only_followup_candidate")
+        self.assertEqual(result["reply_message_id"], message["id"])
+        self.assertEqual(result["reply_type"], "application_acknowledgement")
+        self.assertFalse(result["production_followup_allowed"])
+
+    def test_connected_gmail_oauth_bridge_rejects_wrong_exact_message_id(self):
+        message = self.fixture_message("positive")
+        provider_result = self.signed_provider_result(message)
+        provider_result["id"] = "00000000000000000000000000000000"
+        bridge = GmailConnectorSnapshotAdapter(
+            {"result": {"email": FIXTURE["identity"]["mailbox_address"]}},
+            {"result": provider_result},
+            trusted_sender_domains=(
+                FIXTURE["identity"]["trusted_sender_domain"],
+            ),
+            dnsfunc=self.dnsfunc,
+        )
+        with self.assertRaisesRegex(
+            FollowupBlocked, "gmail_connector_exact_message_id_mismatch"
+        ):
+            consume_deployed_receipt_followup(
+                self.receipt_readback,
+                self.writer_summary,
+                message["id"],
+                bridge.identity_adapter(),
+                [],
+            )
+
+    def test_connected_gmail_oauth_bridge_rejects_missing_raw_mime(self):
+        message = self.fixture_message("positive")
+        provider_result = self.signed_provider_result(message)
+        provider_result.pop("raw_mime")
+        bridge = GmailConnectorSnapshotAdapter(
+            {"result": {"email": FIXTURE["identity"]["mailbox_address"]}},
+            {"result": provider_result},
+            trusted_sender_domains=(
+                FIXTURE["identity"]["trusted_sender_domain"],
+            ),
+            dnsfunc=self.dnsfunc,
+        )
+        with self.assertRaisesRegex(
+            FollowupBlocked, "gmail_connector_read_email_missing_fields"
+        ):
+            consume_deployed_receipt_followup(
+                self.receipt_readback,
+                self.writer_summary,
+                message["id"],
+                bridge.identity_adapter(),
+                [],
+            )
+
+    def test_connected_gmail_oauth_bridge_rejects_profile_error(self):
+        message = self.fixture_message("positive")
+        provider_result = self.signed_provider_result(message)
+        with self.assertRaisesRegex(
+            FollowupBlocked, "gmail_connector_get_profile_failed"
+        ):
+            GmailConnectorSnapshotAdapter(
+                {"error": "profile_unavailable"},
+                {"result": provider_result},
+                trusted_sender_domains=(
+                    FIXTURE["identity"]["trusted_sender_domain"],
+                ),
+                dnsfunc=self.dnsfunc,
+            )
 
     def test_persisted_case_url_and_reference_are_required(self):
         changed = deepcopy(self.receipt_readback)
