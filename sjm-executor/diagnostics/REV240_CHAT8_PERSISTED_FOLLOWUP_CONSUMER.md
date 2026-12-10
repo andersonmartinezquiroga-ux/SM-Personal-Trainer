@@ -2,8 +2,8 @@
 
 **Base commit:** 2eff302d8e771b69b591db39a4ab485abdf788e8  
 **Working branch:** rev240-chat8-persisted-followup-consumer  
-**Pinned Chat 10 writer source:** ecdf549cfc490a85dc5088a343ad2a121df7ff13  
-**Tested consumer workflow commit:** 68afa66f2e7f488b2ff874b48786b8ccf275f5ad  
+**Pinned Chat 10 writer source:** 9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c  
+**Tested consumer workflow commit:** 07bc345d051c77d7abfa730170f37b778d624dbf  
 **Disposition:** CONSUMER_TO_FILE_BACKED_WRITER_PASS / REAL_GMAIL_FOLLOWUP_BLOCKED / PRODUCTION_HANDOFF_BLOCKED
 
 ## Existing writer contract reused
@@ -32,7 +32,7 @@ The audit row schema intentionally has no role_label column. The consumer checks
 
 ## Actual writer-to-consumer integration
 
-The offline CI checks out the existing Chat 10 writer source at the current isolated branch snapshot `ecdf549cfc490a85dc5088a343ad2a121df7ff13`. The integration test imports the existing TempFileSpeechLab class from test_speech_receipt_restart.py, not a copied writer.
+The offline CI checks out the existing Chat 10 writer source at the current isolated branch snapshot `9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c`. The integration test imports the existing TempFileSpeechLab class from test_speech_receipt_restart.py, not a copied writer.
 
 The test:
 1. Creates a temporary file-backed SQLite database using the existing Chat 10 test class.
@@ -76,11 +76,11 @@ It creates no receipt rows, audit rows, follow-up rows, notifications, portal ca
 
 ## Exact CI execution
 
-GitHub Actions run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48622667013
+GitHub Actions run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624349226
 
 - Workflow: REV240 persisted follow-up consumer (offline)
-- Tested consumer workflow commit: 68afa66f2e7f488b2ff874b48786b8ccf275f5ad
-- Pinned writer source: ecdf549cfc490a85dc5088a343ad2a121df7ff13
+- Tested consumer workflow commit: 07bc345d051c77d7abfa730170f37b778d624dbf
+- Pinned writer source: 9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c
 - Runner: Ubuntu 24.04
 - Python: 3.11.18
 - py_compile: PASS
@@ -109,15 +109,15 @@ No mailbox search/read, portal access, submissions, production database access, 
 The stale component pins and the branch trigger were corrected on 2026-12-10. The current Chat 8 branch now runs the integration against these exact snapshots:
 
 - Chat 7 validator: `6d9f94480d2b3710a5080cf7dee6a09000e4e014`
-- Chat 8 fixture and authorization handoff: `1a1c30df524b5b1d19e619ef97d6991e0ba62612`
-- Chat 9 Speech preattempt harness: `a8cfbcf5d51077081ae4e42de834e63c29b73f30`
-- Chat 10 receipt writer/restart lab: `ecdf549cfc490a85dc5088a343ad2a121df7ff13`
+- Chat 8 fixture and authorization handoff: `e383a5a26a9ffa3085cfc81f9c2b54e4ffd7f114`
+- Chat 9 Speech preattempt harness: `3ffabc014c9fb729b8dbaf64ccda9fd16fe2d26c`
+- Chat 10 receipt writer/restart lab: `9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c`
 
-Four-module integration run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48623720351
+Four-module integration run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624316362
 
 - `py_compile`: PASS
 - `python -m unittest -v rev240_speech_offline_integration`: PASS
-- Exact terminal summary: `Ran 2 tests in 0.089s; OK`
+- Exact terminal summary: `Ran 2 tests in 0.093s; OK`
 - The two tests cover the Chat 7 validator → Chat 8 owner handoff → Chat 9 synthetic preattempt gate → Chat 10 receipt writer/restart path, plus the negative missing-authorization path.
 - The positive receipt is synthetic and temporary; the independent recovery process reads the same temporary SQLite file and rejects a duplicate reservation.
 - No owner authorization, consent action, YPAI request, external submission, deployment, or permission change occurred.
