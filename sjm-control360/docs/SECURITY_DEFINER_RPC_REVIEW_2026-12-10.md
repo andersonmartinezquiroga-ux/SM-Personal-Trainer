@@ -32,6 +32,8 @@ The seven additional control-plane/read RPCs are:
 
 Supporting private functions were also inspected: `sjm_ops.c360_siga_command_v1(text)` and `sjm_ops.mando18_add(text,integer)` are SECURITY INVOKER and executable only by postgres; `public.sjm_c360_owner_closure_status_v1(text)` is SECURITY DEFINER but executable only by postgres/service_role, and returns a read-only closure snapshot after checking an enabled device owner.
 
+The global control tables `sjm_ops.mando18`, `mando18_avances`, `mando18_modo`, `mando18_permisos`, and `mando18_decisiones` are postgres-owned and have postgres-only table ACLs. The `sjm_ops` schema has no USAGE grant to `anon` or `authenticated`; therefore those roles cannot query these tables directly. They are reachable only through the intended SECURITY DEFINER RPC boundary. These tables have RLS disabled, so do not grant schema/table access to API roles as a shortcut.
+
 ## Function-by-function review
 
 | RPC | Authorization and integrity controls observed | Assessment |
