@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - radar-rev240-chat4-signal-coverage-isolated-20261210
+      - radar-rev240-chat4-declared-location-isolated-20261210
     paths:
       - "sjm-public-radar/migrations/20261210_rev240_chat4_fee_negation_candidate.sql"
+      - "sjm-public-radar/migrations/20261210_rev240_chat4_triage_declared_location_candidate.sql"
       - "sjm-public-radar/tests/rev240_chat4_fee_negation.sql"
       - "sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql"
       - "sjm-public-radar/tests/rev240_chat4_fee_negation_rollback.sql"
