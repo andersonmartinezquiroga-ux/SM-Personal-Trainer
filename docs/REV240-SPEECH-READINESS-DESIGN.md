@@ -63,7 +63,7 @@ The server wrapper must pin the case key and URL itself, validate the digest sha
 }
 ```
 
-The sample `readiness` object is abbreviated; the bridge must return every boolean field required by the validator. A positive validator result means only `preflight_passed_no_reservation`. It never permits a claim or submit. The separate claim core is not called.
+The sample is an illustrative blocked envelope (`safe_to_submit=false`), not a live readiness result. The bridge must also return the explicit false `claim_allowed` and `submit_allowed` fields shown above, plus every boolean field required by the validator. A positive validator result means only `preflight_passed_no_reservation`; it never permits a claim or submit. The separate claim core is not called.
 
 
 ## Server-to-server wrapper proposal (not applied)
@@ -84,7 +84,7 @@ The static tests inspect this proposal's security properties only. They do not e
 
 ## Isolated server-side RPC adapter
 
-sjm-executor/speech_readiness_client.py is a small adapter around an injected one-shot server RPC callable. It:
+sjm-executor/speech_readiness_client.py is a small adapter around an injected one-shot server RPC callable. make_supabase_rpc_call_once(server_supabase_client) adapts an already initialized server-only supabase-py client and allowlists exactly the Speech RPC and its two parameters. It:
 - invokes only sjm_c360_speech_readiness_bridge_v1;
 - sends only p_secret and p_identity_digest;
 - validates the exact production Speech envelope;

@@ -38,6 +38,32 @@ def _blocked(reason: str) -> dict[str, Any]:
         "submit_allowed": False,
     }
 
+def make_supabase_rpc_call_once(server_supabase_client):
+    """Adapt an existing server-only supabase-py client to the one-shot contract.
+
+    The client must already be initialized inside a trusted backend with
+    server-only credentials. This adapter allows only the fixed Speech
+    readiness RPC and exactly its two reviewed parameters.
+    """
+    rpc_method = getattr(server_supabase_client, "rpc", None)
+    if not callable(rpc_method):
+        raise TypeError("server_supabase_client_rpc_unavailable")
+
+    def call_once(function_name: str, params: dict[str, str]):
+        if function_name != RPC_FUNCTION:
+            raise ValueError("speech_rpc_function_not_allowlisted")
+        if not isinstance(params, dict) or set(params) != {
+            "p_secret", "p_identity_digest"
+        }:
+            raise ValueError("speech_rpc_parameters_not_allowlisted")
+        response = rpc_method(function_name, params).execute()
+        error = getattr(response, "error", None)
+        if error is not None:
+            raise RuntimeError("speech_readiness_rpc_failed")
+        return getattr(response, "data", None)
+
+    return call_once
+
 
 def speech_readiness_preflight_once(
     server_rpc_call_once: Callable[[str, dict[str, str]], Any],

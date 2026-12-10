@@ -1,7 +1,11 @@
 """Offline tests for the one-shot Speech read-only RPC adapter."""
 import unittest
 
-from speech_readiness_client import RPC_FUNCTION, speech_readiness_preflight_once
+from speech_readiness_client import (
+    RPC_FUNCTION,
+    make_supabase_rpc_call_once,
+    speech_readiness_preflight_once,
+)
 from speech_readiness_contract import (
     CONTRACT,
     SOURCE_FUNCTION,
@@ -57,6 +61,61 @@ class SpeechReadinessClientTests(unittest.TestCase):
         self.assertEqual(calls[0][1]["p_identity_digest"], DIGEST)
         self.assertFalse(result["claim_allowed"])
         self.assertFalse(result["submit_allowed"])
+
+    def test_supabase_adapter_executes_exact_rpc_once_and_unwraps_data(self):
+        calls = []
+
+        class FakeBuilder:
+            def execute(self):
+                calls.append("execute")
+                return type("Response", (), {"data": valid_envelope(), "error": None})()
+
+        class FakeSupabaseClient:
+            def rpc(self, function_name, params):
+                calls.append((function_name, params))
+                return FakeBuilder()
+
+        rpc_once = make_supabase_rpc_call_once(FakeSupabaseClient())
+        result = speech_readiness_preflight_once(rpc_once, DIGEST, SECRET)
+
+        self.assertEqual(result["decision"], "preflight_passed_no_reservation")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][0], RPC_FUNCTION)
+        self.assertEqual(set(calls[0][1]), {"p_secret", "p_identity_digest"})
+        self.assertEqual(calls[1], "execute")
+
+    def test_supabase_adapter_rejects_other_function_and_extra_params(self):
+        calls = []
+
+        class FakeSupabaseClient:
+            def rpc(self, function_name, params):
+                calls.append((function_name, params))
+                return type("Builder", (), {"execute": lambda self: None})()
+
+        rpc_once = make_supabase_rpc_call_once(FakeSupabaseClient())
+        with self.assertRaisesRegex(ValueError, "speech_rpc_function_not_allowlisted"):
+            rpc_once("sjm_ops.radar_ypai_speech_claim_core_v1", {})
+        with self.assertRaisesRegex(ValueError, "speech_rpc_parameters_not_allowlisted"):
+            rpc_once(RPC_FUNCTION, {"p_secret": SECRET, "p_identity_digest": DIGEST, "case_key": "x"})
+        self.assertEqual(calls, [])
+
+    def test_supabase_adapter_propagates_rpc_error_to_fail_closed_caller(self):
+        calls = []
+
+        class FakeBuilder:
+            def execute(self):
+                calls.append("execute")
+                return type("Response", (), {"data": None, "error": "synthetic error"})()
+
+        class FakeSupabaseClient:
+            def rpc(self, function_name, params):
+                calls.append(function_name)
+                return FakeBuilder()
+
+        rpc_once = make_supabase_rpc_call_once(FakeSupabaseClient())
+        result = speech_readiness_preflight_once(rpc_once, DIGEST, SECRET)
+        self.assertEqual(result["reason"], "readiness_rpc_unavailable_no_retry")
+        self.assertEqual(calls, [RPC_FUNCTION, "execute"])
 
     def test_invalid_digest_never_calls_transport(self):
         calls = []
