@@ -319,6 +319,90 @@ class GmailConnectorIdentityAdapter:
         )
 
 
+class GoogleGmailApiServiceReader:
+    """Thin adapter for an already-authenticated Google Gmail API service.
+
+    The caller must construct ``service`` with the user's OAuth-authorized
+    Gmail scope. This class stores no credentials and performs no OAuth flow.
+    """
+
+    def __init__(self, service: Any) -> None:
+        if service is None:
+            raise EmailReceiptBlocked("google_gmail_api_service_unavailable")
+        self._service = service
+
+    def read_profile(self) -> dict[str, Any]:
+        try:
+            profile = self._service.users().getProfile(userId="me").execute()
+        except Exception:
+            raise EmailReceiptBlocked("google_gmail_profile_api_failed") from None
+        if not isinstance(profile, dict):
+            raise EmailReceiptBlocked("google_gmail_profile_api_invalid")
+        email_address = profile.get("emailAddress")
+        if not isinstance(email_address, str) or not email_address.strip():
+            raise EmailReceiptBlocked("google_gmail_profile_email_missing")
+        return {"email": email_address.strip()}
+
+    def read_message(
+        self, message_id: str, *, include_raw_mime: bool = False
+    ) -> dict[str, Any]:
+        if include_raw_mime is not True:
+            raise EmailReceiptBlocked("google_gmail_raw_mime_required")
+        if not isinstance(message_id, str) or not re.fullmatch(
+            r"[0-9a-f]{16,64}", message_id
+        ):
+            raise EmailReceiptBlocked("gmail_message_id_invalid")
+        try:
+            response = (
+                self._service.users()
+                .messages()
+                .get(userId="me", id=message_id, format="raw")
+                .execute()
+            )
+        except Exception:
+            raise EmailReceiptBlocked("google_gmail_message_api_failed") from None
+        if not isinstance(response, dict) or response.get("id") != message_id:
+            raise EmailReceiptBlocked("gmail_message_id_binding_mismatch")
+        thread_id = response.get("threadId")
+        if not isinstance(thread_id, str) or not re.fullmatch(
+            r"[0-9a-f]{16,64}", thread_id
+        ):
+            raise EmailReceiptBlocked("gmail_thread_id_invalid")
+        raw_b64 = response.get("raw")
+        if not isinstance(raw_b64, str) or not raw_b64:
+            raise EmailReceiptBlocked("gmail_raw_mime_base64url_missing")
+        try:
+            raw_bytes = base64.urlsafe_b64decode(
+                raw_b64 + "=" * (-len(raw_b64) % 4)
+            )
+            raw_text = raw_bytes.decode("utf-8")
+        except Exception:
+            raise EmailReceiptBlocked("gmail_raw_mime_decode_failed") from None
+        if not raw_bytes or len(raw_bytes) > MAX_RAW_BYTES:
+            raise EmailReceiptBlocked("gmail_raw_mime_size_invalid")
+        try:
+            parsed = BytesParser(policy=policy.default).parsebytes(raw_bytes)
+        except Exception:
+            raise EmailReceiptBlocked("gmail_raw_mime_parse_failed") from None
+        subject = str(parsed.get("Subject", "")).strip()
+        to_addresses = _header_addresses(parsed, "To")
+        try:
+            internal_ms = int(response.get("internalDate"))
+            received_at = datetime.fromtimestamp(
+                internal_ms / 1000.0, tz=timezone.utc
+            ).isoformat()
+        except Exception:
+            raise EmailReceiptBlocked("gmail_internal_date_invalid") from None
+        return {
+            "id": message_id,
+            "thread_id": thread_id,
+            "email_ts": received_at,
+            "subject": subject,
+            "to": list(to_addresses),
+            "raw_mime": raw_text,
+            "raw_mime_base64url": raw_b64,
+        }
+
 def consume_existing_motion_email_receipt(
     receipt_row: Any,
     identity_adapter: GmailConnectorIdentityAdapter,
