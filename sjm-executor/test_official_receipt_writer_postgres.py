@@ -216,15 +216,17 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         with connect() as conn:
             conn.execute("""
               CREATE OR REPLACE FUNCTION sjm_ops.test_corrupt_receipt_summary_v1()
-              RETURNS trigger LANGUAGE plpgsql AS $
+              RETURNS trigger LANGUAGE plpgsql AS $fn$
               BEGIN
                 NEW.role_label := 'unexpected synthetic role';
                 RETURN NEW;
               END
-              $;
+              $fn$;
+            """)
+            conn.execute("""
               CREATE TRIGGER test_corrupt_receipt_summary_v1
               BEFORE INSERT ON sjm_ops.official_application_receipts_v1
-              FOR EACH ROW EXECUTE FUNCTION sjm_ops.test_corrupt_receipt_summary_v1();
+              FOR EACH ROW EXECUTE FUNCTION sjm_ops.test_corrupt_receipt_summary_v1()
             """)
         with self.assertRaises(psycopg.Error):
             call_writer(payload)
