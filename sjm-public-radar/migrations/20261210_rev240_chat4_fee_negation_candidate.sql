@@ -58,17 +58,36 @@ fee_clauses AS (
         'i'
     ) AS parts(clause_text)
 ),
+language_clauses AS (
+    SELECT btrim(parts.clause_text) AS clause_text
+    FROM evidence e
+    CROSS JOIN LATERAL regexp_split_to_table(
+        e.description,
+        '[.!?;]+|[[:space:]]+(?:but|however|although|pero|sin embargo|aunque|excepto|salvo|and|or|nor|y|o|ni|while|whereas)[[:space:]]+',
+        'i'
+    ) AS parts(clause_text)
+),
 signals AS (
     SELECT
         CASE
-            WHEN description ~* '(us residents only|u[.]s[.] residents only|united states only|must (be|reside|live) (in|within) (the )?(united states|usa|uk|canada)|solo residentes en (estados unidos|canadá|reino unido))'
+            WHEN description ~* '(us residents only|u[.]s[.] residents only|united states only|must (be|reside|live) (in|within) (the )?(united states|usa|uk|canada)|solo residentes en (estados unidos|canadá|reino unido)|(?:applicants|candidates|employees|contractors|workers|participants)[^.!?;]{0,60}(?:must|need to|required to)[^.!?;]{0,40}(?:be based|be located|reside|live|be resident)[[:space:]]+in[[:space:]]+(?:the )?(?:united states|u[.]s[.]|usa|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)|(?:right to work|work authorization|authorized to work)[^.!?;]{0,40}(?:in|within)[[:space:]]+(?:the )?(?:united states|u[.]s[.]|usa|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)|only[[:space:]]+(?:applicants|candidates|residents|people|individuals)[^.!?;]{0,60}(?:from|based in|located in|residing in)[[:space:]]+(?:the )?(?:united states|u[.]s[.]|usa|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)|(?:us|u[.]s[.]|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)[[:space:]-]+based[[:space:]]+(?:applicants|candidates|residents|people|individuals)|must be (?:based|located|resident) in[[:space:]]+(?:the )?(?:united states|u[.]s[.]|usa|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)|solo[[:space:]]+(?:personas|candidatos|postulantes|residentes)[^.!?;]{0,40}(?:residentes|ubicados|localizados|que residan)[[:space:]]+en[[:space:]]+(?:estados unidos|canadá|reino unido|españa|australia|nueva zelanda|suiza|alemania|francia|países bajos|singapur|emiratos árabes unidos))'
                 THEN 'country_restriction_mentioned'
+            WHEN lower(btrim(coalesce(p_location_scope,''))) IN ('colombia', 'colombia remote', 'remote colombia') THEN 'colombia'
+            WHEN lower(btrim(coalesce(p_location_scope,''))) = 'colombia_explicit' THEN 'colombia_explicit'
+            WHEN p_location_scope ~* '(^|[^[:alnum:]])(united states of america|united states|u[.]s[.]a[.]|usa|canada|united kingdom|uk|european union|eu|australia|new zealand|switzerland|germany|france|spain|netherlands|singapore|united arab emirates)([^[:alnum:]]|$)' THEN 'country_restriction_mentioned'
+            WHEN p_location_scope ~* 'world[[:space:]-]*wide' AND (p_location_scope ~* 'remote' OR description ~* 'workplace type:[[:space:]]*remote') THEN 'global_remote'
+            WHEN description ~* 'worldwide' AND description ~* '(workplace type:[[:space:]]*remote|remote)' THEN 'global_remote'
             WHEN p_location_scope IN ('global_remote', 'colombia', 'colombia_remote', 'latam_remote')
                 THEN p_location_scope
             ELSE 'other_or_unspecified'
         END AS country,
         CASE
-            WHEN description ~* '(fluent in english|english fluency|advanced english|native english|english proficiency.{0,25}(c1|c2)|inglés avanzado|inglés fluido|english (is )?required)'
+            WHEN EXISTS (
+                SELECT 1
+                FROM language_clauses l
+                WHERE l.clause_text ~* '(fluent in english|english fluency|advanced english|native english|english proficiency.{0,25}(a1|a2|b1|b2|c1|c2)|(?:a1|a2|b1|b2|c1|c2)[[:space:]]+(?:level[[:space:]]+)?english|english.{0,25}(?:a1|a2|b1|b2|c1|c2)|professional (?:working )?proficiency in english|excellent (?:written and spoken|written|verbal) english|written english|spoken english|verbal english|strong (?:written and verbal )?english|written and spoken english|english language skills|english-speaking|bilingual.{0,20}english|proficient in english|proficiency in english|strong command of english|excellent command of english|upper-intermediate english|intermediate english|business fluent english|full professional proficiency in english|working language (?:is|will be) english|english is the working language|english communication skills|respond.{0,40}in english|communication.{0,40}in english|communicat(?:e|ion|ing).{0,50}in english|inglés avanzado|inglés fluido|inglés intermedio|english (is )?required)'
+                  AND l.clause_text !~* '(optional|a plus|plus|preferred|not required|not mandatory|not essential|not necessary|nice to have|desirable|bonus|no english required|no english needed|english (is )?not required|english (is )?not mandatory|english not needed)'
+            )
                 THEN 'english_requirement_mentioned'
             WHEN (title || ' ' || description) ~* '(spanish|español|castellano)'
                 THEN 'spanish_role_mentioned_work_language_unconfirmed'
@@ -87,12 +106,12 @@ signals AS (
             ELSE 'fee_not_established'
         END AS fee,
         CASE
-            WHEN description ~* '(recordings of your voice|voice and likeness|participant and consent agreements|biometric data|data collection.{0,40}participation notice)'
+            WHEN description ~* '(recordings of your voice|voice and likeness|participant and consent agreements|biometric data|biometric information|data collection.{0,40}participation notice|consent to (?:voice|audio|video) recording|(?:voice|audio|video) recording consent|recording consent|consent to (?:collect|process|use) personal data|personal data (?:collection|processing) consent|image and likeness release|voice and image release|background check consent|participant release|consent form|waiver and release|release agreement)'
                 THEN 'special_consent_mentioned'
             ELSE 'consent_requirements_unconfirmed'
         END AS consent,
         CASE
-            WHEN (title || ' ' || description) ~* '(years? of (professional |relevant )?experience|[0-9]+[+]? years?|bachelor|master.s degree|doctorate|phd|certification|licen[cs]e required|minimum qualifications|mandatory qualification|professional experience|work authorization|legal entity|registered company|experience required|años de experiencia|título profesional|título universitario|certificación|matrícula mercantil|persona jurídica|experiencia obligatoria)'
+            WHEN (title || ' ' || description) ~* '(years? of (professional |relevant |coaching |training )?experience|[0-9]+[+]? years?|(?:one|two|three|four|five|six|seven|eight|nine|ten)[[:space:]]+years?([[:space:]]+of)?([[:space:]]+(professional|relevant|coaching|training))?[[:space:]]+experience|at least (?:one|two|three|four|five|six|seven|eight|nine|ten|[0-9]+) years?([[:space:]]+of)?([[:space:]]+(professional|relevant|coaching|training))?[[:space:]]+experience|minimum of (?:one|two|three|four|five|six|seven|eight|nine|ten|[0-9]+) years?([[:space:]]+of)?([[:space:]]+(professional|relevant|coaching|training))?[[:space:]]+experience|bachelor|master.s degree|university degree|college degree|degree in [[:alpha:] -]+|diploma (in|required)|academic qualification|professional qualification|personal trainer qualification|fitness instructor qualification|certified personal trainer|certified fitness instructor|two years[''’]? experience|exercise science degree|sports science degree|strength and conditioning certification|doctorate|phd|certification|licen[cs]e required|minimum qualifications|mandatory qualification|professional experience|work authorization|legal entity|registered company|experience required|credential required|años de experiencia|título profesional|título universitario|certificación|matrícula mercantil|persona jurídica|experiencia obligatoria)'
                 THEN 'profile_requirement_mentioned'
             ELSE 'profile_unconfirmed'
         END AS profile

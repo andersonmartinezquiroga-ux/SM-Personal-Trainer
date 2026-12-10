@@ -39,6 +39,7 @@ CREATE TABLE sjm_ops.radar_mundial_official_listing_evidence_v1 (
     case_key text NOT NULL,
     content_digest text NOT NULL,
     location_scope text NOT NULL,
+    declared_location text NOT NULL DEFAULT '',
     title text NOT NULL,
     description_excerpt text NOT NULL,
     official_url text NOT NULL,
@@ -107,45 +108,15 @@ CREATE TABLE sjm_ops.public_job_site_allowlist (
 );
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1()
  RETURNS jsonb
- LANGUAGE plpgsql
+ LANGUAGE sql
  SET search_path TO ''
 AS $function$
-DECLARE n integer; location_review integer; consent_review integer;
-BEGIN
- IF coalesce((SELECT pausa FROM sjm_ops.mando18_modo ORDER BY id DESC LIMIT 1),false) THEN
- RETURN jsonb_build_object('status','paused','new_triage',0,'external_submissions',0); END IF;
- IF NOT pg_try_advisory_xact_lock(9063601927) THEN RETURN jsonb_build_object('status','busy','new_triage',0,'external_submissions',0); END IF;
- WITH latest AS MATERIALIZED (
- SELECT DISTINCT ON (e.case_key) e.*
- FROM sjm_ops.radar_mundial_official_listing_evidence_v1 e
- JOIN sjm_ops.cases c ON c.case_key=e.case_key
- JOIN sjm_ops.application_pipeline p ON p.case_key=c.case_key AND p.official_url=c.source_url
- WHERE c.project_key='commercial' AND c.lane='radar' AND c.status IN ('identified','eligibility_review','draft')
- AND p.stage IN ('needs_eligibility','needs_adapter','identified')
- AND (e.official_url=c.source_url OR (
-   e.official_url ~ '^https://job-boards[.]eu[.]greenhouse[.]io/agency/jobs/[0-9]+$'
-   AND c.source_url ~ '^https://job-boards[.]greenhouse[.]io/agency/jobs/[0-9]+$'
-   AND replace(e.official_url,'https://job-boards.eu.greenhouse.io/','https://job-boards.greenhouse.io/')=c.source_url
- ))
- AND NOT EXISTS(SELECT 1 FROM sjm_ops.mando18_permisos m WHERE split_part(m.enlace,'#',1) IN (e.official_url,c.source_url) AND m.decision IN ('rechazar','posponer'))
- AND e.last_observed BETWEEN now()-interval '48 hours' AND now()
- AND NOT EXISTS(SELECT 1 FROM sjm_ops.official_application_receipts_v1 r WHERE r.case_key=c.case_key OR r.application_url=c.source_url)
- AND NOT EXISTS(SELECT 1 FROM sjm_ops.application_submission_claims_v1 r WHERE r.case_key=c.case_key OR r.application_url=c.source_url)
- ORDER BY e.case_key,e.last_observed DESC,e.content_digest
- ), picked AS MATERIALIZED (
- SELECT * FROM latest e WHERE NOT EXISTS(SELECT 1 FROM sjm_ops.radar_mundial_eligibility_triage_v1 t WHERE t.case_key=e.case_key AND t.content_digest=e.content_digest AND t.rule_version=2)
- ORDER BY e.last_observed DESC,e.case_key LIMIT 50
- ), flags AS (
- SELECT e.case_key,e.content_digest,f.*
- FROM picked e CROSS JOIN LATERAL sjm_ops.radar_mundial_filter_signals_v2(e.location_scope,e.title,e.description_excerpt) f
- ), written AS (
- INSERT INTO sjm_ops.radar_mundial_eligibility_triage_v1(case_key,content_digest,rule_version,location_signal,work_language_signal,fee_signal,special_consent_signal,profile_signal,review_state)
- SELECT case_key,content_digest,2,location_signal,work_language_signal,fee_signal,special_consent_signal,profile_signal,review_state
- FROM flags ON CONFLICT DO NOTHING RETURNING review_state
- )
- SELECT count(*),count(*) FILTER(WHERE review_state='location_review_required'),count(*) FILTER(WHERE review_state='special_consent_review_required') INTO n,location_review,consent_review FROM written;
- RETURN jsonb_build_object('status','ok','new_triage',n,'location_review',location_review,'special_consent_review',consent_review,'rule_version',2,'eligibility_confirmed',false,'external_submissions',0);
-END $function$;
+ SELECT jsonb_build_object('status','stub');
+$function$;
+REVOKE EXECUTE ON FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1() TO postgres;
+
+\ir ../migrations/20261210_rev240_chat4_triage_declared_location_candidate.sql
 
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_sync_preparation_action_v1()
  RETURNS jsonb
@@ -296,6 +267,74 @@ VALUES (
  now()
 );
 
+-- Greenhouse EU-hosted evidence must normalize to the canonical job-boards host
+-- while keeping the case and pipeline URLs unchanged.
+INSERT INTO sjm_ops.cases(case_key,project_key,lane,status,source_url,due_at)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'commercial',
+ 'radar',
+ 'identified',
+ 'https://job-boards.greenhouse.io/agency/jobs/4675669101',
+ NULL
+);
+
+INSERT INTO sjm_ops.application_pipeline(case_key,official_url,stage,required_action,human_intervention)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'https://job-boards.greenhouse.io/agency/jobs/4675669101',
+ 'needs_eligibility',
+ 'Verify canonical Greenhouse job identity and official requirements',
+ true
+);
+
+INSERT INTO sjm_ops.radar_mundial_official_listing_evidence_v1(
+ case_key,content_digest,location_scope,title,description_excerpt,official_url,last_observed
+)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'rev240-greenhouse-eu-alias-002-v1',
+ 'unverified_country_scope',
+ 'Remote AI trainer',
+ 'The official notice does not specify country eligibility, work language, fees, consent terms, or required qualifications.',
+ 'https://job-boards.eu.greenhouse.io/agency/jobs/4675669101',
+ now()
+);
+
+
+-- A country label shown above the job description is part of location evidence.
+INSERT INTO sjm_ops.cases(case_key,project_key,lane,status,source_url,due_at)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'commercial',
+ 'radar',
+ 'identified',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ NULL
+);
+
+INSERT INTO sjm_ops.application_pipeline(case_key,official_url,stage,required_action,human_intervention)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ 'needs_eligibility',
+ 'Verify official country eligibility',
+ true
+);
+
+INSERT INTO sjm_ops.radar_mundial_official_listing_evidence_v1(
+ case_key,content_digest,location_scope,declared_location,title,description_excerpt,official_url,last_observed
+)
+VALUES (
+ 'radar4:test:us-location-heading-003',
+ 'rev240-us-location-heading-003-v1',
+ 'other_or_unspecified',
+ 'United States of America',
+ 'Sports Specialist',
+ 'Workplace type: Remote.',
+ 'https://example.org/jobs/rev240-us-location-heading-003',
+ now()
+);
 
 DO $unknown_to_review_integration$
 DECLARE
@@ -303,12 +342,25 @@ DECLARE
     sync_result jsonb;
     triage_row record;
     pipeline_row record;
+    alias_pipeline_row record;
+    us_pipeline_row record;
 BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM pg_proc p
+        CROSS JOIN LATERAL aclexplode(p.proacl) a
+        WHERE p.oid='sjm_ops.radar_mundial_eligibility_triage_tick_v1()'::regprocedure
+          AND a.grantee=0
+          AND a.privilege_type='EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'candidate triage replacement broadened PUBLIC execute access';
+    END IF;
+
     triage_result := sjm_ops.radar_mundial_eligibility_triage_tick_v1();
 
     IF triage_result->>'status' <> 'ok'
-       OR (triage_result->>'new_triage')::integer <> 1
-       OR (triage_result->>'location_review')::integer <> 1
+       OR (triage_result->>'new_triage')::integer <> 3
+       OR (triage_result->>'location_review')::integer <> 3
        OR (triage_result->>'eligibility_confirmed')::boolean IS DISTINCT FROM false
        OR (triage_result->>'external_submissions')::integer <> 0 THEN
         RAISE EXCEPTION 'triage tick did not fail closed: %', triage_result;
@@ -326,6 +378,31 @@ BEGIN
        OR triage_row.profile_signal <> 'profile_unconfirmed'
        OR triage_row.review_state <> 'location_review_required' THEN
         RAISE EXCEPTION 'unknown requirements were not stored as review signals: %', row_to_json(triage_row);
+    END IF;
+
+    SELECT * INTO STRICT triage_row
+    FROM sjm_ops.radar_mundial_eligibility_triage_v1
+    WHERE case_key='radar4:test:greenhouse-eu-alias-002'
+      AND rule_version=2;
+
+    IF triage_row.location_signal <> 'other_or_unspecified'
+       OR triage_row.work_language_signal <> 'work_language_unconfirmed'
+       OR triage_row.fee_signal <> 'fee_not_established'
+       OR triage_row.special_consent_signal <> 'consent_requirements_unconfirmed'
+       OR triage_row.profile_signal <> 'profile_unconfirmed'
+       OR triage_row.review_state <> 'location_review_required' THEN
+        RAISE EXCEPTION 'Greenhouse EU alias evidence was not accepted into review: %', row_to_json(triage_row);
+    END IF;
+
+    SELECT * INTO STRICT triage_row
+    FROM sjm_ops.radar_mundial_eligibility_triage_v1
+    WHERE case_key='radar4:test:us-location-heading-003'
+      AND rule_version=2;
+
+    IF triage_row.location_signal <> 'country_restriction_mentioned'
+       OR triage_row.review_state <> 'location_review_required'
+       OR triage_row.work_language_signal <> 'work_language_unconfirmed' THEN
+        RAISE EXCEPTION 'US location heading was not treated as a geographic review signal: %', row_to_json(triage_row);
     END IF;
 
     sync_result := sjm_ops.radar_mundial_sync_preparation_action_v1();
@@ -351,11 +428,35 @@ BEGIN
         RAISE EXCEPTION 'unknown requirements did not remain in human review: %', row_to_json(pipeline_row);
     END IF;
 
+    SELECT * INTO STRICT alias_pipeline_row
+    FROM sjm_ops.application_pipeline
+    WHERE case_key='radar4:test:greenhouse-eu-alias-002';
+
+    IF alias_pipeline_row.stage <> 'needs_eligibility'
+       OR alias_pipeline_row.human_intervention IS DISTINCT FROM true
+       OR strpos(alias_pipeline_row.required_action,'Confirmar admisión desde Colombia')=0
+       OR strpos(alias_pipeline_row.required_action,'El idioma de trabajo no está confirmado')=0
+       OR strpos(alias_pipeline_row.required_action,'Costo de postulación no confirmado')=0
+       OR strpos(alias_pipeline_row.required_action,'No confirma elegibilidad ni autoriza enviar')=0 THEN
+        RAISE EXCEPTION 'Greenhouse EU alias did not remain in human review: %', row_to_json(alias_pipeline_row);
+    END IF;
+
+    SELECT * INTO STRICT us_pipeline_row
+    FROM sjm_ops.application_pipeline
+    WHERE case_key='radar4:test:us-location-heading-003';
+
+    IF us_pipeline_row.stage <> 'needs_eligibility'
+       OR us_pipeline_row.human_intervention IS DISTINCT FROM true
+       OR strpos(us_pipeline_row.required_action,'Restricción geográfica mencionada; verificar incompatibilidad con Colombia.')=0
+       OR strpos(us_pipeline_row.required_action,'No confirma elegibilidad ni autoriza enviar')=0 THEN
+        RAISE EXCEPTION 'US location heading did not remain in human review: %', row_to_json(us_pipeline_row);
+    END IF;
+
     IF EXISTS (SELECT 1 FROM sjm_ops.official_application_receipts_v1)
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1) THEN
         RAISE EXCEPTION 'unexpected submission receipt or claim created';
     END IF;
 
-    RAISE NOTICE 'PASS: production triage tick and preparation sync route unknown requirements to human review; no eligibility confirmation, stage change, receipt, claim, or external submission';
+    RAISE NOTICE 'PASS: candidate triage reads declared location; preserves restricted ACL; Greenhouse EU alias normalized; US location heading flagged; no eligibility confirmation, stage change, receipt, claim, or external submission';
 END
 $unknown_to_review_integration$;
