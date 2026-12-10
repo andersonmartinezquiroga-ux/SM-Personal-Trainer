@@ -440,6 +440,7 @@ def create_fixture(c):
         v_caps text[];
         v_scope smallint;
         v_changed integer:=0;
+        v_rows integer:=0;
         v_cap text;
       BEGIN
         IF NOT sjm_ops.kairos_authorize_v1('access.manage',NULL) THEN
@@ -488,7 +489,8 @@ def create_fixture(c):
             SET revoked_at=pg_catalog.now()
             WHERE user_id=p_target_user AND capability=v_cap
               AND radar_scope=v_scope AND revoked_at IS NULL;
-            GET DIAGNOSTICS v_changed = ROW_COUNT;
+            GET DIAGNOSTICS v_rows = ROW_COUNT;
+            v_changed:=v_changed+v_rows;
           END IF;
         END LOOP;
 
@@ -624,6 +626,8 @@ def create_fixture(c):
                granted_at=now-timedelta(days=3),expires_at=now-timedelta(days=2))
     grant_caps(c,USERS["revoked_cap"],["radars.read"],
                granted_by=USERS["owner"],radar_scope=7,revoked_at=now)
+    grant_caps(c,USERS["unconfirmed"],["radars.read"],
+               granted_by=USERS["owner"],radar_scope=7)
 
     c.execute("INSERT INTO sjm_ops.kairos_alerts_v1 VALUES('event-1','Synthetic alert')")
     c.execute("INSERT INTO sjm_ops.kairos_radar_fixture_v1 VALUES(7,'r7-1','Radar seven fixture'),(8,'r8-1','Radar eight fixture')")
