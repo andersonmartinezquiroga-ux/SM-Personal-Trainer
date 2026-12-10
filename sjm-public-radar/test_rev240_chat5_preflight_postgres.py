@@ -11,6 +11,7 @@ from pathlib import Path
 from datetime import timedelta
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 CASE_KEY = "radar2:test:chat5-preflight-synthetic-001"
@@ -110,7 +111,7 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
                 required_count integer NOT NULL,
                 public_schema jsonb NOT NULL
             );
-        """)
+        """, prepare=False)
 
         migration_path = (
             Path(__file__).resolve().parent
@@ -193,7 +194,7 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
                 (id,state,operation,target_url,completed_at,response_summary)
             VALUES (4685,'done','inspect',%s,%s,%s::jsonb)
             """,
-            (OFFICIAL_URL, observed, psycopg.types.json.Jsonb(summary)),
+            (OFFICIAL_URL, observed, Jsonb(summary)),
         )
         self.conn.execute(
             """
@@ -218,7 +219,7 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
                 API_URL,
                 observed,
                 RETURNED_URL,
-                psycopg.types.json.Jsonb(schema),
+                Jsonb(schema),
             ),
         )
 
