@@ -339,6 +339,7 @@ BEGIN
   END IF;
 
   RETURN pg_catalog.jsonb_build_object(
+    'contract', 'sjm_official_receipt_writer_v1',
     'recorded', true,
     'readback_verified', true,
     'claim_state', 'receipt_verified',
