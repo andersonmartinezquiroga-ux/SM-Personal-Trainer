@@ -880,9 +880,6 @@ class OptionalDraftBlockerTests(unittest.TestCase):
         self.assertFalse(r["submitted"])
 
 
-if __name__=="__main__": unittest.main()
-
-
 class YPAISpeechSharedSyntheticFixtureWorkflowTests(unittest.TestCase):
     def setUp(self):
         from form_adapter import YPAI_SPEECH_SYNTHETIC_CASE_ID, YPAI_SPEECH_SYNTHETIC_URL
@@ -966,3 +963,6 @@ class YPAISpeechSharedSyntheticFixtureWorkflowTests(unittest.TestCase):
         names = {x["name"] for x in result["fields"]}
         self.assertEqual(names, {"name", "email", "consent", "cv"})
         self.assertTrue(names.isdisjoint({"l1", "education_level", "years_experience"}))
+
+if __name__ == "__main__":
+    unittest.main()
