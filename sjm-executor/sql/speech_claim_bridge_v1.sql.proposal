@@ -1,0 +1,106 @@
+-- PROPOSAL ONLY — NOT A MIGRATION. DO NOT APPLY TO ACTIVE SUPABASE.
+-- This bridge calls only the existing exact Speech claim core. It can create
+-- one database reservation when the core's full readiness gate passes.
+-- It never submits a form, clicks the portal, or writes a receipt.
+
+CREATE OR REPLACE FUNCTION public.sjm_c360_speech_claim_bridge_v1(
+  p_secret text,
+  p_identity_digest text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_expected_secret text;
+  v_core jsonb;
+  v_claim_id uuid;
+  v_case_key constant text :=
+    'radar3:employment:ypai-conversational-speech-contributor-co-20261125';
+  v_official_url constant text :=
+    'https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co';
+BEGIN
+  SELECT decrypted_secret INTO v_expected_secret
+  FROM vault.decrypted_secrets
+  WHERE name='sjm_ypai_submit_token_20261017'
+  LIMIT 1;
+
+  IF v_expected_secret IS NULL OR pg_catalog.length(v_expected_secret)<25
+     OR p_secret IS NULL OR pg_catalog.length(p_secret)<25
+     OR pg_catalog.length(p_secret)>512
+     OR pg_catalog.sha256(pg_catalog.convert_to(v_expected_secret,'UTF8'))
+        <> pg_catalog.sha256(pg_catalog.convert_to(p_secret,'UTF8')) THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',false,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'reason','unauthorized_executor'
+    );
+  END IF;
+
+  IF p_identity_digest IS NULL OR p_identity_digest !~ '^[a-f0-9]{64}$' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'reason','identity_digest_invalid'
+    );
+  END IF;
+
+  -- This is the only mutating core called by the bridge. It already performs
+  -- the Speech-specific readiness/owner-review/consent/identity checks and
+  -- inserts only the exact Speech reservation. It is not a submit function.
+  v_core := sjm_ops.radar_ypai_speech_claim_core_v1(p_identity_digest);
+
+  IF v_core IS NULL OR pg_catalog.jsonb_typeof(v_core) IS DISTINCT FROM 'object'
+     OR v_core->>'case_key' IS DISTINCT FROM v_case_key
+     OR v_core->>'official_url' IS DISTINCT FROM v_official_url
+     OR v_core->>'external_submission' IS DISTINCT FROM 'false' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'reason','speech_claim_core_contract_mismatch'
+    );
+  END IF;
+
+  IF v_core->>'reserved' IS DISTINCT FROM 'true' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'case_key',v_case_key,'official_url',v_official_url,
+      'reason',coalesce(v_core->>'reason','reservation_not_created')
+    );
+  END IF;
+
+  BEGIN
+    v_claim_id := (v_core->>'claim_id')::uuid;
+  EXCEPTION WHEN others THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'reason','speech_claim_core_returned_invalid_uuid'
+    );
+  END;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+    'authorized',true,'reserved',true,'reservation_performed',true,
+    'external_submission',false,'submit_allowed',false,
+    'live_form_review_required',true,
+    'claim_id',v_claim_id::text,
+    'case_key',v_case_key,'official_url',v_official_url,
+    'reason','reservation_only_live_form_review_required'
+  );
+END;
+$function$;
+
+ALTER FUNCTION public.sjm_c360_speech_claim_bridge_v1(text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.sjm_c360_speech_claim_bridge_v1(text,text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_speech_claim_bridge_v1(text,text)
+  TO service_role;
