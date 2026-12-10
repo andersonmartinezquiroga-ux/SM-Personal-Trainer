@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import sqlite3
 import unittest
 
 from speech_receipt_sqlite_lab import (
@@ -177,6 +178,19 @@ class SpeechReceiptSQLiteLabTests(unittest.TestCase):
             with self.assertRaisesRegex(Exception, "exact_reserved_claim_case_url_not_found"):
                 lab.record_receipt(bad)
             self.assertEqual(lab.counts()["receipts"], 0)
+        finally:
+            lab.close()
+
+    def test_receipt_and_audit_are_immutable_after_commit(self):
+        lab = self.make_lab()
+        try:
+            lab.record_receipt(make_evidence())
+            with self.assertRaises(sqlite3.IntegrityError):
+                lab._db.execute("UPDATE official_receipts SET employer_reference='CHANGED'")
+            with self.assertRaises(sqlite3.IntegrityError):
+                lab._db.execute("DELETE FROM receipt_audit")
+            self.assertEqual(lab.counts()["receipts"], 1)
+            self.assertEqual(lab.counts()["audits"], 1)
         finally:
             lab.close()
 
