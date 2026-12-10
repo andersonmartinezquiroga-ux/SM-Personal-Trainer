@@ -14,6 +14,7 @@ import json
 import uuid
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
+from official_receipt_store import capture_verified_receipt, ReceiptContractError
 
 ROLE_CONFIG = {
     "data-annotator-co": {
@@ -288,10 +289,12 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
         page.set_default_timeout(6500)
         posts = []
         post_statuses = []
+        post_responses = []
         filling_started = False
         def record_post_response(response):
             if response.request.method == "POST" and response.url == endpoint:
                 post_statuses.append(response.status)
+                post_responses.append(response)
         page.on("response", record_post_response)
 
         def route_guard(route):
@@ -472,10 +475,15 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # after browser preparation, before consuming the durable claim.
             # Couple the last authorization recheck, one-time DB claim and click.
             # No browser submit is reachable when either gate rejects or is uncertain.
+            attempt_started_at = None
+
             def record_claim(claim_id):
                 out["submission_claim_id"] = claim_id
 
             def click_once():
+                nonlocal attempt_started_at
+                # Timestamp the single irreversible click, after both fresh gates.
+                attempt_started_at = datetime.now(timezone.utc)
                 out["attempted_submit"] = True
                 buttons.first.click(timeout=10000, no_wait_after=True)
 
@@ -494,6 +502,7 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             try:
                 page.wait_for_timeout(5000)
                 if (len(posts) == 1 and len(post_statuses) == 1
+                        and len(post_responses) == 1
                         and 200 <= post_statuses[0] < 300
                         and visible_role_receipt(page, cfg["opening"])
                         and urlparse(page.url).hostname == "freelancer.ypai.ai"):
@@ -502,6 +511,26 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                     out["confirmation_marker"] = "application received"
                     out["receipt_http_status"] = post_statuses[0]
                     out["receipt_visible_after_click"] = True
+                    try:
+                        out["_verified_receipt_payload"] = capture_verified_receipt(
+                            claim_id=out["submission_claim_id"],
+                            case_key=case_key,
+                            application_url=target,
+                            role_label=cfg["opening"],
+                            attempt_started_at=attempt_started_at,
+                            outgoing_post_count=len(posts),
+                            response=post_responses[0],
+                            page=page,
+                        )
+                        out["receipt_evidence_prepared"] = True
+                    except Exception as exc:
+                        # Portal success and durable storage are separate facts.
+                        # Missing source identity/reference fails closed; never retry the POST.
+                        out["receipt_evidence_prepared"] = False
+                        out["receipt_evidence_blocked_reason"] = (
+                            str(exc)[:100] if isinstance(exc, ReceiptContractError)
+                            else type(exc).__name__
+                        )
                 else:
                     alerts = page.locator('[role="alert"],[aria-live="assertive"]')
                     out["status"] = "submission_uncertain"
