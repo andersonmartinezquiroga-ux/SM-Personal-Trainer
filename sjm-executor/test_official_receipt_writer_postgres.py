@@ -327,6 +327,65 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
             {"gmail_message_id": (False, False), "recorded_at": (True, True)},
         )
 
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                DROP CONSTRAINT application_submission_claims_v1_state_check
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                ADD CONSTRAINT test_incompatible_claim_state_check
+                CHECK (state IN ('reserved','manual_review'))
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_claim_state_check_must_allow_receipt_verified",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                DROP CONSTRAINT test_incompatible_claim_state_check
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                ADD CONSTRAINT application_submission_claims_v1_state_check
+                CHECK (state IN ('reserved','receipt_verified','manual_review'))
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                DROP CONSTRAINT official_application_receipts_v1_receipt_origin_check
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ADD CONSTRAINT test_incompatible_receipt_origin_check
+                CHECK (receipt_origin = 'verified_employer_email')
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_receipt_origin_check_must_allow_site_confirmation",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                DROP CONSTRAINT test_incompatible_receipt_origin_check
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ADD CONSTRAINT official_application_receipts_v1_receipt_origin_check
+                CHECK (receipt_origin IN ('verified_employer_email','site_confirmation'))
+            """)
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
+
     def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
         received = datetime.now(timezone.utc) - timedelta(days=2)
         with connect() as conn:
