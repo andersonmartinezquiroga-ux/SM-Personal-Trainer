@@ -373,6 +373,80 @@ class GmailReplyIdentityAdapter:
         )
 
 
+
+def _unwrap_gmail_connector_response(value: Any, operation: str) -> dict[str, Any]:
+    """Unwrap a ChatGPT Gmail connector response without handling credentials."""
+    if not isinstance(value, dict):
+        raise FollowupBlocked("gmail_connector_" + operation + "_response_invalid")
+    if "error" in value:
+        raise FollowupBlocked("gmail_connector_" + operation + "_failed")
+    payload = value.get("result", value)
+    if not isinstance(payload, dict):
+        raise FollowupBlocked("gmail_connector_" + operation + "_payload_invalid")
+    return payload
+
+
+class GmailConnectorSnapshotAdapter:
+    """Bridge exact OAuth connector outputs into the cryptographic verifier.
+
+    The host calls Gmail get_profile({}) and read_email({
+      message_id: exact_provider_id, include_raw_mime: true
+    }) through its already-authorized connector, then supplies those responses
+    here. This class never receives OAuth tokens, passwords, or account secrets.
+    It does not search Gmail or issue any connector call itself.
+    """
+
+    def __init__(
+        self,
+        profile_response: Any,
+        message_response: Any,
+        *,
+        trusted_sender_domains: tuple[str, ...],
+        dnsfunc: Callable[..., bytes] | None = None,
+    ) -> None:
+        self._profile = _unwrap_gmail_connector_response(
+            profile_response, "get_profile"
+        )
+        self._message = _unwrap_gmail_connector_response(
+            message_response, "read_email"
+        )
+        self._trusted_domains = trusted_sender_domains
+        self._dnsfunc = dnsfunc
+
+    def identity_adapter(self) -> GmailReplyIdentityAdapter:
+        def read_profile() -> dict[str, Any]:
+            email = self._profile.get("email")
+            if not isinstance(email, str) or not email.strip():
+                raise FollowupBlocked("gmail_connector_profile_email_missing")
+            return {"email": email.strip()}
+
+        def read_message(
+            message_id: str, *, include_raw_mime: bool = False
+        ) -> dict[str, Any]:
+            if include_raw_mime is not True:
+                raise FollowupBlocked("gmail_connector_raw_mime_required")
+            if self._message.get("id") != message_id:
+                raise FollowupBlocked("gmail_connector_exact_message_id_mismatch")
+            required = (
+                "thread_id", "from", "to", "subject", "email_ts",
+                "raw_mime", "raw_mime_base64url",
+            )
+            missing = [
+                field_name for field_name in required
+                if self._message.get(field_name) is None
+            ]
+            if missing:
+                raise FollowupBlocked("gmail_connector_read_email_missing_fields")
+            return self._message
+
+        return GmailReplyIdentityAdapter(
+            read_message,
+            read_profile,
+            trusted_sender_domains=self._trusted_domains,
+            dnsfunc=self._dnsfunc,
+        )
+
+
 def _one_row(readback: Any, name: str) -> dict[str, Any]:
     rows = readback.get(name)
     if not isinstance(rows, list):
