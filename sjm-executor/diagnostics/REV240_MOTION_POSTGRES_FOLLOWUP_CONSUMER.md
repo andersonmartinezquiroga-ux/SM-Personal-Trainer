@@ -70,11 +70,11 @@ This is a real code-to-code integration test against the pinned PostgreSQL funct
 - Python compile: PASS
 - Unit and integration tests: PASS
 
-    Ran 27 tests (final suite; exact duration is recorded in CI)
+    Ran 27 tests in 0.292s
 
     OK
 
-Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569357695 (25-test run before the two final hardening cases; latest run linked in branch CI)
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569777926
 
 ## Production blockers — deliberately fail closed
 
