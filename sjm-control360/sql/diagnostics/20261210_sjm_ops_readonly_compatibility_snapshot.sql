@@ -253,8 +253,6 @@ SELECT pg_catalog.jsonb_pretty(
         'can_create_databases', r.rolcreatedb,
         'inherits_privileges', r.rolinherit,
         'bypasses_rls', r.rolbypassrls,
-        'is_replication_role', r.rolreplication
-      ) ORDER BY r.rolname)
         'is_replication_role', r.rolreplication,
         'memberships', COALESCE((
           SELECT pg_catalog.jsonb_agg(m.rolname ORDER BY m.rolname)
