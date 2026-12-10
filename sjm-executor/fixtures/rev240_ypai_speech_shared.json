@@ -1,0 +1,18 @@
+{
+  "fixture_id": "SJM-REV240-YPAI-SPEECH-001",
+  "fixture_version": 1,
+  "fixture_mode": "synthetic_offline_only",
+  "network_access": false,
+  "consumers": [7, 9, 10],
+  "case_key": "radar240:synthetic:ypai-speech:shared-001",
+  "application_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+  "form_fields": [
+    {"name": "name", "type": "text", "required": true, "label": "Full name"},
+    {"name": "email", "type": "email", "required": true, "label": "Email"},
+    {"name": "consent", "type": "checkbox", "required": true, "label": "I consent to YPAI processing my application for this role"},
+    {"name": "cv", "type": "file", "required": false, "label": "CV (optional)"}
+  ],
+  "authorization_scopes": ["terms_or_privacy"],
+  "expected_gate_state": "owner_authorization_required",
+  "submit_allowed": false
+}
