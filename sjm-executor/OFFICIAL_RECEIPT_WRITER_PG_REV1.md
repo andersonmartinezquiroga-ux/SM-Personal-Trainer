@@ -51,3 +51,23 @@ After reviewing this branch and its successful PostgreSQL CI run, a separately a
 4. Only after separate approval, deploy the selected branch commit to Render with auto-deploy still off and verify the running SHA. This task does not do that.
 
 Until the SQL migration and private Edge Function are live, the executor reports \`writer_unavailable\` and never marks the receipt as stored or ready for follow-up.
+
+
+## Chat 10 acceptance extension — 2026-12-10
+
+The isolated PostgreSQL suite was extended against the actual function defined in this migration (not a second writer):
+
+- A fresh connection, opened after the writer call has closed its connection, re-reads the receipt, evidence/audit row, and claim state and compares exact identity, reference, timestamps, evidence digest and payload digest.
+- A second synthetic expediente owns a different reserved claim UUID; attempting to bind that UUID to the Motion case is rejected as exact_reserved_claim_not_found.
+- A second synthetic expediente owns a site-confirmation reference; attempting to reuse that reference for Motion is rejected as employer_reference_bound_to_another_case.
+- Existing tests continue to cover two concurrent writer calls, one receipt/evidence row, idempotent replay, rollback after an injected evidence/audit failure, exact readback, changed-reference conflict, pre-existing employer-email receipt preservation, and the service-role-only execute boundary.
+
+The reference-ownership assertion exposed a missing guard in the first test run: the writer accepted a site reference already stored for another case. The isolated migration now adds the partial unique index official_application_receipts_v1_site_reference_uq for non-null site-confirmation references and an explicit cross-case check with the stable rejection reason above. This is part of the proposed migration only; it has not been applied to the active database.
+
+Verification:
+- Commit: 464316338e5436c22fb58ea7a1813b3dda152ab3
+- PostgreSQL workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48562653961
+- Result: 11 PostgreSQL writer tests passed; 15 offline adapter/API tests passed; executor modules compiled.
+- The earlier run on test commit 6de14106a5f5711cc523e7e9fd49424adc8088f3 failed exactly the new cross-expediente reference assertion, before the migration guard was added. The successful run is against the later commit above.
+
+No active Supabase project, Render service, production schema, secret, schedule, permission, main, or application submission was changed. The branch and SQL remain isolated proposals pending separate review and explicit authorization.
