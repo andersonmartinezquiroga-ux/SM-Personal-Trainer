@@ -44,11 +44,11 @@ class SpeechBridgeProposalTests(unittest.TestCase):
         self.assertIn("FUNCTION public.sjm_c360_speech_readiness_bridge_v1", SQL)
         self.assertIn("SECURITY INVOKER", SQL)
         self.assertEqual(
-            len(re.findall(r"GRANT EXECUTE .* TO service_role;", SQL)),
+            len(re.findall(r"(?is)GRANT EXECUTE[\s\S]*?TO service_role;", SQL)),
             2,
         )
         self.assertEqual(
-            len(re.findall(r"REVOKE ALL .* FROM PUBLIC, anon, authenticated, service_role;", SQL)),
+            len(re.findall(r"(?is)REVOKE ALL[\s\S]*?FROM PUBLIC, anon, authenticated, service_role;", SQL)),
             2,
         )
         self.assertNotRegex(SQL, r"(?i)GRANT\s+.*\bTO\s+(PUBLIC|anon|authenticated)\b")

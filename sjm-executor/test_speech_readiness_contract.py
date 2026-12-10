@@ -3,10 +3,26 @@ import sys
 import unittest
 import types
 
-# The contract module must remain pure; no sockets or portal/browser clients.
+# No external network or portal/browser access. The only permitted socket
+# destination is the disposable PostgreSQL service on loopback in CI.
+_ALLOWED_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
 def _deny_network(event, args):
-    if event.startswith("socket."):
-        raise AssertionError("network_forbidden_in_readiness_contract_tests")
+    if event == "socket.getaddrinfo":
+        host = args[0] if args else None
+        if host in _ALLOWED_LOOPBACK:
+            return
+        raise AssertionError("external_network_forbidden_in_readiness_contract_tests")
+    if event == "socket.connect":
+        address = args[1] if len(args) > 1 else None
+        if isinstance(address, tuple) and address and address[0] in _ALLOWED_LOOPBACK:
+            return
+        raise AssertionError("non_loopback_network_forbidden_in_readiness_contract_tests")
+    if event == "socket.sendto":
+        address = args[1] if len(args) > 1 else None
+        if isinstance(address, tuple) and address and address[0] in _ALLOWED_LOOPBACK:
+            return
+        raise AssertionError("non_loopback_network_forbidden_in_readiness_contract_tests")
 
 sys.addaudithook(_deny_network)
 
