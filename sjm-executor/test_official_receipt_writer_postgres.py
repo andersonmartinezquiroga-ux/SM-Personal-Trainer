@@ -163,7 +163,15 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertEqual(result["claim_state"], "receipt_verified")
         self.assertFalse(result["replayed"])
         for key, value in payload.items():
-            self.assertEqual(result[key], value)
+            if key in ("attempt_started_at", "received_at"):
+                # PostgreSQL's timestamptz JSON formatting may trim trailing
+                # fractional zeroes; compare instants, not equivalent strings.
+                self.assertEqual(
+                    datetime.fromisoformat(result[key]),
+                    datetime.fromisoformat(value),
+                )
+            else:
+                self.assertEqual(result[key], value)
         self.assertEqual(counts(), (1, 1, 1))
 
     def test_same_exact_receipt_is_idempotent_without_duplicate_rows(self):
