@@ -123,7 +123,7 @@ def _google_auth_results(message: Any) -> str:
     if not re.search(r"\bspf=pass\b", lowered):
         raise EmailReceiptBlocked("google_spf_result_not_pass")
     if not re.search(
-        r"\bsmtp\.mailfrom=(?:[^@;\\s]+@)?(?:[a-z0-9-]+\\.)*ypai\\.ai\\b",
+        r"\bsmtp\.mailfrom=(?:[^@;\s]+@)?(?:[a-z0-9-]+\.)*ypai\.ai\b",
         lowered,
     ):
         raise EmailReceiptBlocked("google_spf_mailfrom_not_aligned")
