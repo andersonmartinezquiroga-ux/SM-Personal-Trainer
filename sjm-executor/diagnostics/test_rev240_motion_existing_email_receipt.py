@@ -23,6 +23,7 @@ from rev240_motion_existing_email_receipt import (
     AuthenticatedGmailReceipt,
     EmailReceiptBlocked,
     GmailConnectorIdentityAdapter,
+    GoogleGmailApiServiceReader,
     consume_existing_motion_email_receipt,
 )
 
@@ -205,6 +206,49 @@ class FakeAuthenticatedGmailProfile:
         return {"email": self.email}
 
 
+class FakeGoogleRequest:
+    def __init__(self, payload, calls):
+        self.payload = payload
+        self.calls = calls
+
+    def execute(self):
+        self.calls.append(("execute",))
+        return deepcopy(self.payload)
+
+
+class FakeGoogleMessages:
+    def __init__(self, payload, calls):
+        self.payload = payload
+        self.calls = calls
+
+    def get(self, **kwargs):
+        self.calls.append(("messages.get", kwargs))
+        return FakeGoogleRequest(self.payload, self.calls)
+
+
+class FakeGoogleUsers:
+    def __init__(self, profile, message, calls):
+        self.profile = profile
+        self.message = message
+        self.calls = calls
+
+    def getProfile(self, **kwargs):
+        self.calls.append(("getProfile", kwargs))
+        return FakeGoogleRequest(self.profile, self.calls)
+
+    def messages(self):
+        return FakeGoogleMessages(self.message, self.calls)
+
+
+class FakeGoogleGmailService:
+    def __init__(self, profile, message):
+        self.calls = []
+        self._users = FakeGoogleUsers(profile, message, self.calls)
+
+    def users(self):
+        return self._users
+
+
 class MotionExistingEmailReceiptTests(unittest.TestCase):
     def setUp(self):
         self.raw = make_raw_message()
@@ -285,6 +329,56 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
         result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
         self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
         self.assertEqual(result["gmail_message_id"], MESSAGE_ID)
+
+    def test_google_api_service_reader_uses_authenticated_profile_and_raw_format(self):
+        raw = make_multipart_raw_message()
+        api_message = {
+            "id": MESSAGE_ID,
+            "threadId": THREAD_ID,
+            "internalDate": str(
+                int(datetime.fromisoformat(RECEIVED_AT).timestamp() * 1000)
+            ),
+            "raw": base64.urlsafe_b64encode(raw).decode("ascii").rstrip("="),
+        }
+        service = FakeGoogleGmailService(
+            {"emailAddress": "candidate@example.test"},
+            api_message,
+        )
+        reader = GoogleGmailApiServiceReader(service)
+        adapter = GmailConnectorIdentityAdapter(
+            reader.read_message, reader.read_profile, dnsfunc=dnsfunc
+        )
+        result = consume_existing_motion_email_receipt(receipt_row(), adapter)
+        self.assertTrue(result["dkim_verified"])
+        self.assertEqual(result["employer_reference"], REFERENCE)
+        self.assertIn(("getProfile", {"userId": "me"}), service.calls)
+        self.assertIn(
+            (
+                "messages.get",
+                {"userId": "me", "id": MESSAGE_ID, "format": "raw"},
+            ),
+            service.calls,
+        )
+
+    def test_google_api_reader_refuses_non_raw_and_wrong_message_id(self):
+        raw = make_raw_message()
+        api_message = {
+            "id": "ffeeddccbbaa0099",
+            "threadId": THREAD_ID,
+            "internalDate": str(
+                int(datetime.fromisoformat(RECEIVED_AT).timestamp() * 1000)
+            ),
+            "raw": base64.urlsafe_b64encode(raw).decode("ascii").rstrip("="),
+        }
+        service = FakeGoogleGmailService(
+            {"emailAddress": "candidate@example.test"},
+            api_message,
+        )
+        reader = GoogleGmailApiServiceReader(service)
+        with self.assertRaisesRegex(EmailReceiptBlocked, "google_gmail_raw_mime_required"):
+            reader.read_message(MESSAGE_ID, include_raw_mime=False)
+        with self.assertRaisesRegex(EmailReceiptBlocked, "gmail_message_id_binding_mismatch"):
+            reader.read_message(MESSAGE_ID, include_raw_mime=True)
 
     def test_connected_gmail_profile_must_be_available_and_match_recipient(self):
         blocked_adapter = GmailConnectorIdentityAdapter(
