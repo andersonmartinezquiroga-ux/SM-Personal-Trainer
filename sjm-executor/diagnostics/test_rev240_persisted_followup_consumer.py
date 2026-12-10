@@ -99,7 +99,7 @@ class PersistedFollowupConsumerTests(unittest.TestCase):
             self.adapter if adapter is _DEFAULT else adapter,
         )
 
-    def blocked(self, expected, *, readback=None, message=None, adapter=None):
+    def blocked(self, expected, *, readback=_DEFAULT, message=_DEFAULT, adapter=_DEFAULT):
         with self.assertRaisesRegex(FollowupBlocked, expected):
             self.consume(readback=readback, message=message, adapter=adapter)
 
