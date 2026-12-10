@@ -271,6 +271,62 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertIn("WHERE", correct_definition)
         self.assertIn("site_confirmation", correct_definition)
 
+    def test_migration_fails_closed_on_summary_nullability_and_default_mismatch(self):
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN gmail_message_id SET NOT NULL
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_incompatible_summary_table_nullability_or_default",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN gmail_message_id DROP NOT NULL
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN recorded_at DROP DEFAULT
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_incompatible_summary_table_nullability_or_default",
+            str(caught.exception),
+        )
+
+        # Restore only the disposable schema and prove the exact migration
+        # succeeds again once both writer-critical assumptions are satisfied.
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN recorded_at SET DEFAULT clock_timestamp()
+            """)
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
+
+        with connect() as conn:
+            meta = conn.execute("""
+                SELECT a.attname, a.attnotnull, d.oid IS NOT NULL
+                FROM pg_catalog.pg_attribute a
+                LEFT JOIN pg_catalog.pg_attrdef d
+                  ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+                WHERE a.attrelid='sjm_ops.official_application_receipts_v1'::regclass
+                  AND a.attname IN ('gmail_message_id','recorded_at')
+            """).fetchall()
+        self.assertEqual(
+            {row[0]: (row[1], row[2]) for row in meta},
+            {"gmail_message_id": (False, False), "recorded_at": (True, True)},
+        )
+
     def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
         received = datetime.now(timezone.utc) - timedelta(days=2)
         with connect() as conn:
