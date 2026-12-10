@@ -1,12 +1,12 @@
 # Supabase SECURITY DEFINER RPC review — 2026-12-10
 
-**Scope:** the seven remaining SJM RPCs flagged by Supabase's `authenticated_security_definer_function_executable` advisor.  
+**Scope:** all 14 public SJM RPCs flagged by Supabase's `authenticated_security_definer_function_executable` advisor.  
 **Method:** read-only catalog, function-definition, ACL, RLS-policy, constraint and cardinality inspection.  
 **Disposition:** no production changes, no grants revoked, no functions replaced.
 
 ## Advisor context
 
-The current Supabase security advisor reports **14** public SECURITY DEFINER functions executable by `authenticated`. Seven other SJM functions were reviewed in the America/Control 360 preflight. This document covers the remaining seven:
+The current Supabase security advisor reports **14** public SECURITY DEFINER functions executable by `authenticated`. The first seven below are business/Kairós RPCs; the other seven are the C360/Kairós control-plane and read-only overview RPCs. All 14 were inspected directly in the live PostgreSQL catalog and function definitions:
 
 1. `sjm_business_create_org_v1(text,text)`
 2. `sjm_business_member_role_v1(uuid)`
@@ -16,7 +16,21 @@ The current Supabase security advisor reports **14** public SECURITY DEFINER fun
 6. `sjm_kairos_notice_read_status_v1(uuid)`
 7. `sjm_kairos_ui_alert_v1(text)`
 
-All seven are owned by `postgres`. Their ACL is `{postgres=X/postgres,authenticated=X/postgres}`; none grants EXECUTE to PUBLIC, `anon`, or `service_role`. All use a locked search path (`''` or `pg_catalog`). The advisor warning is triggered by the SECURITY DEFINER + authenticated EXECUTE combination; it is not, by itself, proof of an exploitable path.
+All 14 are owned by `postgres`. Their ACL is `{postgres=X/postgres,authenticated=X/postgres}`; none grants EXECUTE to PUBLIC, `anon`, or `service_role`. All use a locked search path (`''` or `pg_catalog`). The advisor warning is triggered by the SECURITY DEFINER + authenticated EXECUTE combination; it is not, by itself, proof of an exploitable path.
+
+The seven additional control-plane/read RPCs are:
+
+| RPC | Authorization and behavior observed | Assessment |
+|---|---|---|
+| `sjm_c360_good_news_v1()` | Calls `sjm_c360_mobile_read_v1()` before returning shared SJM good-news, receipt and response summaries from private tables. | Protected by the live-session, confirmed-email and owner-allowlist gate. Returns global SJM dashboard information, not per-user data. |
+| `sjm_c360_mobile_read_v1()` | Requires non-null `auth.uid()`, a matching live `auth.sessions` row, confirmed email, and SHA-256 email match in `sjm_ops.kairos_mentor_allowed_v1`. Returns global radar summary and delivery-error aggregates. | Strong session/allowlist gate, but it is a global owner gate, not a multi-tenant membership model. |
+| `sjm_c360_owner_panel_snapshot_v1()` | Requires authenticated non-anonymous JWT, matching active session, confirmed user email, an enabled phone device belonging to that user, and exactly one distinct enabled device owner. Then calls a private postgres/service-role-only closure function and checks a read-only contract. | Explicitly single-device-owner and read-only. |
+| `sjm_kairos_owner_siga_v1(text)` | Independently checks user, session, expiry and allowlist; accepts only the documented SIGA command variants; invokes private `sjm_ops.c360_siga_command_v1`. Its response explicitly reports no submission authorization or verified new submission. | Intended privileged owner command. The private worker is SECURITY INVOKER and executable only by postgres. |
+| `sjm_mando18(text,integer)` | Calls the mobile-read authorization gate; validates the command set; invokes private `mando18_add` for task creation and the owner SIGA path for the zero/all-radar command. | Global control queue, not user-scoped. The private task writer is SECURITY INVOKER and postgres-only. |
+| `sjm_mando18_v2(text,integer)` | Delegates to `sjm_mando18` (therefore inherits its session/allowlist gate), then adds recent advances and closure summaries. | Read extension of the same single-owner control surface. |
+| `sjm_mando18_v3(text,integer,text)` | First calls the gated read path; serializes control with an advisory transaction lock; reads the global pause flag; can pause/resume the global controller or record prepare/reject/postpone decisions against the global permission queue; otherwise delegates to v2. | Privileged global control-plane endpoint. Any allowlisted account can exercise the global pause/decision controls; keep the allowlist single-owner until capability separation is designed. |
+
+Supporting private functions were also inspected: `sjm_ops.c360_siga_command_v1(text)` and `sjm_ops.mando18_add(text,integer)` are SECURITY INVOKER and executable only by postgres; `public.sjm_c360_owner_closure_status_v1(text)` is SECURITY DEFINER but executable only by postgres/service_role, and returns a read-only closure snapshot after checking an enabled device owner.
 
 ## Function-by-function review
 
@@ -58,12 +72,21 @@ However, the mobile-read helper checks membership in the allowlist but does not 
 
 An isolated candidate now moves read receipts entirely to the existing owner/event table and leaves shared workflow state unchanged. It passed 22/22 assertions on PostgreSQL 17, including concurrent acknowledgements, expiry handling, legacy owner_seen compatibility, invalid-session rejection, and a rollback that refuses to run while multiple owners remain allowlisted. Candidate and rollback are recorded in the branch. **No production change was made**; the live allowlist and enabled device owner counts remain one each.
 
+Important boundary: this alert-read correction does **not** make the rest of the SJM control plane multi-owner safe. Adding another row to the existing allowlist would also grant access to global C360 summaries, task-queue commands, and the pause/resume/decision controls exposed by `sjm_mando18`, `sjm_mando18_v2`, `sjm_mando18_v3`, and `sjm_kairos_owner_siga_v1`. The owner-panel snapshot separately rejects more than one enabled device owner. Before adding another owner, split alert-viewer access from global control-owner capability and give each endpoint the intended capability check.
+
+## RLS and remaining advisor findings
+
+Supabase also reports 192 informational `rls_enabled_no_policy` findings. A read-only catalog review of the SJM public tables surfaced by this warning found five public KAIRÓS tables (browser proof, phone codes, phone devices, execution gates, and phone jobs) with RLS enabled and grants only to `service_role`; none grants table access to `anon` or `authenticated`. The seven relations found with anon/authenticated grants among the broader no-policy set are Supabase-managed `storage` and `realtime` relations, not SJM public tables. No PUBLIC table grants were found in that review. Do not add permissive policies to private tables just to silence this informational advisor, and do not change Supabase-managed storage/realtime tables as part of this SJM work.
+
+One separate warning remains: Auth leaked-password protection is disabled. This is a project Auth setting, not a SQL permission issue. It requires an explicit dashboard decision; see [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
 ## Decision
 
-- No blanket revoke of authenticated EXECUTE is recommended: these functions are intended RPC entry points and the reviewed bodies contain explicit user/owner checks.
-- No SECURITY INVOKER conversion is recommended without redesigning their table access; several operations intentionally rely on the private postgres-owned execution context.
-- Preserve the locked search paths and owner-scoped RLS policies.
-- The isolated per-owner read-state correction is tested but not deployed. Keep the production single-owner assumption explicit until that migration is separately approved and applied.
+- No blanket revoke of authenticated EXECUTE is recommended: these are intended RPC entry points and the reviewed bodies contain explicit session, owner, allowlist or delegated capability checks.
+- No SECURITY INVOKER conversion is recommended without redesigning table access; several operations intentionally rely on private postgres-owned execution contexts.
+- Preserve locked search paths and owner-scoped RLS policies.
+- The isolated per-owner read-state correction is tested but not deployed.
+- Keep the production KAIRÓS allowlist at one owner until alert-viewer access is separated from global control-owner capabilities.
 - Treat this as a static authorization review, not a dynamic penetration test. No JWT impersonation, writes, RPC submissions, or production mutations were performed.
 
-**Conclusion:** the seven warnings are explained by authenticated RPC exposure with owner/self checks and private-table boundaries. No immediate cross-owner access path was identified in the inspected definitions and policies. The KAIRÓS global-alert/single-owner coupling has an isolated, tested correction, but it remains a production hardening item until the migration is separately approved and applied.
+**Conclusion:** all 14 advisor-listed RPCs were inspected. No PUBLIC/anon EXECUTE grant was found. The key residual design risk is capability overreach if a second owner is added to the global allowlist; the per-owner alert-read candidate alone does not resolve that broader control-plane boundary.
