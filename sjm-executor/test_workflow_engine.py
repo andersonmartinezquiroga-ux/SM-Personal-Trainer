@@ -959,6 +959,7 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
             "source_revision": 5, "source_inspection_job_id": 2610,
             "form_inspection_job_id": 4699,
             "field_names": ["education_level", "years_experience"],
+            "fields_sha256": "324d9b149e4fdd1977e4b14575b3335527ef2d67ec972b8a22a73fefdb8c3e0e",
             "context_match_verified": True,
         })
         self.assertEqual(result["full_form_readiness"]["required_field_names_missing"],
@@ -1027,6 +1028,14 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
                     self.FIELDS, self.CONTEXT)
             with self.assertRaisesRegex(ValueError, "draft_fields_not_authorized_for_case"):
                 prepare_workflow(self.URL, {"name":"Not approved"}, self.CONTEXT)
+            browser.assert_not_called()
+
+
+    def test_changed_draft_value_is_rejected_before_browser_starts(self):
+        altered = dict(self.FIELDS, years_experience="5 to 9 years")
+        with patch("workflow_engine.inspect") as browser:
+            with self.assertRaisesRegex(ValueError, "draft_values_or_source_revision_mismatch"):
+                prepare_workflow(self.URL, altered, self.CONTEXT)
             browser.assert_not_called()
 
     def test_consent_is_never_accepted_from_the_draft_payload(self):
