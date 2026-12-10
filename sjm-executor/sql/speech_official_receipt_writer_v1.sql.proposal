@@ -1,0 +1,494 @@
+-- PROPOSAL ONLY — NOT A MIGRATION. DO NOT APPLY TO ACTIVE SUPABASE.
+-- Speech-only durable receipt writer. It consumes an existing exact reserved
+-- Speech claim; it does not create a claim, call the claim core, or submit.
+-- The existing Motion writer and Motion-only evidence table remain unchanged.
+
+CREATE TABLE IF NOT EXISTS sjm_ops.official_application_speech_receipt_evidence_v1 (
+  claim_id uuid PRIMARY KEY,
+  case_key text NOT NULL CHECK (
+    case_key = 'radar3:employment:ypai-conversational-speech-contributor-co-20261125'
+  ),
+  application_url text NOT NULL CHECK (
+    application_url = 'https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co'
+  ),
+  role_label text NOT NULL CHECK (role_label = 'Conversational Speech Contributor'),
+  receipt_origin text NOT NULL CHECK (receipt_origin = 'site_confirmation'),
+  employer_reference text NOT NULL CHECK (
+    employer_reference ~ '^[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+  ),
+  employer_reference_line text NOT NULL,
+  attempt_started_at timestamptz NOT NULL,
+  received_at timestamptz NOT NULL CHECK (received_at > attempt_started_at),
+  portal_response_url text NOT NULL CHECK (
+    portal_response_url = 'https://freelancer.ypai.ai/api/jobs/apply'
+  ),
+  portal_response_method text NOT NULL CHECK (portal_response_method = 'POST'),
+  portal_page_url text NOT NULL CHECK (
+    portal_page_url ~ '^https://freelancer[.]ypai[.]ai/jobs/openings/conversational-speech-contributor-co/?$'
+  ),
+  portal_page_origin text NOT NULL CHECK (
+    portal_page_origin = 'https://freelancer.ypai.ai'
+  ),
+  portal_http_status integer NOT NULL CHECK (portal_http_status BETWEEN 200 AND 299),
+  outgoing_post_count integer NOT NULL CHECK (outgoing_post_count = 1),
+  receipt_marker text NOT NULL CHECK (receipt_marker = 'Application received'),
+  confirmation_text text NOT NULL CHECK (
+    confirmation_text = 'Thank you for applying for Conversational Speech Contributor.'
+  ),
+  receipt_evidence_sha256 text NOT NULL CHECK (receipt_evidence_sha256 ~ '^[0-9a-f]{64}$'),
+  payload_sha256 text NOT NULL CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'),
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT official_application_speech_receipt_evidence_case_url_uq
+    UNIQUE (case_key, application_url),
+  CONSTRAINT official_application_speech_receipt_evidence_claim_fk
+    FOREIGN KEY (claim_id, case_key, application_url)
+    REFERENCES sjm_ops.application_submission_claims_v1
+      (claim_id, case_key, application_url),
+  CONSTRAINT official_application_speech_receipt_evidence_receipt_fk
+    FOREIGN KEY (case_key, application_url)
+    REFERENCES sjm_ops.official_application_receipts_v1
+      (case_key, application_url),
+  CONSTRAINT official_application_speech_receipt_reference_line_ck CHECK (
+    employer_reference_line ~* '^(application[[:space:]]+(id|reference|number)|submission[[:space:]]+(id|reference|number)|reference([[:space:]]+(id|number))?)[[:space:]]*[:#][[:space:]]*[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+    AND regexp_replace(employer_reference_line, '^[^:#]+[:#][[:space:]]*', '') = employer_reference
+  )
+);
+
+ALTER TABLE sjm_ops.official_application_speech_receipt_evidence_v1 OWNER TO postgres;
+ALTER TABLE sjm_ops.official_application_speech_receipt_evidence_v1 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE sjm_ops.official_application_speech_receipt_evidence_v1
+  FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION sjm_ops.reject_speech_receipt_evidence_mutation_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'speech_receipt_evidence_is_append_only';
+END;
+$function$;
+ALTER FUNCTION sjm_ops.reject_speech_receipt_evidence_mutation_v1() OWNER TO postgres;
+REVOKE ALL ON FUNCTION sjm_ops.reject_speech_receipt_evidence_mutation_v1()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS official_speech_receipt_evidence_immutable_v1
+  ON sjm_ops.official_application_speech_receipt_evidence_v1;
+CREATE TRIGGER official_speech_receipt_evidence_immutable_v1
+  BEFORE UPDATE OR DELETE ON sjm_ops.official_application_speech_receipt_evidence_v1
+  FOR EACH ROW EXECUTE FUNCTION sjm_ops.reject_speech_receipt_evidence_mutation_v1();
+
+-- Fail closed if shared production prerequisites differ from the inspected
+-- contract. The existing Motion-only evidence table is deliberately untouched.
+DO $compatibility_guard$
+DECLARE
+  v_rls boolean;
+  v_claim_state_ok boolean;
+  v_summary_trigger_ok boolean;
+  v_speech_table_columns integer;
+  v_bad_constraints integer;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=x.relnamespace
+    WHERE n.nspname='sjm_ops' AND x.relname='application_submission_claims_v1_receipt_identity_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+           FROM unnest(i.indkey) WITH ORDINALITY k(attnum,ordinality)
+           JOIN pg_catalog.pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum
+           WHERE k.ordinality<=i.indnkeyatts)=ARRAY['claim_id','case_key','application_url']::text[]
+  ) THEN RAISE EXCEPTION 'speech_writer_claim_identity_index_incompatible'; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=x.relnamespace
+    WHERE n.nspname='sjm_ops' AND x.relname='official_application_receipts_v1_case_url_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+           FROM unnest(i.indkey) WITH ORDINALITY k(attnum,ordinality)
+           JOIN pg_catalog.pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum
+           WHERE k.ordinality<=i.indnkeyatts)=ARRAY['case_key','application_url']::text[]
+  ) THEN RAISE EXCEPTION 'speech_writer_receipt_identity_index_incompatible'; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class x ON x.oid=i.indexrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=x.relnamespace
+    WHERE n.nspname='sjm_ops' AND x.relname='official_application_receipts_v1_site_reference_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+           FROM unnest(i.indkey) WITH ORDINALITY k(attnum,ordinality)
+           JOIN pg_catalog.pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum
+           WHERE k.ordinality<=i.indnkeyatts)=ARRAY['employer_reference']::text[]
+      AND i.indpred IS NOT NULL
+      AND pg_catalog.pg_get_expr(i.indpred,i.indrelid) ILIKE '%receipt_origin%'
+      AND pg_catalog.pg_get_expr(i.indpred,i.indrelid) ILIKE '%site_confirmation%'
+      AND pg_catalog.pg_get_expr(i.indpred,i.indrelid) ILIKE '%employer_reference IS NOT NULL%'
+  ) THEN RAISE EXCEPTION 'speech_writer_site_reference_index_incompatible'; END IF;
+
+  SELECT relrowsecurity INTO v_rls
+  FROM pg_catalog.pg_class
+  WHERE oid='sjm_ops.official_application_speech_receipt_evidence_v1'::regclass;
+  IF v_rls IS NOT TRUE THEN RAISE EXCEPTION 'speech_writer_evidence_rls_required'; END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_trigger t
+    WHERE t.tgrelid='sjm_ops.official_application_receipts_v1'::regclass
+      AND t.tgname='official_site_receipt_immutable_v1'
+      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A')
+  ) INTO v_summary_trigger_ok;
+  IF v_summary_trigger_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'speech_writer_site_summary_append_only_trigger_required';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint c
+    WHERE c.conrelid='sjm_ops.application_submission_claims_v1'::regclass
+      AND c.contype='c'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%reserved%'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_verified%'
+  ) INTO v_claim_state_ok;
+  IF v_claim_state_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'speech_writer_claim_state_check_must_allow_receipt_verified';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute a
+    WHERE a.attrelid='sjm_ops.application_submission_claims_v1'::regclass
+      AND a.attname='claimed_at' AND a.attnum>0 AND NOT a.attisdropped
+      AND a.attnotnull IS TRUE
+  ) THEN RAISE EXCEPTION 'speech_writer_claimed_at_must_be_not_null'; END IF;
+
+  WITH expected(column_name, expected_type) AS (
+    VALUES
+      ('claim_id','uuid'),('case_key','text'),('application_url','text'),
+      ('role_label','text'),('receipt_origin','text'),('employer_reference','text'),
+      ('employer_reference_line','text'),('attempt_started_at','timestamp with time zone'),
+      ('received_at','timestamp with time zone'),('portal_response_url','text'),
+      ('portal_response_method','text'),('portal_page_url','text'),('portal_page_origin','text'),
+      ('portal_http_status','integer'),('outgoing_post_count','integer'),
+      ('receipt_marker','text'),('confirmation_text','text'),
+      ('receipt_evidence_sha256','text'),('payload_sha256','text'),('recorded_at','timestamp with time zone')
+  )
+  SELECT count(*) INTO v_speech_table_columns
+  FROM expected e LEFT JOIN pg_catalog.pg_attribute a
+    ON a.attrelid='sjm_ops.official_application_speech_receipt_evidence_v1'::regclass
+   AND a.attname=e.column_name AND a.attnum>0 AND NOT a.attisdropped
+  WHERE a.attnum IS NULL OR pg_catalog.format_type(a.atttypid,a.atttypmod)<>e.expected_type
+     OR a.attnotnull IS NOT TRUE;
+  IF v_speech_table_columns<>0 THEN RAISE EXCEPTION 'speech_writer_evidence_columns_incompatible'; END IF;
+
+  WITH expected(constraint_name) AS (
+    VALUES ('official_application_speech_receipt_evidence_case_url_uq'),
+      ('official_application_speech_receipt_evidence_claim_fk'),
+      ('official_application_speech_receipt_evidence_receipt_fk'),
+      ('official_application_speech_receipt_reference_line_ck')
+  )
+  SELECT count(*) INTO v_bad_constraints
+  FROM expected e LEFT JOIN pg_catalog.pg_constraint c
+    ON c.conrelid='sjm_ops.official_application_speech_receipt_evidence_v1'::regclass
+   AND c.conname=e.constraint_name
+  WHERE c.oid IS NULL OR c.convalidated IS NOT TRUE;
+  IF v_bad_constraints<>0 THEN RAISE EXCEPTION 'speech_writer_evidence_constraints_incompatible'; END IF;
+END
+$compatibility_guard$;
+
+CREATE OR REPLACE FUNCTION public.sjm_c360_speech_official_receipt_writer_v1(
+  p_secret text,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_expected_secret text;
+  v_key_count integer;
+  v_claim_id uuid;
+  v_case_key text;
+  v_application_url text;
+  v_role_label text;
+  v_reference text;
+  v_reference_line text;
+  v_attempt_started_at timestamptz;
+  v_received_at timestamptz;
+  v_portal_response_url text;
+  v_portal_response_method text;
+  v_portal_page_url text;
+  v_portal_page_origin text;
+  v_portal_http_status integer;
+  v_outgoing_post_count integer;
+  v_receipt_marker text;
+  v_confirmation_text text;
+  v_receipt_evidence_sha256 text;
+  v_payload_sha256 text;
+  v_computed_payload_sha256 text;
+  v_claimed_at timestamptz;
+  v_claim_state text;
+  v_receipt_count integer;
+  v_reference_count integer;
+  v_evidence_count integer;
+  v_rows integer;
+  v_receipt sjm_ops.official_application_receipts_v1%ROWTYPE;
+  v_evidence sjm_ops.official_application_speech_receipt_evidence_v1%ROWTYPE;
+  v_replayed boolean := false;
+  v_allowed_keys text[] := ARRAY[
+    'contract','claim_id','case_key','application_url','role_label',
+    'receipt_origin','employer_reference','employer_reference_line',
+    'attempt_started_at','received_at','portal_response_url',
+    'portal_response_method','portal_page_url','portal_page_origin',
+    'portal_http_status','outgoing_post_count','receipt_marker',
+    'confirmation_text','receipt_evidence_sha256','payload_sha256'
+  ];
+BEGIN
+  SELECT decrypted_secret INTO v_expected_secret
+  FROM vault.decrypted_secrets
+  WHERE name='sjm_ypai_submit_token_20261017'
+  LIMIT 1;
+
+  IF v_expected_secret IS NULL OR pg_catalog.length(v_expected_secret)<25
+     OR p_secret IS NULL OR pg_catalog.length(p_secret)>512
+     OR pg_catalog.sha256(pg_catalog.convert_to(v_expected_secret,'UTF8'))
+        <> pg_catalog.sha256(pg_catalog.convert_to(p_secret,'UTF8')) THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','unauthorized_executor');
+  END IF;
+
+  IF p_payload IS NULL OR pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','payload_object_required');
+  END IF;
+  SELECT count(*) INTO v_key_count FROM pg_catalog.jsonb_object_keys(p_payload);
+  IF v_key_count<>20 OR EXISTS (
+    SELECT 1 FROM pg_catalog.jsonb_object_keys(p_payload) supplied(key)
+    WHERE supplied.key<>ALL(v_allowed_keys)
+  ) THEN RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','payload_schema_mismatch'); END IF;
+
+  IF p_payload->>'contract' IS DISTINCT FROM 'sjm_speech_official_receipt_writer_v1'
+     OR p_payload->>'case_key' IS DISTINCT FROM 'radar3:employment:ypai-conversational-speech-contributor-co-20261125'
+     OR p_payload->>'application_url' IS DISTINCT FROM 'https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co'
+     OR p_payload->>'role_label' IS DISTINCT FROM 'Conversational Speech Contributor'
+     OR p_payload->>'receipt_origin' IS DISTINCT FROM 'site_confirmation'
+     OR p_payload->>'portal_response_url' IS DISTINCT FROM 'https://freelancer.ypai.ai/api/jobs/apply'
+     OR p_payload->>'portal_response_method' IS DISTINCT FROM 'POST'
+     OR p_payload->>'portal_page_origin' IS DISTINCT FROM 'https://freelancer.ypai.ai'
+     OR p_payload->>'receipt_marker' IS DISTINCT FROM 'Application received'
+     OR p_payload->>'confirmation_text' IS DISTINCT FROM 'Thank you for applying for Conversational Speech Contributor.' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','exact_speech_case_url_role_or_origin_required');
+  END IF;
+
+  BEGIN
+    v_claim_id := (p_payload->>'claim_id')::uuid;
+    v_attempt_started_at := (p_payload->>'attempt_started_at')::timestamptz;
+    v_received_at := (p_payload->>'received_at')::timestamptz;
+    v_portal_http_status := (p_payload->>'portal_http_status')::integer;
+    v_outgoing_post_count := (p_payload->>'outgoing_post_count')::integer;
+  EXCEPTION WHEN others THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','identity_or_timestamp_invalid');
+  END;
+
+  v_case_key:=p_payload->>'case_key';
+  v_application_url:=p_payload->>'application_url';
+  v_role_label:=p_payload->>'role_label';
+  v_reference:=p_payload->>'employer_reference';
+  v_reference_line:=p_payload->>'employer_reference_line';
+  v_portal_response_url:=p_payload->>'portal_response_url';
+  v_portal_response_method:=p_payload->>'portal_response_method';
+  v_portal_page_url:=p_payload->>'portal_page_url';
+  v_portal_page_origin:=p_payload->>'portal_page_origin';
+  v_receipt_marker:=p_payload->>'receipt_marker';
+  v_confirmation_text:=p_payload->>'confirmation_text';
+  v_receipt_evidence_sha256:=p_payload->>'receipt_evidence_sha256';
+  v_payload_sha256:=p_payload->>'payload_sha256';
+
+  SELECT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
+    '{'||pg_catalog.string_agg(pg_catalog.to_json(entry.key)::text||':'||entry.value::text,
+      ',' ORDER BY entry.key COLLATE "C")||'}','UTF8')),'hex')
+  INTO v_computed_payload_sha256
+  FROM pg_catalog.jsonb_each(p_payload-'payload_sha256') entry(key,value);
+  IF v_payload_sha256 IS DISTINCT FROM v_computed_payload_sha256 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','payload_digest_mismatch');
+  END IF;
+
+  IF (p_payload->>'claim_id') IS DISTINCT FROM v_claim_id::text
+     OR v_reference IS NULL OR v_reference !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+     OR v_reference_line IS NULL
+     OR v_reference_line !~* '^(application[[:space:]]+(id|reference|number)|submission[[:space:]]+(id|reference|number)|reference([[:space:]]+(id|number))?)[[:space:]]*[:#][[:space:]]*[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+     OR pg_catalog.regexp_replace(v_reference_line,'^[^:#]+[:#][[:space:]]*','')<>v_reference
+     OR v_attempt_started_at IS NULL OR v_received_at IS NULL
+     OR v_portal_page_url IS NULL
+     OR v_portal_page_url !~ '^https://freelancer[.]ypai[.]ai/jobs/openings/conversational-speech-contributor-co/?$'
+     OR (p_payload->>'portal_http_status') !~ '^2[0-9]{2}$'
+     OR (p_payload->>'outgoing_post_count') IS DISTINCT FROM '1'
+     OR v_portal_http_status IS NULL OR v_outgoing_post_count IS NULL
+     OR v_receipt_evidence_sha256 IS NULL OR v_receipt_evidence_sha256 !~ '^[0-9a-f]{64}$'
+     OR v_payload_sha256 IS NULL OR v_payload_sha256 !~ '^[0-9a-f]{64}$'
+     OR v_received_at<=v_attempt_started_at OR v_received_at>pg_catalog.clock_timestamp() THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','receipt_evidence_invalid');
+  END IF;
+
+  SELECT claim.claimed_at,claim.state INTO v_claimed_at,v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 claim
+  JOIN sjm_ops.cases source ON source.case_key=claim.case_key
+    AND source.source_url=claim.application_url
+  WHERE claim.claim_id=v_claim_id AND claim.case_key=v_case_key
+    AND claim.application_url=v_application_url
+  FOR UPDATE OF claim;
+  IF NOT FOUND THEN RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','exact_reserved_claim_not_found'); END IF;
+  IF v_claimed_at>v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','attempt_predates_reservation');
+  END IF;
+
+  SELECT count(*) INTO v_reference_count
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE receipt_origin='site_confirmation' AND employer_reference=v_reference
+    AND (case_key<>v_case_key OR application_url<>v_application_url);
+  IF v_reference_count>0 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','employer_reference_bound_to_another_case');
+  END IF;
+
+  SELECT count(*) INTO v_receipt_count FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key=v_case_key OR application_url=v_application_url;
+  SELECT count(*) INTO v_evidence_count FROM sjm_ops.official_application_speech_receipt_evidence_v1
+  WHERE claim_id=v_claim_id OR case_key=v_case_key OR application_url=v_application_url;
+  IF v_receipt_count>1 OR v_evidence_count>1 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','cross_identity_receipt_collision');
+  END IF;
+  IF v_receipt_count=1 THEN
+    SELECT * INTO v_receipt FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key=v_case_key OR application_url=v_application_url;
+  END IF;
+  IF v_evidence_count=1 THEN
+    SELECT * INTO v_evidence FROM sjm_ops.official_application_speech_receipt_evidence_v1
+    WHERE claim_id=v_claim_id OR case_key=v_case_key OR application_url=v_application_url;
+  END IF;
+
+  IF v_claim_state='receipt_verified' THEN
+    IF v_receipt_count<>1 OR v_evidence_count<>1
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.role_label IS DISTINCT FROM v_role_label
+       OR v_receipt.gmail_message_id IS NOT NULL
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_evidence.employer_reference IS DISTINCT FROM v_reference
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256 THEN
+      RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','existing_receipt_conflict');
+    END IF;
+    v_replayed:=true;
+  ELSIF v_claim_state<>'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','claim_not_reserved');
+  ELSIF v_receipt_count<>0 OR v_evidence_count<>0 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1(
+      application_url,case_key,role_label,receipt_origin,gmail_message_id,
+      employer_reference,received_at
+    ) VALUES (
+      v_application_url,v_case_key,v_role_label,'site_confirmation',NULL,
+      v_reference,v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_speech_receipt_evidence_v1(
+      claim_id,case_key,application_url,role_label,receipt_origin,
+      employer_reference,employer_reference_line,attempt_started_at,received_at,
+      portal_response_url,portal_response_method,portal_page_url,portal_page_origin,
+      portal_http_status,outgoing_post_count,receipt_marker,confirmation_text,
+      receipt_evidence_sha256,payload_sha256
+    ) VALUES (
+      v_claim_id,v_case_key,v_application_url,v_role_label,'site_confirmation',
+      v_reference,v_reference_line,v_attempt_started_at,v_received_at,
+      v_portal_response_url,v_portal_response_method,v_portal_page_url,v_portal_page_origin,
+      v_portal_http_status,v_outgoing_post_count,v_receipt_marker,v_confirmation_text,
+      v_receipt_evidence_sha256,v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state='receipt_verified'
+    WHERE claim_id=v_claim_id AND case_key=v_case_key
+      AND application_url=v_application_url AND state='reserved';
+    GET DIAGNOSTICS v_rows=ROW_COUNT;
+    IF v_rows<>1 THEN RAISE EXCEPTION 'claim_state_transition_not_unique'; END IF;
+
+    SELECT * INTO v_receipt FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key=v_case_key AND application_url=v_application_url;
+    SELECT * INTO v_evidence FROM sjm_ops.official_application_speech_receipt_evidence_v1
+    WHERE claim_id=v_claim_id AND case_key=v_case_key AND application_url=v_application_url;
+    SELECT state INTO v_claim_state FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id=v_claim_id AND case_key=v_case_key AND application_url=v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.role_label IS DISTINCT FROM v_role_label
+       OR v_receipt.gmail_message_id IS NOT NULL
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at<v_received_at THEN
+      RAISE EXCEPTION 'speech_official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'contract','sjm_speech_official_receipt_writer_v1',
+    'recorded',true,'readback_verified',true,'claim_state','receipt_verified',
+    'replayed',v_replayed,'claim_id',v_claim_id::text,'case_key',v_case_key,
+    'application_url',v_application_url,'role_label',v_role_label,
+    'receipt_origin','site_confirmation','employer_reference',v_reference,
+    'employer_reference_line',v_reference_line,'attempt_started_at',v_attempt_started_at,
+    'received_at',v_received_at,'portal_response_url',v_portal_response_url,
+    'portal_response_method',v_portal_response_method,'portal_page_url',v_portal_page_url,
+    'portal_page_origin',v_portal_page_origin,'portal_http_status',v_portal_http_status,
+    'outgoing_post_count',v_outgoing_post_count,'receipt_marker',v_receipt_marker,
+    'confirmation_text',v_confirmation_text,'receipt_evidence_sha256',v_receipt_evidence_sha256,
+    'payload_sha256',v_payload_sha256,'recorded_at',v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded',false,'reason','receipt_conflict');
+END;
+$function$;
+
+ALTER FUNCTION public.sjm_c360_speech_official_receipt_writer_v1(text,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.sjm_c360_speech_official_receipt_writer_v1(text,jsonb)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_speech_official_receipt_writer_v1(text,jsonb)
+  TO service_role;
