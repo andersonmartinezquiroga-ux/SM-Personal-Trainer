@@ -159,6 +159,6 @@ Latest current-base CI:
 - 19 PostgreSQL 16 tests passed.
 - 1 restricted/read-only preflight test passed.
 - Python compile passed.
-- Compared with sjm-executor-render: 13 commits ahead, 0 behind; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
+- GitHub compare confirms the branch is 0 commits behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
 
 Still isolated. No PR, merge, live Supabase inspection, production migration, deployment, portal action, application submission, permissions or main branch changes.
