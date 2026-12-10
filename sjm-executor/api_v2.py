@@ -7,6 +7,7 @@ from executor import run
 from applicant import inspect
 from workflow_engine import prepare_workflow
 from submit_ypai import apply_ypai_role, ROLE_CONFIG, validate_role_request, clean_person, clean_motion_applicant
+from official_receipt_store import persist_official_receipt_from_environment
 from test_form import H
 
 lock = threading.Lock()
@@ -399,7 +400,10 @@ class API(BaseHTTPRequestHandler):
                     params.get("privacy_consent"),
                     params.get("contributor_agreement"),
                 )
+                receipt_payload = result.pop("_verified_receipt_payload", None) if isinstance(result, dict) else None
                 outcome = normalize_role_result(result)
+                if outcome.get("submitted") is True:
+                    outcome.update(persist_official_receipt_from_environment(receipt_payload))
                 return self.reply(502 if outcome["submitted"] is None else 200, outcome)
             except Exception as exc:
                 print("role submission outcome uncertain:" + type(exc).__name__, flush=True)
