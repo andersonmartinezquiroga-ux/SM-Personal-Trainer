@@ -124,8 +124,9 @@ def verify_official_receipt_readback(payload, response):
             or response.get("claim_state") != "receipt_verified"):
         raise ReceiptWriteUncertain("writer_did_not_confirm_atomic_readback")
     for key in ("claim_id", "case_key", "application_url", "role_label",
-                "receipt_origin", "employer_reference", "received_at",
-                "receipt_evidence_sha256"):
+                "receipt_origin", "employer_reference", "attempt_started_at",
+                "received_at", "portal_http_status", "outgoing_post_count",
+                "receipt_marker", "receipt_evidence_sha256"):
         if response.get(key) != payload.get(key):
             raise ReceiptWriteUncertain("writer_readback_mismatch_" + key)
     recorded_at = _utc_datetime(response.get("recorded_at"), "recorded_at")
