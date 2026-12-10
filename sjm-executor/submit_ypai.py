@@ -14,7 +14,8 @@ import json
 import uuid
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
-from radar_submission_flow import prepare_reserved_attempt
+from radar_submission_flow import prepare_reserved_attempt, finalize_attempt
+from official_receipt_writer_contract import extract_employer_reference
 
 ROLE_CONFIG = {
     "data-annotator-co": {
@@ -203,11 +204,35 @@ def motion_readiness_before_browser(name, email):
     return True
 
 
+def visible_role_receipt_evidence(page, opening):
+    try:
+        heading = page.get_by_text("Application received", exact=True)
+        message = page.get_by_text("Thank you for applying for " + opening + ".", exact=False)
+        if (heading.count() != 1 or message.count() != 1
+                or not heading.first.is_visible() or not message.first.is_visible()):
+            return {"visible": False, "employer_reference": None, "receipt_text": ""}
+        heading_text = heading.first.inner_text().strip()
+        message_text = message.first.inner_text().strip()
+        if heading_text != "Application received" or message_text != "Thank you for applying for " + opening + ".":
+            return {"visible": False, "employer_reference": None, "receipt_text": ""}
+        body_text = page.locator("body").inner_text()
+        reference = extract_employer_reference(body_text)
+        proof_lines = [heading_text, message_text]
+        if reference:
+            proof_lines.append("Reference: " + reference)
+        return {
+            "visible": True,
+            "marker": heading_text,
+            "message": message_text,
+            "employer_reference": reference,
+            "receipt_text": "\\n".join(proof_lines),
+        }
+    except Exception:
+        return {"visible": False, "employer_reference": None, "receipt_text": ""}
+
+
 def visible_role_receipt(page, opening):
-    heading = page.get_by_text("Application received", exact=True)
-    message = page.get_by_text("Thank you for applying for " + opening + ".", exact=False)
-    return (heading.count() == 1 and heading.first.is_visible()
-            and message.count() == 1 and message.first.is_visible())
+    return visible_role_receipt_evidence(page, opening)["visible"]
 
 def apply_ypai_role(role_slug, case_key, name, email, country,
                     privacy_consent, contributor_agreement):
@@ -450,7 +475,9 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # after browser preparation, before consuming the durable claim.
             try:
                 attempt = prepare_reserved_attempt(
-                    endpoint=endpoint, opening=cfg["opening"], form_verified=True,
+                    endpoint=endpoint, opening=cfg["opening"],
+                    case_key=case_key, application_url=target,
+                    form_verified=True,
                     adapter_verified=(endpoint == verified_submit_endpoint(role_slug)),
                     preexisting_receipt=visible_role_receipt(page, cfg["opening"]),
                     revalidate=lambda: motion_readiness_before_browser(name, email),
@@ -460,22 +487,36 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                 out["status"]="blocked_durable_claim_denied_or_uncertain"
                 out["automatic_retry_allowed"]=False
                 return out
-            # Exactly one click. Never retry automatically after ambiguity.
+            # Exactly one click. Capture the attempt boundary before clicking.
+            attempt_started_at = datetime.now(timezone.utc)
             out["attempted_submit"] = True
             buttons.first.click(timeout=10000, no_wait_after=True)
             try:
                 page.wait_for_timeout(5000)
-                fresh_receipt = (visible_role_receipt(page, cfg["opening"])
+                receipt_evidence = visible_role_receipt_evidence(page, cfg["opening"])
+                fresh_receipt = (receipt_evidence["visible"]
                                  and urlparse(page.url).hostname == "freelancer.ypai.ai")
-                decision = attempt.outcome(fresh_visible_receipt=fresh_receipt,
-                                           receipt_opening=cfg["opening"])
-                if (len(posts) == 1 and len(post_statuses) == 1
-                        and decision["submitted"] is True):
+                received_at = datetime.now(timezone.utc) if fresh_receipt else None
+                out["outgoing_post_count"] = len(posts)
+                out["receipt_visible_after_click"] = bool(fresh_receipt)
+                out["receipt_http_status"] = post_statuses[0] if len(post_statuses) == 1 else None
+                decision = finalize_attempt(
+                    attempt,
+                    attempt_started_at=attempt_started_at,
+                    received_at=received_at,
+                    portal_http_status=post_statuses[0] if len(post_statuses) == 1 else None,
+                    outgoing_post_count=len(posts),
+                    fresh_visible_receipt=bool(fresh_receipt),
+                    receipt_opening=cfg["opening"] if fresh_receipt else None,
+                    receipt_marker=receipt_evidence.get("marker") if fresh_receipt else None,
+                    receipt_text=receipt_evidence.get("receipt_text", "") if fresh_receipt else "",
+                    employer_reference=receipt_evidence.get("employer_reference") if fresh_receipt else None,
+                )
+                out.update(decision)
+                if decision.get("submitted") is True:
                     out["confirmed"] = True
                     out["status"] = "application_received"
                     out["confirmation_marker"] = "application received"
-                    out["receipt_http_status"] = post_statuses[0]
-                    out["receipt_visible_after_click"] = True
                 else:
                     alerts = page.locator('[role="alert"],[aria-live="assertive"]')
                     out["status"] = "submission_uncertain"
@@ -484,6 +525,12 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
                     )
             except BrowserTimeout:
                 out["status"] = "submission_uncertain_timeout"
+                out["submitted"] = None
+                out["automatic_retry_allowed"] = False
+                out["portal_receipt_observed"] = False
+                out["official_receipt_recorded"] = False
+                out["ready_for_followup"] = False
+                out["receipt_storage_state"] = "not_verified"
             out["outgoing_post_count"] = len(posts)
             return out
         finally:
