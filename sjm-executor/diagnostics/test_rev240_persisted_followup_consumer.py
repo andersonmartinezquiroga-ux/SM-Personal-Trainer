@@ -190,10 +190,22 @@ class PersistedFollowupConsumerTests(unittest.TestCase):
             message=msg,
         )
 
-    def test_authentication_after_message_time_is_rejected(self):
+    def test_adapter_authentication_after_message_receipt_is_allowed(self):
+        result = self.consume(
+            adapter=FixtureIdentityAdapter(authenticated_at="2026-12-10T14:00:00+00:00")
+        )
+        self.assertEqual(result["status"], "synthetic_followup_ready")
+
+    def test_adapter_authentication_timestamp_requires_timezone(self):
         self.blocked(
-            "adapter_identity_not_authenticated_before_message",
-            adapter=FixtureIdentityAdapter(authenticated_at="2026-12-09T22:11:30+00:00"),
+            "adapter_authenticated_at_timezone_required",
+            adapter=FixtureIdentityAdapter(authenticated_at="2026-12-09T22:09:45"),
+        )
+
+    def test_adapter_received_at_must_match_exact_provider_message(self):
+        self.blocked(
+            "adapter_identity_message_binding_mismatch_received_at",
+            adapter=FixtureIdentityAdapter(received_at="2026-12-09T22:11:01+00:00"),
         )
 
     def test_foreign_reply_reference_does_not_match_persisted_receipt(self):
