@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "supabase" / "config.toml"
 BRIDGE = ROOT / "supabase" / "functions" / "sjm_c360_speech_official_receipt_writer_v1" / "index.ts"
 SQL = ROOT / "sjm-executor" / "sql" / "speech_official_receipt_writer_v1.sql.proposal"
+CLAIM_BRIDGE = ROOT / "supabase" / "functions" / "sjm_c360_speech_claim_bridge_v1" / "index.ts"
+CLAIM_SQL = ROOT / "sjm-executor" / "sql" / "speech_claim_bridge_v1.sql.proposal""
 
 
 class SpeechReceiptBridgeConfigTests(unittest.TestCase):
@@ -17,6 +19,7 @@ class SpeechReceiptBridgeConfigTests(unittest.TestCase):
             {
                 "sjm_c360_official_receipt_writer_v1": {"verify_jwt": False},
                 "sjm_c360_speech_official_receipt_writer_v1": {"verify_jwt": False},
+                "sjm_c360_speech_claim_bridge_v1": {"verify_jwt": False},
             },
         )
 
@@ -34,6 +37,26 @@ class SpeechReceiptBridgeConfigTests(unittest.TestCase):
         self.assertNotIn("sjm_c360_official_receipt_writer_v1", source)
         self.assertNotIn("console.log", source)
         self.assertNotIn("console.error", source)
+
+
+    def test_claim_bridge_is_reservation_only_and_calls_existing_core(self):
+        edge = CLAIM_BRIDGE.read_text(encoding="utf-8")
+        sql = CLAIM_SQL.read_text(encoding="utf-8")
+        self.assertIn("sjm_c360_speech_claim_bridge_v1", edge)
+        self.assertIn("identity_digest", edge)
+        self.assertIn("sjm_c360_speech_claim_bridge_v1", sql)
+        self.assertIn("sjm_ops.radar_ypai_speech_claim_core_v1", sql)
+        self.assertNotIn("INSERT INTO sjm_ops.application_submission_claims_v1", sql)
+        self.assertNotIn("sjm_c360_official_receipt_writer_v1", edge)
+        self.assertNotIn("sjm_c360_official_receipt_writer_v1", sql)
+        self.assertIn("'submit_allowed',false", sql)
+        self.assertIn("'external_submission',false", sql)
+        self.assertIn("'live_form_review_required',true", sql)
+        self.assertIn("speech_claim_core_execution_failed_no_reservation", sql)
+        self.assertIn("SECURITY DEFINER", sql)
+        self.assertIn("SET search_path TO ''", sql)
+        self.assertIn("GRANT EXECUTE ON FUNCTION public.sjm_c360_speech_claim_bridge_v1", sql)
+        self.assertIn("claim_outcome_uncertain_no_retry", edge)
 
     def test_proposal_is_speech_only_and_never_creates_claims_or_submits(self):
         source = SQL.read_text(encoding="utf-8")
