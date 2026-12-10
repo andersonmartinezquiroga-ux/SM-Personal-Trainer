@@ -418,9 +418,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
             visible[0].click(timeout=2500, no_wait_after=True)
             probe["apply_control_clicked"] = True
 
-        state, form, signature = verify_ypai_speech_form_state(
-            page, url, 
-        )
+        state, form, signature = verify_ypai_speech_form_state(page, url)
         if state != "ok":
             probe["stop_reason"] = state
             return probe
@@ -438,7 +436,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
 
         for name, value in (("name", "Offline Test"), ("email", "offline-test@example.invalid")):
             state, current_form, current_signature = verify_ypai_speech_form_state(
-                page, url, signature, 
+                page, url, signature
             )
             if state != "ok":
                 probe["stop_reason"] = state
@@ -455,9 +453,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
             if target.input_value(timeout=1500) != value:
                 probe["stop_reason"] = "synthetic_readback_mismatch"
                 return probe
-            state, _, _ = verify_ypai_speech_form_state(
-                page, url, signature, 
-            )
+            state, _, _ = verify_ypai_speech_form_state(page, url, signature)
             if state != "ok":
                 probe["stop_reason"] = state
                 return probe
