@@ -1,0 +1,27 @@
+name: REV240 Speech read-only contract (isolated)
+on:
+  push:
+    branches:
+      - rev240-chat9-speech-readiness-contract-isolated
+    paths:
+      - sjm-executor/speech_readiness_contract.py
+      - sjm-executor/test_speech_readiness_contract.py
+      - docs/REV240-SPEECH-READINESS-DESIGN.md
+      - .github/workflows/rev240-speech-readiness-contract.yml
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and run pure contract tests
+        run: |
+          set -euo pipefail
+          python -m py_compile sjm-executor/speech_readiness_contract.py sjm-executor/test_speech_readiness_contract.py
+          cd sjm-executor
+          python -m unittest -v test_speech_readiness_contract
