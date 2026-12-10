@@ -198,6 +198,55 @@ WHERE ns.nspname = 'sjm_ops'
   )
 ORDER BY tbl.relname, con.conname;
 
+-- Writer-critical CHECK constraints. Missing checks are acceptable; existing
+-- checks must not exclude the new receipt state/origin values.
+DO $writer_constraint_preflight$
+DECLARE
+  v_claim_state_checks integer;
+  v_claim_state_supported integer;
+  v_receipt_origin_checks integer;
+  v_receipt_origin_supported integer;
+BEGIN
+  SELECT count(*) INTO v_claim_state_checks
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%';
+
+  SELECT count(*) INTO v_claim_state_supported
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%reserved%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_verified%';
+
+  IF v_claim_state_checks > 0 AND v_claim_state_supported = 0 THEN
+    RAISE EXCEPTION 'receipt_writer_claim_state_check_must_allow_receipt_verified';
+  END IF;
+
+  SELECT count(*) INTO v_receipt_origin_checks
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%';
+
+  SELECT count(*) INTO v_receipt_origin_supported
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%site_confirmation%';
+
+  IF v_receipt_origin_checks > 0 AND v_receipt_origin_supported = 0 THEN
+    RAISE EXCEPTION 'receipt_writer_receipt_origin_check_must_allow_site_confirmation';
+  END IF;
+
+  RAISE NOTICE 'writer_claim_state_check=compatible';
+  RAISE NOTICE 'writer_receipt_origin_check=compatible';
+END
+$writer_constraint_preflight$;
+
 -- RLS policies (definitions only; no table rows).
 SELECT schemaname, tablename, policyname, permissive, roles,
        cmd, qual, with_check
