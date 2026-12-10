@@ -185,6 +185,36 @@ class MotionPostgresFollowupConsumerTests(unittest.TestCase):
     def test_missing_adapter_is_blocked(self):
         self.blocked("provider_identity_adapter_unavailable", adapter=None)
 
+    def test_raw_mime_authentication_headers_and_caller_fields_do_not_open_gmail_route(self):
+        msg = deepcopy(self.message)
+        msg["raw_mime"] = (
+            "Authentication-Results: mx.google.com; dkim=pass; spf=pass; dmarc=pass\r\n"
+            "From: recruiting@ypai.ai\r\n"
+            "Subject: Synthetic"
+        )
+        msg["raw_mime_base64url"] = "c3ludGhldGljLXJhdw"
+        msg["reply_recipients"] = ["recruiting@ypai.ai"]
+        msg["authenticated_identity"] = {
+            "verified": True,
+            "sender_address": TEST_SENDER,
+            "provider_message_id": msg["id"],
+        }
+        self.blocked(
+            "gmail_connector_has_no_message_bound_authenticated_identity",
+            message=msg,
+            adapter=GmailConnectorIdentityAdapter(),
+        )
+
+    def test_subject_only_reference_is_not_used(self):
+        self.blocked(
+            "new_content_reference_missing_or_ambiguous",
+            message=synthetic_message(
+                self.readback,
+                body="Thank you for your message.",
+                subject="Application ID: YPAI-CI-SYNTH-1234",
+            ),
+        )
+
     def test_plain_dict_or_verified_boolean_is_not_authenticated_identity(self):
         self.blocked(
             "adapter_authenticated_identity_object_required",
