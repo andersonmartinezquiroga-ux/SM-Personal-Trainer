@@ -499,11 +499,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
     def _open_simulated_page(self, browser, html=None):
         context = browser.new_context()
         page = context.new_page()
-        page.route("**/*", lambda route: route.fulfill(
-            status=200, content_type="text/html",
-            body=html if html is not None else self.BASE_HTML
-        ) if route.request.url == self.URL else route.abort())
-        page.goto(self.URL, wait_until="domcontentloaded")
+        page.set_content(html if html is not None else self.BASE_HTML)
         return context, page
 
     def test_exact_ypai_form_without_country_stops_before_consent_or_submit(self):
@@ -511,7 +507,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
             context, page = self._open_simulated_page(browser)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
                 self.assertTrue(result["offline"])
                 self.assertEqual(page.url, self.URL)
                 self.assertEqual(result["required_fields"], ["name", "email", "consent"])
@@ -542,7 +538,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
                 self.assertEqual(result["verified_fields"], ["name"])
                 self.assertEqual(result["stop_reason"], "form_fields_changed")
                 self.assertFalse(result["submit_clicked"])
@@ -560,7 +556,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
                 self.assertEqual(result["stop_reason"], "personal_session_required")
                 self.assertEqual(result["verified_fields"], [])
                 self.assertFalse(result["submit_clicked"])
@@ -577,7 +573,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
+                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
                 self.assertEqual(result["stop_reason"], "human_challenge_required")
                 self.assertEqual(result["verified_fields"], [])
                 self.assertFalse(result["submit_clicked"])
