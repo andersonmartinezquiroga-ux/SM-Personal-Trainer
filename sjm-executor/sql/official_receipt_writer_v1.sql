@@ -93,6 +93,7 @@ DO $compatibility_guard$
 DECLARE
   v_bad_columns integer;
   v_bad_constraints integer;
+  v_bad_receipt_summary_columns integer;
   v_rls_enabled boolean;
 BEGIN
   IF NOT EXISTS (
@@ -247,6 +248,37 @@ BEGIN
 
   IF v_bad_constraints <> 0 THEN
     RAISE EXCEPTION 'receipt_writer_incompatible_evidence_constraints';
+  END IF;
+
+  -- The summary table predates this migration. Site receipts deliberately
+  -- store NULL gmail_message_id and rely on its existing recorded_at default.
+  -- Check these preconditions now so the writer cannot fail only at runtime.
+  WITH expected(column_name, expected_type, must_allow_null, must_have_default) AS (
+    VALUES
+      ('application_url','text',false,false),
+      ('case_key','text',false,false),
+      ('role_label','text',false,false),
+      ('receipt_origin','text',false,false),
+      ('gmail_message_id','text',true,false),
+      ('employer_reference','text',false,false),
+      ('received_at','timestamp with time zone',false,false),
+      ('recorded_at','timestamp with time zone',false,true)
+  )
+  SELECT count(*) INTO v_bad_receipt_summary_columns
+  FROM expected e
+  LEFT JOIN pg_catalog.pg_attribute a
+    ON a.attrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+   AND a.attname = e.column_name
+   AND a.attnum > 0 AND NOT a.attisdropped
+  LEFT JOIN pg_catalog.pg_attrdef d
+    ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+  WHERE a.attnum IS NULL
+     OR pg_catalog.format_type(a.atttypid, a.atttypmod) <> e.expected_type
+     OR (e.must_allow_null AND a.attnotnull IS TRUE)
+     OR (e.must_have_default AND d.oid IS NULL);
+
+  IF v_bad_receipt_summary_columns <> 0 THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_summary_table_nullability_or_default';
   END IF;
 
   SELECT relrowsecurity INTO v_rls_enabled
