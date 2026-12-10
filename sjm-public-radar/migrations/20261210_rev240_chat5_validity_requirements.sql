@@ -32,6 +32,13 @@ signals AS (
         AND j.response_summary->>'submitted'='false'
         AND j.response_summary->>'challenge_detected'='false'
         AND j.response_summary->>'application_form_visible'='true'
+        AND j.response_summary->>'automatic_submission_enabled'='false'
+        AND j.response_summary->'full_form_readiness'->>'metadata_complete'='true'
+        AND j.response_summary->'full_form_readiness'->>'full_form_verified'='true'
+        AND (j.response_summary->'full_form_readiness'->>'missing_required_count') ~ '^[0-9]+$'
+        AND (j.response_summary->'full_form_readiness'->>'missing_required_count')::integer=0
+        AND (j.response_summary->'full_form_readiness'->>'unidentified_required_count') ~ '^[0-9]+$'
+        AND (j.response_summary->'full_form_readiness'->>'unidentified_required_count')::integer=0
     ) AS form_current,
     EXISTS (
       SELECT 1 FROM sjm_ops.radar_mundial_api_form_evidence_v1 a
@@ -39,8 +46,20 @@ signals AS (
         AND a.state='captured' AND a.http_status=200
         AND a.observed_at BETWEEN now()-interval '24 hours' AND now()
         AND a.evidence_digest IS NOT NULL AND a.evidence_digest<>''
+        AND a.api_url ~ '^https://'
+        AND a.returned_url ~ '^https://'
+        AND regexp_replace(a.returned_url,'^https?://[^/]+','') =
+            regexp_replace(b.source_url,'^https?://[^/]+','')
+        AND a.job_id = substring(b.source_url from '/jobs/([0-9]+)')
         AND jsonb_typeof(a.public_schema)='object'
         AND jsonb_typeof(a.public_schema->'questions')='array'
+        AND a.question_count > 0
+        AND a.question_count = jsonb_array_length(a.public_schema->'questions')
+        AND a.required_count IS NOT NULL
+        AND a.required_count = (
+          SELECT count(*) FROM jsonb_array_elements(a.public_schema->'questions') q(item)
+          WHERE q.item->>'required'='true'
+        )
         AND NOT EXISTS (
           SELECT 1 FROM jsonb_array_elements(a.public_schema->'questions') q(item)
           WHERE q.item->'fields' IS NOT NULL
