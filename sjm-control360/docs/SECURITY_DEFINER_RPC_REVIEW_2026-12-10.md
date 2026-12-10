@@ -61,7 +61,7 @@ However, the mobile-read helper checks membership in the allowlist but does not 
 - No blanket revoke of authenticated EXECUTE is recommended: these functions are intended RPC entry points and the reviewed bodies contain explicit user/owner checks.
 - No SECURITY INVOKER conversion is recommended without redesigning their table access; several operations intentionally rely on the private postgres-owned execution context.
 - Preserve the locked search paths and owner-scoped RLS policies.
-- Keep the single-owner assumption explicit for KAIRÓS alert state until a multi-owner model is deliberately designed.
+- The isolated per-owner read-state correction is tested but not deployed. Keep the production single-owner assumption explicit until that migration is separately approved and applied.
 - Treat this as a static authorization review, not a dynamic penetration test. No JWT impersonation, writes, RPC submissions, or production mutations were performed.
 
 **Conclusion:** the seven warnings are explained by authenticated RPC exposure with owner/self checks and private-table boundaries. No immediate cross-owner access path was identified in the inspected definitions and policies. The KAIRÓS global-alert/single-owner coupling is the one concrete hardening item to address before expanding the allowlist.

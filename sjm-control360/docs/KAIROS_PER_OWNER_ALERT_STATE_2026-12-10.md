@@ -61,6 +61,24 @@ Required assertions:
 
 This baseline is aggregate-only; no message IDs, email contents, addresses, or account identifiers are copied into this report.
 
+## Latest isolated CI evidence
+
+GitHub Actions run: [48631534561](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48631534561)  
+Result: **22/22 assertions passed, 0 failed**, on disposable PostgreSQL 17.  
+Artifact: kairos-per-owner-alert-state (ID 16447147899).  
+Candidate SHA-256: 734b58c328e1fbb6236b95d5e5b85df1db73dac6fa42d8dcbd83bb7aa292b1bf  
+Rollback SHA-256: 543382a74fe5d600411cc40522aec729ec9ef993f2b8f10145c62fc5a66f4718
+
+The CI run exercised both the migration and the exact rollback file. It confirmed that the rollback is blocked while two owners are allowlisted, then succeeds after the synthetic fixture is returned to one authorized owner. All receipt rows remain intact. The disposable database was dropped and the report records production_changed=false.
+
+## Final live read-only recheck — 2026-12-10 19:44 UTC
+
+- PostgreSQL 17.11; transaction read-only; current/session role postgres.
+- The live RPC remains the original function: SECURITY DEFINER, postgres owner, locked empty search_path, and the original authenticated-only ACL.
+- The live function still contains the old shared alert_state update. This confirms the candidate was not applied to production.
+- One allowlist row, one enabled device owner, one existing per-owner receipt row, and one global owner_seen message remain.
+- No live rows, function definitions, permissions, RLS policies, or schedules were changed.
+
 ## Deployment boundary
 
 No SQL was applied to the live Supabase project. No JWT was impersonated against production, no RPC was invoked with a live owner session, no alert was acknowledged, and no production data or permissions were changed.
