@@ -333,8 +333,10 @@ class Rev240SpeechOfflineIntegrationTests(unittest.TestCase):
         self.assertEqual(result["sqlite_positive"]["counts"]["receipts"], 1)
         self.assertEqual(result["sqlite_rejection"]["exception"], "EvidenceRejected")
         self.assertFalse(result["sqlite_rejection"]["receipt_created"])
-        self.assertEqual(result["sqlite_rejection"]["counts"]["receipts"], 0)
-        self.assertEqual(result["sqlite_rejection"]["counts"]["audits"], 0)
+        self.assertTrue(result["sqlite_rejection"]["same_reservation_as_positive_path"])
+        self.assertEqual(result["sqlite_rejection"]["reservation_state_after_rejection"], "reserved")
+        self.assertEqual(result["sqlite_rejection"]["counts_after_rejection"]["receipts"], 0)
+        self.assertEqual(result["sqlite_rejection"]["counts_after_rejection"]["audits"], 0)
         self.assertEqual(result["side_effects"]["external_requests"], 0)
         self.assertEqual(result["side_effects"]["deployments"], 0)
 
