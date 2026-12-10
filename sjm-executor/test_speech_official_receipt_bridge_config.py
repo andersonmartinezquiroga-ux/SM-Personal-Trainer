@@ -8,11 +8,11 @@ CONFIG = ROOT / "supabase" / "config.toml"
 BRIDGE = ROOT / "supabase" / "functions" / "sjm_c360_speech_official_receipt_writer_v1" / "index.ts"
 SQL = ROOT / "sjm-executor" / "sql" / "speech_official_receipt_writer_v1.sql.proposal"
 CLAIM_BRIDGE = ROOT / "supabase" / "functions" / "sjm_c360_speech_claim_bridge_v1" / "index.ts"
-CLAIM_SQL = ROOT / "sjm-executor" / "sql" / "speech_claim_bridge_v1.sql.proposal""
+CLAIM_SQL = ROOT / "sjm-executor" / "sql" / "speech_claim_bridge_v1.sql.proposal"
 
 
 class SpeechReceiptBridgeConfigTests(unittest.TestCase):
-    def test_only_two_writer_functions_have_scoped_gateway_jwt_bypass(self):
+    def test_only_three_scoped_functions_have_gateway_jwt_bypass(self):
         config = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
         self.assertEqual(
             config.get("functions", {}),
