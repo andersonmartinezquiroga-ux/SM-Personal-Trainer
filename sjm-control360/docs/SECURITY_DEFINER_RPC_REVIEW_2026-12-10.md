@@ -54,7 +54,9 @@ Additional private-table checks:
 
 `sjm_kairos_ui_alert_v1` writes `alert_state='owner_seen'` on the shared `c360_news_reviewed_message_v1` row, while `kairos_ui_seen_v1` records per-owner visibility. The current state is single-owner (one allowlist row and one enabled device owner), so the reviewed live configuration is consistent with that design.
 
-However, the mobile-read helper checks membership in the allowlist but does not itself enforce that the allowlist contains exactly one owner. If a second owner were added later, the shared `alert_state` update could cause one owner's acknowledgement to affect another owner's view. Before enabling multiple owners, either enforce a single-owner invariant in the authorization helper or move the global `alert_state` mutation to an owner-scoped record. **No change was made** because this is a separate product/security decision.
+However, the mobile-read helper checks membership in the allowlist but does not itself enforce that the allowlist contains exactly one owner. If a second owner were added later, the shared `alert_state` update could cause one owner's acknowledgement to affect another owner's view.
+
+An isolated candidate now moves read receipts entirely to the existing owner/event table and leaves shared workflow state unchanged. It passed 22/22 assertions on PostgreSQL 17, including concurrent acknowledgements, expiry handling, legacy owner_seen compatibility, invalid-session rejection, and a rollback that refuses to run while multiple owners remain allowlisted. Candidate and rollback are recorded in the branch. **No production change was made**; the live allowlist and enabled device owner counts remain one each.
 
 ## Decision
 
@@ -64,4 +66,4 @@ However, the mobile-read helper checks membership in the allowlist but does not 
 - The isolated per-owner read-state correction is tested but not deployed. Keep the production single-owner assumption explicit until that migration is separately approved and applied.
 - Treat this as a static authorization review, not a dynamic penetration test. No JWT impersonation, writes, RPC submissions, or production mutations were performed.
 
-**Conclusion:** the seven warnings are explained by authenticated RPC exposure with owner/self checks and private-table boundaries. No immediate cross-owner access path was identified in the inspected definitions and policies. The KAIRÓS global-alert/single-owner coupling is the one concrete hardening item to address before expanding the allowlist.
+**Conclusion:** the seven warnings are explained by authenticated RPC exposure with owner/self checks and private-table boundaries. No immediate cross-owner access path was identified in the inspected definitions and policies. The KAIRÓS global-alert/single-owner coupling has an isolated, tested correction, but it remains a production hardening item until the migration is separately approved and applied.
