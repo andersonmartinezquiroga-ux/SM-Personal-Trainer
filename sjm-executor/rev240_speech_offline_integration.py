@@ -370,7 +370,7 @@ class Rev240SpeechOfflineIntegrationTests(unittest.TestCase):
         # similarly named files from the integration branch.
         def git_blob(path):
             raw = Path(path).read_bytes()
-            header = b"blob " + str(len(raw)).encode() + b"\\0"
+            header = b"blob " + str(len(raw)).encode() + b"\0"
             return hashlib.sha1(header + raw).hexdigest()
 
         self.assertEqual(
