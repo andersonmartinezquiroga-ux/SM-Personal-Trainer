@@ -15,7 +15,7 @@ from rev240_motion_postgres_followup_consumer import (
     CASE_KEY,
     CONFIRMATION_TEXT,
     CONTRACT,
-    EMPLOYER_REFERENCE_LINE if False else TEST_EMPLOYER_REFERENCE,
+    TEST_EMPLOYER_REFERENCE_LINE,
     ROLE_LABEL,
     SUBMIT_ENDPOINT,
     TEST_ADAPTER_ID,
