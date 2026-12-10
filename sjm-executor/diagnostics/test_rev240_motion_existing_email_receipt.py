@@ -1,6 +1,7 @@
 """Synthetic DKIM/Gmail API tests for the existing Motion email receipt."""
 import base64
 import hashlib
+import quopri
 import unittest
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -90,6 +91,61 @@ def make_raw_message(
         unsigned,
         selector=dkim_selector.encode("ascii"),
         domain=dkim_domain.encode("ascii"),
+        privkey=PRIVATE_PEM,
+        canonicalize=(b"relaxed", b"simple"),
+        include_headers=[
+            b"from", b"to", b"subject", b"date", b"message-id",
+            b"mime-version", b"content-type",
+        ],
+    )
+    return signature + unsigned
+
+
+def make_multipart_raw_message():
+    boundary = "----synthetic-motion-boundary"
+    plain = (
+        "Your application to Motion and Gesture Performer has been received\n\n"
+        "Thank you for applying to Motion and Gesture Performer.\n\n"
+        "Reference\n" + REFERENCE + "\n"
+    )
+    html = (
+        "<html><body><p>Your application to Motion and Gesture Performer has been received</p>"
+        "<p>Thank you for applying to Motion and Gesture Performer.</p>"
+        "<p>Reference " + REFERENCE + "</p></body></html>"
+    )
+    plain_encoded = quopri.encodestring(
+        plain.encode("utf-8"), quotetabs=True
+    ).decode("ascii")
+    html_encoded = quopri.encodestring(
+        html.encode("utf-8"), quotetabs=True
+    ).decode("ascii")
+    headers = [
+        "From: YPAI Freelancer <noreply@ypai.ai>",
+        "To: candidate@example.test",
+        "Subject: " + EXPECTED_SUBJECT,
+        "Date: Thu, 26 Nov 2026 21:42:51 +0000",
+        "Message-ID: <synthetic-motion-multipart@example.test>",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/alternative; boundary="' + boundary + '"',
+        "Authentication-Results: mx.google.com; dkim=pass header.i=@ypai.ai header.s=resend; "
+        "spf=pass smtp.mailfrom=mailer@send.ypai.ai; dmarc=pass header.from=ypai.ai",
+    ]
+    unsigned = (
+        "\r\n".join(headers) + "\r\n\r\n"
+        + "--" + boundary + "\r\n"
+        + "Content-Type: text/plain; charset=utf-8\r\n"
+        + "Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+        + plain_encoded + "\r\n"
+        + "--" + boundary + "\r\n"
+        + "Content-Type: text/html; charset=utf-8\r\n"
+        + "Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+        + html_encoded + "\r\n"
+        + "--" + boundary + "--\r\n"
+    ).encode("utf-8")
+    signature = dkim.sign(
+        unsigned,
+        selector=b"resend",
+        domain=b"ypai.ai",
         privkey=PRIVATE_PEM,
         canonicalize=(b"relaxed", b"simple"),
         include_headers=[
@@ -194,6 +250,17 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
         self.assertEqual(result["notifications_created"], 0)
         self.assertEqual(result["portal_calls"], 0)
         self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
+
+    def test_multipart_quoted_printable_plain_body_is_decoded(self):
+        raw = make_multipart_raw_message()
+        reader = FakeAuthenticatedGmailReader(provider_result(raw))
+        adapter = GmailConnectorIdentityAdapter(
+            reader, self.profile_reader, dnsfunc=dnsfunc
+        )
+        result = consume_existing_motion_email_receipt(receipt_row(), adapter)
+        self.assertEqual(result["status"], "existing_employer_email_receipt_verified")
+        self.assertEqual(result["employer_reference"], REFERENCE)
+        self.assertTrue(result["dkim_verified"])
 
     def test_raw_body_and_otp_material_are_never_returned(self):
         result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
