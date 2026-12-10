@@ -1,0 +1,64 @@
+# KAIRÓS — per-owner alert read state
+
+**Date:** 2026-12-10  
+**Status:** isolated candidate and PostgreSQL 17 rehearsal; not deployed.  
+**Branch:** control360/america-relay-assignment-isolated-20261210
+
+## Defect confirmed
+
+The live RPC public.sjm_kairos_ui_alert_v1(text) writes alert_state='owner_seen' to the shared row in sjm_ops.c360_news_reviewed_message_v1. It also calculates visto as true when that shared state is owner_seen, even though sjm_ops.kairos_ui_seen_v1 already stores a per-owner receipt keyed by (titular, evento).
+
+Consequently, if a second authorized owner is introduced, one owner's acknowledgement can make the shared alert appear read to the other owner.
+
+## Candidate correction
+
+File: sjm-control360/sql/candidates/20261210_kairos_per_owner_alert_state.sql
+
+The candidate changes only the existing RPC:
+
+- Shared message classification and workflow state remain shared and unchanged.
+- A read receipt is written only to kairos_ui_seen_v1 for the current auth.uid().
+- The returned visto flag is computed only from the pair (auth.uid(), gmail_id).
+- Legacy rows with alert_state='owner_seen' remain eligible for compatibility, but that global value is no longer treated as a read receipt for any owner.
+- An expired event may be reopened only by a user who already has that event in their own receipt table. Another owner cannot borrow that receipt to bypass expiry.
+- The existing private-table RLS, owner, function ACL, SECURITY DEFINER mode, and locked search path are preserved.
+- No new table, grant, policy, trigger, role, checkpoint, or production data mutation is introduced.
+
+The migration has fail-closed preflight and postflight guards. It requires the exact reviewed live function signature/body, postgres ownership, authenticated-only RPC execution, private owner-only table ACLs, RLS with no policies, and the (titular, evento) primary key.
+
+## Isolated acceptance tests
+
+Test: sjm-control360/tests/kairos_per_owner_alert_state_postgres.py  
+Workflow: .github/workflows/kairos-per-owner-alert-state.yml  
+Database engine: disposable PostgreSQL 17.
+
+Required assertions:
+
+1. Two authorized owners initially see the same active shared alert as unread.
+2. Owner A acknowledging it changes only A's visto flag.
+3. Owner B can independently acknowledge the same alert.
+4. Repeated acknowledgement is idempotent.
+5. A legacy global owner_seen row is not inherited as another owner's receipt.
+6. The same owner may reopen their own previously acknowledged expired event; another owner cannot.
+7. Two owners acknowledging the same event concurrently both retain their own receipt.
+8. Unallowlisted and stale-session callers are rejected.
+9. Shared workflow state remains unchanged.
+10. Direct table grants remain closed and RLS remains enabled.
+11. Function owner, ACL, SECURITY DEFINER mode and locked search path remain unchanged.
+
+## Live read-only baseline captured before candidate work
+
+- 20 reviewed-message rows in total.
+- 2 priority rows, 1 active priority row.
+- 1 legacy owner_seen row; it is not expired.
+- 1 per-owner receipt row, 1 distinct owner and 1 distinct event.
+- No orphan receipt rows.
+- No legacy owner_seen row lacking a per-owner receipt.
+
+This baseline is aggregate-only; no message IDs, email contents, addresses, or account identifiers are copied into this report.
+
+## Deployment boundary
+
+No SQL was applied to the live Supabase project. No JWT was impersonated against production, no RPC was invoked with a live owner session, no alert was acknowledged, and no production data or permissions were changed.
+
+A successful isolated PostgreSQL test is not production approval. Before deployment, review the candidate diff and CI artifact, capture a fresh read-only live baseline, and obtain separate explicit authorization for the one-function migration. Rollback should restore the captured original function definition while preserving the existing per-owner receipt table and its history.
