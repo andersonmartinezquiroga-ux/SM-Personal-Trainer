@@ -59,7 +59,11 @@ def success_readback(payload):
         "role_label": payload["role_label"],
         "receipt_origin": payload["receipt_origin"],
         "employer_reference": payload["employer_reference"],
+        "attempt_started_at": payload["attempt_started_at"],
         "received_at": payload["received_at"],
+        "portal_http_status": payload["portal_http_status"],
+        "outgoing_post_count": payload["outgoing_post_count"],
+        "receipt_marker": payload["receipt_marker"],
         "receipt_evidence_sha256": payload["receipt_evidence_sha256"],
         "recorded_at": (datetime.fromisoformat(payload["received_at"]) +
                         timedelta(seconds=1)).isoformat(),
