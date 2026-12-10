@@ -13,7 +13,7 @@ The earlier statement that the Gmail connector could not provide message-bound r
 The call must not combine \`include_raw_mime=true\` with \`reply_detail=true\`; Gmail rejects that combination. The successful read used raw MIME only.
 
 The adapter does not trust a From header, a caller-supplied \`verified=true\`, or an Authentication-Results header by itself. RFC 8601 warns that Authentication-Results can be forged unless the receiving mail system's trust boundary is established. The adapter therefore requires:
-- an injected authenticated Gmail API reader that fetches the exact message ID again with raw MIME enabled;
+- an injected authenticated Gmail API reader that fetches the exact message ID again with raw MIME enabled, plus a Gmail profile read that confirms the message was addressed to the connected mailbox;
 - matching Gmail message ID, thread ID, and internal received timestamp;
 - exact raw MIME/base64url byte equality;
 - exact YPAI sender, role-specific subject and body confirmation;
@@ -81,7 +81,7 @@ The adapter is not deployed or connected to a production Gmail OAuth reader. Its
 Before production follow-up:
 1. Wire the authenticated Gmail API reader into the existing worker without exposing OAuth tokens.
 2. Run independent DKIM verification against the actual receipt message using live DNS.
-3. Read any later YPAI reply by its exact Gmail message ID and verify its own DKIM identity, timestamp, and newly authored content.
+3. Read any later YPAI reply by its exact Gmail message ID and verify its own DKIM identity, timestamp, connected-mailbox recipient, and newly authored content.
 4. Match any reply to the extracted original employer reference.
 5. Keep the case in \`awaiting_response\` until a genuine employer reply changes the state.
 
