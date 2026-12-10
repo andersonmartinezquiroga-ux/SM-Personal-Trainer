@@ -1,4 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
+-- Base checkpoint: latest shared revision 522.
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
