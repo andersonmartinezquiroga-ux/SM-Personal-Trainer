@@ -1,97 +1,105 @@
-# America relay — compatibility preflight and rollback rehearsal
+# America relay — live-schema compatibility preflight
 
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Candidate migration SHA-256:** `965a9d3721966fa0536f281aba39a32929952ed39119f7aa3b1cbfe2fae20943`  
-**Disposition:** **BLOCKED for real-service compatibility / NOT APPROVED FOR DEPLOYMENT**
+**Validated code commit:** `4ce6563adf9ccd6b7bcb212f1ee0e1beb4bdd1a3`  
+**Candidate migration SHA-256:** `b48a1ee8d7ce486b593b96acc225dd922195df404bd2ac6885d6a4c1291976f4`  
+**Disposition:** live catalog and runtime context inspected read-only; PostgreSQL 17 rehearsal passed; **not deployed / not approved for production application**.
 
 ## Scope and non-actions
 
-This is a separate, targeted PostgreSQL 16 rehearsal. It does not repeat the previous 22 PostgreSQL checks. It exercises selector ownership/ACL/security compatibility, a technical checkpoint note, a later pause, fail-closed behavior for a PUBLIC-callable INVOKER selector, and synthetic rollback.
+This work advances the previous synthetic preflight by capturing the live `sjm_ops` catalog in an explicit read-only transaction, identifying the actual cron caller roles, and rebuilding the disposable test fixture from the live function definitions and relevant schema types.
 
-No connection was made to Supabase or the live service. No live DDL/DML, roles, grants, schedules, `q.priority`, `main`, or global checkpoints were changed. The disposable PostgreSQL database and synthetic NOLOGIN roles are dropped at the end of each run.
+The live snapshot was read-only. No production DDL or DML, role/grant changes, cron changes, checkpoint writes, `q.priority` edits, merges, or deployments were performed. The CI rehearsal used only synthetic rows and temporary NOLOGIN roles in a disposable PostgreSQL 17 database, which was dropped after the run.
 
-## Why live compatibility cannot yet be certified
+## Read-only live snapshot
 
-The repository does not contain a sanitized schema-only export of the live `sjm_ops` service schema or an approved read-only snapshot of the deployed service role. Consequently, real-service compatibility cannot be inferred from the synthetic fixture.
+Captured at **2026-12-10 16:13:44 UTC**:
 
-The live evidence still required is:
-- exact relation columns, types, constraints, indexes and existing object collisions;
-- current owners and `SECURITY DEFINER/INVOKER` mode of both selector functions;
-- explicit function ACLs, schema ACLs, relevant table ACLs and `ALTER DEFAULT PRIVILEGES`;
-- effective runtime role, its memberships, and its actual `USAGE`, `SELECT` and `EXECUTE` rights;
-- the role that will execute the migration, if different from the runtime role.
+- Server: PostgreSQL **17.11**.
+- `session_user = postgres`, `current_user = postgres`.
+- `transaction_read_only = on`.
+- `sjm_ops` owner: `postgres`.
+- Schema ACL: `postgres=USAGE,CREATE`; `service_role=USAGE`.
+- The snapshot captured relation kinds, columns, constraints, indexes, triggers, RLS flags, policies, function definitions/owners/security modes/ACLs, relevant default privileges, role memberships and effective relation privileges. It did not read table rows, credentials, `pg_authid`, API keys, or tokens. The raw catalog dump is not committed; this file records the necessary sanitized findings.
 
-This is an evidence gap, not an assumption that production matches the synthetic fixture.
+### Actual scheduled callers
 
-## Candidate design and corrected security behavior
+| Cron job | Schedule | Command | DB role | Last three recorded runs |
+|---|---|---|---|---|
+| 13 | `*/15 * * * *` | `SELECT sjm_ops.orchestrator_tick();` | `postgres` | 16:15, 16:00, 15:45 UTC — succeeded |
+| 27 | `*/30 * * * *` | Includes `SELECT sjm_ops.radar_mundial_america_feed_handoff_v1();` | `postgres` | 16:00, 15:30, 15:00 UTC — succeeded |
 
-The candidate adds:
-1. `sjm_ops.c360_route_assignment_events_v1` and its index;
-2. an append-only trigger guard;
-3. `c360_america_relay_assignment_event_v1()`;
-4. replacement bodies for `radar_mundial_operational_batch_v2(text)` and `radar_mundial_relevo_lote_v1(text)`.
+`orchestrator_tick()` is SECURITY DEFINER, owned by `postgres`, and dispatches `route_identified_cases()`; that function is also SECURITY DEFINER/owned by `postgres` and calls `radar_mundial_operational_batch_v2(text)`. Cron 27 invokes `radar_mundial_america_feed_handoff_v1()`, which calls `radar_mundial_relevo_lote_v1(text)`. The handoff function is SECURITY INVOKER and owner-only. Thus `postgres` is the effective runtime role for both selector paths; `service_role` is not their caller.
 
-The candidate now captures each selector's original owner and `prosecdef` mode before replacement. Because `CREATE OR REPLACE FUNCTION` can reset an omitted SECURITY clause to INVOKER, the migration explicitly restores each captured mode after replacement. Existing selector owners and ACLs are preserved.
+### Live function contracts
 
-The assignment helper is `SECURITY DEFINER`, owned by the migration executor, and uses an empty search path with schema-qualified objects. The migration revokes default `PUBLIC EXECUTE` from the new helper and trigger guard. It grants helper execution only to:
-- owners of the existing selectors (needed when a selector is `SECURITY DEFINER`);
-- explicit existing EXECUTE grantees of selectors that are `SECURITY INVOKER`.
+| Function | Owner | Security mode | Execute ACL | Contract |
+|---|---|---|---|---|
+| `radar_mundial_operational_batch_v2(text)` | postgres | INVOKER | postgres only | Existing table result ending in `closure_candidates jsonb` |
+| `radar_mundial_relevo_lote_v1(text)` | postgres | INVOKER | postgres only | `revision bigint, order_id bigint, radar_id integer, tarea text, last_at timestamptz, last_hint text` |
+| `c360_radar_claim_gate_v1(text,text,smallint)` | postgres | INVOKER | postgres only | `RETURNS text` |
 
-The new assignment table receives no direct `PUBLIC` data privileges and no direct SELECT grant is added for callers. If an INVOKER selector is executable by `PUBLIC`, the migration aborts before creating candidate objects: granting the private helper to PUBLIC would widen access. This is intentionally fail-closed.
+Relevant live types and object kinds confirmed:
 
-The candidate does not seed an active assignment, copy the historical checkpoint JSON key, or use general progress checkpoints as route configuration. Existing non-America checkpoint behavior and the relay `revision` output are preserved in the synthetic rehearsal.
+- `control360_radar_queue_reconciled_v4.resolved_radar`: `smallint`.
+- `c360_mando18_routing_v1.route_priority`: `bigint`; the view is `security_invoker=true`.
+- `mando18_avances.orden`: `bigint`; `referencia` and `detalle` are NOT NULL.
+- `control_continuity_checkpoints_v1.revision`: `bigint GENERATED ALWAYS AS IDENTITY`.
+- `mando18_disponibles` and `control360_radar_queue_reconciled_v4` are views.
+- The three candidate object names were absent at snapshot time.
 
-## Behavioral contract verified in PostgreSQL 16
+Effective access checks:
 
-The isolated run covers:
-1. migration applied with no assignment event: both America selectors return zero rows;
-2. explicit synthetic active assignment inserted only inside the disposable fixture;
-3. a new technical checkpoint note without any assignment key: both selectors still return six synthetic America orders and relay `revision` remains checkpoint metadata;
-4. a later synthetic `paused` event: both selectors return zero rows without falling back to the earlier active event;
-5. rollback restores the exact original selector definitions, owners, ACLs and SECURITY modes and removes all candidate assignment objects.
+- `service_role` has `USAGE` on `sjm_ops`, but no direct SELECT on `mando18_avances` and no EXECUTE on either selector.
+- `anon` and `authenticated` have no `USAGE` on `sjm_ops` and no direct privileges on the four inspected `mando18*` tables.
+- Both selectors are owner-only SECURITY INVOKER functions. The migration must preserve that exact state; it must not grant the selectors to `service_role`, `authenticated`, or PUBLIC.
 
-The synthetic baseline includes one `SECURITY DEFINER` selector and one `SECURITY INVOKER` selector with separate explicit caller roles. It verifies that the INVOKER caller can use the private helper without receiving direct SELECT on the new assignment table. It also temporarily makes the INVOKER selector PUBLIC-callable and confirms the migration aborts without changing metadata or creating objects.
+## Security observations — separate from the America candidate
 
-## Latest targeted run
+Supabase's table inventory flagged four existing tables with RLS disabled: `sjm_ops.mando18`, `mando18_avances`, `mando18_decisiones`, and `mando18_modo`. A direct catalog privilege check found no schema USAGE or table privileges for `anon`/`authenticated` on these objects. The warning is therefore not evidence of direct access by those roles under the current ACLs, but RLS remains a defense-in-depth issue. No RLS policy was changed automatically.
 
-- CI run: [48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569739744)
-- Result: **24 assertions passed; 0 failed.**
-- The expected fail-closed SQL exception in the PUBLIC/INVOKER simulation is captured as a passing assertion; it is not a CI failure.
-- Disposable database and all synthetic roles were dropped.
-- The 22 earlier PostgreSQL checks were not repeated.
+The Supabase security advisor also reports 14 public SECURITY DEFINER RPCs executable by `authenticated`. Seven SJM-related functions were inspected: `sjm_c360_mobile_read_v1`, `sjm_c360_good_news_v1`, `sjm_c360_owner_panel_snapshot_v1`, `sjm_kairos_owner_siga_v1`, and `sjm_mando18`/ `v2` / `v3`. The reviewed paths enforce owner/session/allowlist checks directly or delegate to a checked helper. Seven other findings remain outside this America task and require separate review: business create/member-role, CRM advance-stage, inventory movement, Kairós notice-confirm/read-status, and UI alert RPCs. No permissions were changed.
 
-A separate legacy workflow run [48568542508](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568542508) stopped at its pinned-blob guard because its script still expects the earlier candidate hash `757eb450840a10818f52b23c0441d3a8335edd3e`. It failed before running its PostgreSQL integration assertions; it did not repeat the earlier 22 checks. The current targeted preflight above is the valid evidence for this candidate revision.
+## Candidate security behavior
 
-## Read-only service snapshot — prepared, not executed
+The isolated migration now:
 
-Script:
-`sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql`
+1. Captures both selectors' original owner and SECURITY mode before replacement, then restores their actual SECURITY INVOKER mode.
+2. Preserves the original owner-only function ACLs.
+3. Adds the append-only assignment event table with RLS enabled and no API-role grants or policies.
+4. Uses a narrowly scoped helper in the private `sjm_ops` schema, with an empty search path and no PUBLIC EXECUTE.
+5. Grants helper EXECUTE only to the existing selector owner (`postgres` in the live snapshot).
+6. Revokes PUBLIC EXECUTE from the trigger guard.
+7. Fails closed before DDL if an INVOKER selector is executable by PUBLIC; it does not broaden helper access to make that unsafe path work.
 
-It opens an explicit `READ ONLY` transaction and captures:
-- `sjm_ops` schema owner and expanded schema ACL;
-- relation definitions, columns, constraints, indexes, triggers and RLS policies;
-- definitions, owners, `prosecdef`, configuration and ACLs for the two selectors and `c360_radar_claim_gate_v1` only;
-- relevant default privileges for the schema owner, current/session role and those function owners;
-- role attributes and memberships for the schema owner, selector/helper owners and current/session role;
-- effective schema/relation privileges and catalog dependencies.
+The helper selects the newest event first. A later pause, revocation, invalid event, wrong worker, or expired event therefore blocks the route instead of falling back to an older active event. A technical progress checkpoint is not assignment configuration.
 
-It does not read table rows, passwords, API keys, tokens or `pg_authid`. Only the relevant function definitions are included; still inspect the output locally before sharing it.
+## PostgreSQL 17 rehearsal
 
-Run it through an approved read-only connection using the actual effective service runtime role. If the migration executor is a different role, run a second copy in a separate read-only session as that role. A SQL-editor session running as an administrator is not a substitute for the runtime role's effective permissions.
+- CI run: [48592370184](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48592370184)
+- Result: **34 assertions passed; 0 failed**.
+- CI engine: PostgreSQL 17.12; live snapshot: PostgreSQL 17.11.
+- Artifact: `america-compatibility-preflight` (ID `16426348993`).
+- The disposable database and all synthetic roles were dropped.
 
-Example from the repository root:
+The fixture uses the captured live definitions of both selectors and the claim-gate function, with the actual signatures, owner/ACL/security modes and relevant column types. It also models the actual `postgres` cron caller and the `service_role`/authenticated access boundaries.
 
-```bash
-psql -X -qAt -v ON_ERROR_STOP=1 -f sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql > sjm_ops_readonly_snapshot.json
-```
+Verified:
 
-The script has been exercised against a disposable synthetic PostgreSQL 16 schema. It has not been run against Supabase or the live service.
+- The original live selector bodies return zero America rows while the latest checkpoint has no assignment key.
+- The candidate migration preserves both owner-only SECURITY INVOKER selectors.
+- No assignment means zero America rows.
+- An explicit synthetic active event permits six rows; a later technical note does not cut the assignment.
+- The Cierre path still calls the live `(text,text,smallint) RETURNS text` claim gate.
+- A later pause blocks America without falling back.
+- A PUBLIC-callable INVOKER selector makes the migration abort before creating candidate objects.
+- Synthetic rollback restores the exact captured selector definitions, owners, ACLs and SECURITY modes and removes the candidate objects.
 
-## Decision and next requirement
+A legacy PostgreSQL 16 workflow run [48591495039](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48591495039) stopped at its stale pinned-blob guard before executing database tests. It expected an earlier migration blob and is not the evidence for the current candidate. The PostgreSQL 17 run above is the current targeted rehearsal.
 
-**Do not apply or deploy the candidate yet.** The only remaining blockers are the missing live schema/role evidence and the absence of a live-service compatibility/rollback rehearsal.
+## Decision and remaining gate
 
-The next input is the sanitized read-only snapshot from the service owner. Compare it against the candidate in an isolated clone of that exact schema and role model, then prepare the reversible deployment decision. Production activation remains a separate authorization and must never be seeded by this migration.
+**Keep the candidate isolated. Do not apply or deploy it yet.** The live catalog/runtime snapshot and the PostgreSQL 17 compatibility rehearsal are now complete. What remains is explicit production-application approval and an operator-reviewed deployment/rollback window. No active America assignment is seeded by this migration; activating one is a separate action and is not authorized by this test.
 
-The separate `q.priority` issue remains untouched.
+The separate `q.priority` issue remains untouched. No change was made to `main`, production roles, schedules, or global checkpoints.
