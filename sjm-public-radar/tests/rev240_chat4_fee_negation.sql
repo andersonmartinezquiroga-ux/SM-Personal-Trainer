@@ -1,6 +1,20 @@
 -- PostgreSQL regression tests for the isolated Rev240 Chat4 candidate.
 -- Run only against an ephemeral PostgreSQL database. No production connection.
 
+DO $test_roles$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'CREATE ROLE anon';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        EXECUTE 'CREATE ROLE authenticated';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+        EXECUTE 'CREATE ROLE service_role';
+    END IF;
+END
+$test_roles$;
+
 DO $fee_negation_tests$
 DECLARE
     failed_count integer;
@@ -80,6 +94,27 @@ BEGIN
         RAISE EXCEPTION 'positive signal preservation failed: %', row_to_json(r);
     END IF;
 
-    RAISE NOTICE 'PASS: 26 fee cases plus 2 unchanged-signal contract checks';
+    SELECT * INTO STRICT r
+    FROM sjm_ops.radar_mundial_filter_signals_v2(
+        'global_remote', 'Coach',
+        'No registration fee. Spanish. Certification required.'
+    );
+    IF r.fee_signal <> 'fee_not_established'
+       OR r.work_language_signal <> 'spanish_role_mentioned_work_language_unconfirmed'
+       OR r.profile_signal <> 'profile_requirement_mentioned'
+       OR r.review_state <> 'eligibility_review_required' THEN
+        RAISE EXCEPTION 'original Rev240 QA regression failed: %', row_to_json(r);
+    END IF;
+
+    IF has_function_privilege('anon', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE')
+       OR has_function_privilege('service_role', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'function execution privilege leaked to API roles';
+    END IF;
+    IF NOT has_function_privilege('postgres', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'function owner lost execution privilege';
+    END IF;
+
+    RAISE NOTICE 'PASS: 26 fee cases, 3 signal-contract checks, original Rev240 QA case, and 4 ACL checks';
 END
 $fee_negation_tests$;
