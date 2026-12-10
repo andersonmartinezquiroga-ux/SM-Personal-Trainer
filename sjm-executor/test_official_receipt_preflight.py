@@ -150,19 +150,34 @@ class CompatibilityPreflightTests(unittest.TestCase):
             self.assertEqual(mismatches, [])
 
             summary_contract = conn.execute("""
-                SELECT a.attname, a.attnotnull, d.oid IS NOT NULL
-                FROM pg_catalog.pg_attribute a
+                SELECT tbl.relname, a.attname, a.attnotnull, d.oid IS NOT NULL
+                FROM pg_catalog.pg_class tbl
+                JOIN pg_catalog.pg_namespace ns ON ns.oid=tbl.relnamespace
+                JOIN pg_catalog.pg_attribute a ON a.attrelid=tbl.oid
                 LEFT JOIN pg_catalog.pg_attrdef d
                   ON d.adrelid=a.attrelid AND d.adnum=a.attnum
-                WHERE a.attrelid='sjm_ops.official_application_receipts_v1'::regclass
+                WHERE ns.nspname='sjm_ops'
+                  AND tbl.relname IN (
+                    'official_application_receipts_v1',
+                    'official_application_receipt_evidence_v1'
+                  )
                   AND a.attnum>0 AND NOT a.attisdropped
-                  AND a.attname IN ('gmail_message_id','recorded_at')
+                  AND (
+                    (tbl.relname='official_application_receipts_v1'
+                      AND a.attname IN ('gmail_message_id','recorded_at'))
+                    OR
+                    (tbl.relname='official_application_receipt_evidence_v1'
+                      AND a.attname='recorded_at')
+                  )
             """).fetchall()
-            summary_by_name = {row[0]: (row[1], row[2]) for row in summary_contract}
+            summary_by_name = {
+                (row[0], row[1]): (row[2], row[3]) for row in summary_contract
+            }
             self.assertEqual(summary_by_name, {
-                "gmail_message_id": (False, False),
-                "recorded_at": (True, True),
-            }, "site receipt requires nullable Gmail ID and automatic recorded_at")
+                ("official_application_receipts_v1", "gmail_message_id"): (False, False),
+                ("official_application_receipts_v1", "recorded_at"): (True, True),
+                ("official_application_receipt_evidence_v1", "recorded_at"): (True, True),
+            }, "site receipt requires nullable Gmail ID and automatic timestamps on both tables")
 
             index_rows = conn.execute("""
                 SELECT idx.relname, i.indisunique, i.indisvalid,
