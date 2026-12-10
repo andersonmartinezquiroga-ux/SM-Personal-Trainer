@@ -10,6 +10,11 @@ from applicant import (
     verify_ypai_speech_form_state,
     validate_ypai_speech_form,
 )
+from form_adapter import (
+    YPAI_SPEECH_SYNTHETIC_CASE_ID,
+    YPAI_SPEECH_SYNTHETIC_URL,
+    YPAI_SPEECH_SYNTHETIC_HTML,
+)
 
 class SecurityTests(unittest.TestCase):
     def test_three_registered_instructor_pages_readonly(self):
@@ -474,26 +479,10 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_url("https://jobs.ashbyhq.com/other/path")
 class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
-    URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
+    CASE_ID = YPAI_SPEECH_SYNTHETIC_CASE_ID
+    URL = YPAI_SPEECH_SYNTHETIC_URL
+    BASE_HTML = YPAI_SPEECH_SYNTHETIC_HTML
 
-    BASE_HTML = """<!doctype html>
-    <html><head><title>Conversational Speech Contributor, Colombia | YPAI Jobs</title></head>
-    <body>
-      <button type="button" id="apply">Apply now</button>
-      <form id="application" hidden>
-        <label>Full name <input name="name" type="text" required></label>
-        <label>Email <input name="email" type="email" required></label>
-        <label><input name="consent" type="checkbox" required>
-          I consent to YPAI processing my application for this role</label>
-        <label>CV (optional) <input name="cv" type="file" accept=".pdf,.doc,.docx"></label>
-        <button type="submit">Submit application</button>
-      </form>
-      <script>
-        document.getElementById("apply").addEventListener("click", () => {
-          document.getElementById("application").hidden = false;
-        });
-      </script>
-    </body></html>"""
 
     def _launch_browser(self, playwright):
         executable = shutil.which("chromium") or shutil.which("chromium-browser")
