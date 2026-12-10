@@ -1077,9 +1077,75 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
         )
         self.assertTrue(result["full_form_readiness"]["document_metadata_incomplete"])
         self.assertFalse(result["full_form_readiness"]["metadata_complete"])
+        self.assertEqual(result["workflow_stage"], "incomplete_form_metadata")
         self.assertEqual(result["next_action"], "inspect_complete_form_metadata")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_incomplete_metadata"
+        )
+        self.assertEqual(
+            result["authorization_handoff"]["status"], "blocked_incomplete_metadata"
+        )
+        self.assertFalse(result["authorization_handoff"]["attempted"])
+        self.assertFalse(result["authorization_handoff"]["gate_invoked"])
+        self.assertFalse(result["authorization_handoff"]["consent_touched"])
+        self.assertFalse(result["authorization_handoff"]["submit_clicked"])
         self.assertFalse(result["submitted"])
         self.assertFalse(result["external_submission"])
+
+
+    def test_all_speech_blockers_stop_before_owner_authorization_and_submission(self):
+        from workflow_engine import _prepare_workflow_from_public
+
+        cases = {
+            "missing_name": self._validate_with_nonconsent_readback(["email"]),
+            "missing_email": self._validate_with_nonconsent_readback(["name"]),
+            "missing_consent": self._validate_with_nonconsent_readback(["name", "email"]),
+        }
+
+        required_cv = self._validate()
+        required_cv["fields"] = [
+            dict(row, required=True) if row["name"] == "cv" else dict(row)
+            for row in required_cv["fields"]
+        ]
+        required_cv["required_fields"] = list(required_cv["required_fields"]) + [{"name": "cv"}]
+        required_cv["document_requirements"] = [{"field_name": "cv", "required": True}]
+        cases["missing_required_cv"] = _prepare_workflow_from_public(
+            self.fixture["application_url"], {}, required_cv
+        )
+
+        inconsistent_cv = self._validate()
+        inconsistent_cv["fields"] = [
+            dict(row, required=True) if row["name"] == "cv" else dict(row)
+            for row in inconsistent_cv["fields"]
+        ]
+        inconsistent_cv["document_requirements"] = [{"field_name": "cv", "required": False}]
+        cases["inconsistent_cv_contract"] = _prepare_workflow_from_public(
+            self.fixture["application_url"], {}, inconsistent_cv
+        )
+
+        for label, result in cases.items():
+            with self.subTest(case=label):
+                self.assertFalse(result["authorization_handoff"]["attempted"])
+                self.assertFalse(result["authorization_handoff"]["gate_invoked"])
+                self.assertFalse(result["authorization_handoff"]["consent_touched"])
+                self.assertFalse(result["authorization_handoff"]["submit_clicked"])
+                self.assertFalse(result["submitted"])
+                self.assertFalse(result["external_submission"])
+                self.assertFalse(result["completion_verified"])
+                self.assertEqual(result["workflow_steps"][-2]["status"], "not_executed")
+                self.assertEqual(result["workflow_steps"][-1]["status"], "not_available")
+                expected = (
+                    "blocked_by_incomplete_metadata"
+                    if label == "inconsistent_cv_contract"
+                    else "blocked_by_required_fields"
+                )
+                self.assertEqual(result["workflow_steps"][-3]["status"], expected)
+                expected_handoff = (
+                    "blocked_incomplete_metadata"
+                    if label == "inconsistent_cv_contract"
+                    else "blocked_required_fields"
+                )
+                self.assertEqual(result["authorization_handoff"]["status"], expected_handoff)
 
 if __name__ == "__main__":
     unittest.main()
