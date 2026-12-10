@@ -1,0 +1,64 @@
+name: America compatibility preflight — isolated PostgreSQL rehearsal
+
+on:
+  push:
+    branches:
+      - "control360/america-relay-assignment-isolated-20261210"
+    paths:
+      - "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
+      - "sjm-control360/tests/compatibility_preflight_postgres.py"
+      - "sjm-control360/docs/AMERICA_COMPATIBILITY_PREFLIGHT_2026-12-10.md"
+      - ".github/workflows/america-compatibility-preflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: america-compatibility-preflight
+  cancel-in-progress: false
+
+jobs:
+  compatibility-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout isolated branch and full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal PostgreSQL driver
+        run: python -m pip install "psycopg[binary]==3.2.3"
+      - name: Run targeted ACL, technical-note, pause and rollback rehearsal only
+        run: python sjm-control360/tests/compatibility_preflight_postgres.py
+      - name: Preserve compatibility preflight report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: america-compatibility-preflight
+          path: sjm-control360/evidence/america-compatibility-preflight.json
+          retention-days: 30
+          if-no-files-found: error
