@@ -56,12 +56,46 @@ The deployed Python function \`persist_official_receipt()\` calls the writer onc
 - \`receipt_claim_id\`
 - \`automatic_retry_allowed\`
 
-The database tables are protected by RLS, and the Render executor's \`service_role\` cannot SELECT the evidence table. The only confirmed connector SELECT path is the broad \`postgres\` role; it is not a least-privilege application runtime identity. The current Gmail connector is also a ChatGPT-side OAuth connection and its token is not available to the Render process.
+The database tables are protected by RLS, and the Render executor's \`service_role\` cannot SELECT the evidence table. The only confirmed connector SELECT path is the broad \`postgres\` role; it is not a least-privilege application runtime identity. The connected Gmail OAuth integration is verified at the ChatGPT host: its profile operation returned a valid Gmail identity and its exact-message operation supports original MIME. This connector is not callable by the Render process, and its token is not available to Render.
 
 Therefore the read-only consumer and exact test command are ready, but **production follow-up remains blocked** until an authorized least-privilege read path is approved and implemented. The safe next design is a narrowly scoped read-only RPC or endpoint that returns only the three receipt rows and existing message-ID dedupe evidence for the exact case/URL, plus a trusted Gmail adapter that verifies the exact message. That requires a database/function permission or deployment change and is intentionally not done here.
 
 Supabase's new Database Token Access for Trusted Partners is private alpha. Its read-only role can read every table in every schema and bypasses RLS, so it is not adopted as the least-privilege solution for this task:
 https://supabase.com/changelog/database-token-access-trusted-partners
+
+
+## Newly verified host-managed Gmail connector route (10 Dec 2026)
+
+The connected Gmail plugin exposes:
+- \`get_profile({})\`, returning the OAuth-authenticated Gmail profile, including \`email\`.
+- \`read_email({message_id, include_raw_mime: true})\`, returning the exact provider message ID, thread ID, sender, recipients, subject, timestamp, original MIME, and base64url MIME.
+
+A profile-only call was made through the connected OAuth integration. It returned a valid authenticated Gmail profile on the \`gmail.com\` domain. The actual address is intentionally not copied into this repository or report. **No Gmail message was read, searched, or modified.**
+
+A new \`GmailConnectorSnapshotAdapter\` now accepts the two connector response envelopes and passes the profile and exact-message snapshot into the existing identity verifier. It has no credential fields, no search method, and rejects an ID mismatch or missing raw MIME. Four new tests cover this bridge using only synthetic connector-shaped responses.
+
+Important runtime boundary: this proves an authorized Gmail route exists in the ChatGPT connector, not that the Render executor can invoke the ChatGPT connector. No OAuth token is exposed to Render, and none is copied. A future orchestration layer can call the two exact connector operations, then pass their returned payloads to the adapter; the message ID must first come from the approved receipt/case flow.
+
+## Refined database readback contract
+
+Metadata-only inspection confirms RLS is enabled on all five relevant tables:
+- \`sjm_ops.application_submission_claims_v1\`
+- \`sjm_ops.official_application_receipts_v1\`
+- \`sjm_ops.official_application_receipt_evidence_v1\`
+- \`sjm_ops.c360_radar_email_events_v1\`
+- \`sjm_ops.radar_mundial_followup_evidence_v1\`
+
+The email-event table contains \`id\`, \`gmail_message_id\`, \`case_key\`, \`event_kind\`, \`received_at\`, \`evidence_note\`, and \`recorded_at\`. The follow-up evidence table links \`email_event_id\` to \`case_key\`, \`application_url\`, \`receipt_at\`, \`reply_at\`, and \`recorded_at\`.
+
+The functions \`sjm_ops.radar_mundial_bind_verified_followup_v1()\`, \`sjm_ops.radar_mundial_followup_proof_v1(...)\`, and both \`sjm_ops.c360_public_followup_tick_v1(...)\` overloads are not executable by \`service_role\`. They are not a usable Render readback route.
+
+The narrowly scoped future readback must return:
+1. One claim row matching both exact \`case_key\` and \`application_url\`.
+2. One receipt row matching both exact keys.
+3. One evidence row matching both exact keys and the claim UUID.
+4. Existing email-event rows for that case plus any row matching the exact Gmail message ID, with the corresponding application URL resolved through the claim record.
+
+No row query was run against these tables. No RPC, RLS policy, grant, or permission was created or changed.
 
 ## Safety boundary
 
