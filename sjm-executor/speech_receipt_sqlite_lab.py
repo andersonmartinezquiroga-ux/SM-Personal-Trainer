@@ -198,7 +198,9 @@ class SpeechReceiptSQLiteLab:
                     "INSERT INTO reservations VALUES (?,?,?,?,?,?,?,'reserved')",
                     (fixture_id, fixture_sha256, claim_id, case_key, application_url,
                      role_label, claimed_at))
-            elif (existing["role_label"], existing["claimed_at"]) != (role_label, claimed_at):
+            elif (existing["fixture_id"], existing["fixture_sha256"],
+                  existing["role_label"], existing["claimed_at"]) != (
+                      fixture_id, fixture_sha256, role_label, claimed_at):
                 raise ReservationMismatch("reservation_replay_mismatch")
             result = _row(self._db.execute(
                 "SELECT * FROM reservations WHERE claim_id=? AND case_key=? AND application_url=?",
@@ -366,6 +368,11 @@ class SpeechReceiptSQLiteLab:
                 or audit.get("event") != "official_receipt_recorded"
                 or audit.get("payload_sha256") != payload_sha
                 or audit.get("evidence_sha256") != receipt.get("evidence_sha256")
+                or reservation.get("fixture_id") != unsigned["fixture_id"]
+                or reservation.get("fixture_sha256") != unsigned["fixture_sha256"]
+                or reservation.get("claim_id") != unsigned["claim_id"]
+                or reservation.get("case_key") != unsigned["case_key"]
+                or reservation.get("application_url") != unsigned["application_url"]
                 or reservation.get("state") != "receipt_verified"):
             raise ReceiptConflict("audit_or_reservation_readback_mismatch")
         recorded_at = _utc(audit.get("recorded_at"), "audit_recorded_at")
