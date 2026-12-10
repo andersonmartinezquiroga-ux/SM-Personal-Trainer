@@ -17,6 +17,7 @@ DECLARE
   v_expected_secret text;
   v_core jsonb;
   v_claim_id uuid;
+  v_result jsonb;
   v_case_key constant text :=
     'radar3:employment:ypai-conversational-speech-contributor-co-20261125';
   v_official_url constant text :=
@@ -49,72 +50,56 @@ BEGIN
     );
   END IF;
 
-  -- This is the only mutating core called by the bridge. It already performs
-  -- the Speech-specific readiness/owner-review/consent/identity checks and
-  -- inserts only the exact Speech reservation. It is not a submit function.
-  v_core := sjm_ops.radar_ypai_speech_claim_core_v1(p_identity_digest);
-
-  IF v_core IS NULL OR pg_catalog.jsonb_typeof(v_core) IS DISTINCT FROM 'object'
-     OR v_core->>'case_key' IS DISTINCT FROM v_case_key
-     OR v_core->>'official_url' IS DISTINCT FROM v_official_url
-     OR v_core->>'external_submission' IS DISTINCT FROM 'false' THEN
-    RETURN pg_catalog.jsonb_build_object(
-      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
-      'authorized',true,'reserved',false,'reservation_performed',false,
-      'external_submission',false,'submit_allowed',false,
-      'reason','speech_claim_core_contract_mismatch'
-    );
-  END IF;
-
-  IF v_core->>'reserved' IS DISTINCT FROM 'true' THEN
-    RETURN pg_catalog.jsonb_build_object(
-      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
-      'authorized',true,'reserved',false,'reservation_performed',false,
-      'external_submission',false,'submit_allowed',false,
-      'case_key',v_case_key,'official_url',v_official_url,
-      'reason',coalesce(v_core->>'reason','reservation_not_created')
-    );
-  END IF;
-
-  IF v_core->>'safe_to_submit' IS DISTINCT FROM 'true' THEN
-    RETURN pg_catalog.jsonb_build_object(
-      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
-      'authorized',true,'reserved',false,'reservation_performed',false,
-      'external_submission',false,'submit_allowed',false,
-      'case_key',v_case_key,'official_url',v_official_url,
-      'reason','speech_claim_core_reserved_without_safe_readiness'
-    );
-  END IF;
-
+  -- The nested block is a PostgreSQL subtransaction. If the trusted core ever
+  -- returns an impossible/mismatched success after inserting, raising here
+  -- rolls that insertion back before a closed response is returned.
   BEGIN
-    v_claim_id := (v_core->>'claim_id')::uuid;
+    v_core := sjm_ops.radar_ypai_speech_claim_core_v1(p_identity_digest);
+
+    IF v_core IS NULL OR pg_catalog.jsonb_typeof(v_core) IS DISTINCT FROM 'object'
+       OR v_core->>'case_key' IS DISTINCT FROM v_case_key
+       OR v_core->>'official_url' IS DISTINCT FROM v_official_url
+       OR v_core->>'external_submission' IS DISTINCT FROM 'false' THEN
+      RAISE EXCEPTION 'speech_claim_core_contract_mismatch';
+    END IF;
+
+    IF v_core->>'reserved' IS DISTINCT FROM 'true' THEN
+      v_result := pg_catalog.jsonb_build_object(
+        'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+        'authorized',true,'reserved',false,'reservation_performed',false,
+        'external_submission',false,'submit_allowed',false,
+        'case_key',v_case_key,'official_url',v_official_url,
+        'reason',coalesce(v_core->>'reason','reservation_not_created')
+      );
+    ELSE
+      IF v_core->>'safe_to_submit' IS DISTINCT FROM 'true' THEN
+        RAISE EXCEPTION 'speech_claim_core_reserved_without_safe_readiness';
+      END IF;
+      v_claim_id := (v_core->>'claim_id')::uuid;
+      IF v_core->>'claim_id' IS DISTINCT FROM v_claim_id::text THEN
+        RAISE EXCEPTION 'speech_claim_core_returned_noncanonical_uuid';
+      END IF;
+
+      v_result := pg_catalog.jsonb_build_object(
+        'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+        'authorized',true,'reserved',true,'reservation_performed',true,
+        'external_submission',false,'submit_allowed',false,
+        'live_form_review_required',true,
+        'claim_id',v_claim_id::text,
+        'case_key',v_case_key,'official_url',v_official_url,
+        'reason','reservation_only_live_form_review_required'
+      );
+    END IF;
   EXCEPTION WHEN others THEN
     RETURN pg_catalog.jsonb_build_object(
       'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
       'authorized',true,'reserved',false,'reservation_performed',false,
       'external_submission',false,'submit_allowed',false,
-      'reason','speech_claim_core_returned_invalid_uuid'
+      'reason','speech_claim_core_execution_failed_no_reservation'
     );
   END;
 
-  IF v_core->>'claim_id' IS DISTINCT FROM v_claim_id::text THEN
-    RETURN pg_catalog.jsonb_build_object(
-      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
-      'authorized',true,'reserved',false,'reservation_performed',false,
-      'external_submission',false,'submit_allowed',false,
-      'reason','speech_claim_core_returned_noncanonical_uuid'
-    );
-  END IF;
-
-  RETURN pg_catalog.jsonb_build_object(
-    'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
-    'authorized',true,'reserved',true,'reservation_performed',true,
-    'external_submission',false,'submit_allowed',false,
-    'live_form_review_required',true,
-    'claim_id',v_claim_id::text,
-    'case_key',v_case_key,'official_url',v_official_url,
-    'reason','reservation_only_live_form_review_required'
-  );
+  RETURN v_result;
 END;
 $function$;
 
