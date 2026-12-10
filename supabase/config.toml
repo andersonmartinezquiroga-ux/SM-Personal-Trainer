@@ -8,3 +8,7 @@ verify_jwt = false
 # scoped to this function only. Never disable JWT verification globally.
 [functions.sjm_c360_speech_official_receipt_writer_v1]
 verify_jwt = false
+
+# Speech claim bridge can create only an exact reservation; it cannot submit.
+[functions.sjm_c360_speech_claim_bridge_v1]
+verify_jwt = false
