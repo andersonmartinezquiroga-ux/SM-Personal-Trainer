@@ -37,7 +37,9 @@ BEGIN
         ('profile_trainer_qualification', 'global_remote', 'Personal trainer', 'Must hold an accredited personal trainer qualification.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_certified_personal_trainer', 'global_remote', 'Personal trainer', 'Certified personal trainer required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_years_apostrophe', 'global_remote', 'Coach', 'Two years'' experience in coaching.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
-        ('profile_unknown', 'global_remote', 'Remote coach', 'No qualifications or experience are specified in the notice.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed')
+        ('profile_unknown', 'global_remote', 'Remote coach', 'No qualifications or experience are specified in the notice.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('live_welocalize_linguist_excerpt', 'global_remote', 'English to Spanish (Latin America) Linguists for Patent', 'Native-level fluency of Spanish. Communicate effectively and respond promptly in English. Minimum two years'' experience translating and reviewing content in patent fields.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('live_spanish_multimodal_excerpt', 'global_remote', 'Spanish (Latin America) Language Data Contributor (Multimodal)', 'A degree in Spanish language, linguistics, or a closely related field is ideal. The project includes recordings of your voice and participant consent agreements.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'special_consent_mentioned', 'profile_requirement_mentioned')
     ),
     actual AS (
         SELECT c.label, c.expected_location, c.expected_language, c.expected_consent, c.expected_profile,
@@ -73,6 +75,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 29 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 31 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
