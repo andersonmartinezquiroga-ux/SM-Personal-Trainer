@@ -53,3 +53,20 @@ The workshop's actual isolated Motion writer was subsequently found on branch ra
 - The successful test still uses synthetic fixtures and an ephemeral PostgreSQL 16 database. It does not prove that the migration or Edge Function is deployed, nor that production has been changed.
 
 The original six-test Speech bank remains a separate schema-only contract harness. For the Motion writer acceptance decision, use the successful PostgreSQL workflow above and the workshop branch's updated migration/test files. No deployment, production database mutation, main change, portal action, or submission was performed.
+
+
+## Follow-on hardening completed — 2026-12-10
+
+The actual Motion writer branch received a further replay/access review, with Chat 10 adding tests to that existing suite (not duplicating the writer):
+- Full stored-field comparison on idempotent replay.
+- Rejection of replay with changed attempt timestamp or HTTP status even when the prior payload digest is reused.
+- Append-only evidence UPDATE/DELETE rejection.
+- anon/authenticated denied function execution and evidence-table read/write; service_role can execute the function but has no direct evidence-table privileges.
+
+Verified on writer branch commit b6227d361f30861a2aa7416abb779dc43329e34a:
+- 15 offline adapter/API tests passed.
+- 14 PostgreSQL 16 tests passed.
+- Python compile step passed.
+- CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568286630
+
+The writer's production compatibility is still not established. The deployed Render source tree does not contain the operational sjm_ops schema, and no live Supabase inspection was performed. Before any deployment, a read-only schema/privilege snapshot of the three relevant sjm_ops tables, constraints/indexes/RLS/owners, and a boolean Vault-secret presence check are required. Do not expose secrets or applicant PII. The already-receipted Motion case has no reserved claim and must remain rejected by the writer; do not create a duplicate submission.
