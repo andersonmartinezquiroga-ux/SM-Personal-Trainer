@@ -3,7 +3,7 @@
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
 **Validated code commit:** `960c2b588ad70b45555e591f0043fe3b9df16f40`  
-**Candidate migration SHA-256:** `b48a1ee8d7ce486b593b96acc225dd922195df404bd2ac6885d6a4c1291976f4`
+**Candidate migration SHA-256:** `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`
 
 ## Live snapshot
 
@@ -17,10 +17,10 @@ Both selector functions are owner-only SECURITY INVOKER functions owned by postg
 
 ## PostgreSQL 17 CI result
 
-- Run: [48592370184](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48592370184)
-- Result: **34 assertions passed; 0 failed.**
+- Run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48592370184)
+- Result: **42 assertions passed; 0 failed.**
 - Engine: ephemeral PostgreSQL 17.12, matching the live PostgreSQL 17 major version.
-- Artifact: `america-compatibility-preflight` (ID `16426348993`).
+- Artifact: `america-compatibility-preflight` (ID `16444124419`).
 - Disposable database and all synthetic NOLOGIN roles were dropped after the run.
 
 The test fixture uses the captured live definitions of both selectors and the claim gate, plus the live owner, ACL, SECURITY INVOKER, function-signature and relevant column-type contracts.
@@ -50,6 +50,12 @@ The security advisor reports 14 public SECURITY DEFINER RPCs executable by `auth
 The read-only post-application query is `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql`; it was executed inside a read-only transaction in CI. The exact rollback SQL is `sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql`. It was executed in the disposable PostgreSQL 17 rehearsal. It intentionally preserves audit history instead of dropping the new event table, and it appends a PAUSED event to prevent a later re-application from reusing an old ACTIVE event.
 
 The production preflight, application gates, post-application checks and rollback stop conditions are documented in `sjm-control360/docs/AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md`.
+
+## Operator verification and rollback
+
+The read-only post-application query `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql` was executed in the disposable PostgreSQL 17 rehearsal. The audit-preserving rollback SQL `sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql` was also executed; it restores the original selector logic and preserves the append-only event history while adding a final PAUSED event.
+
+The production apply, verification and rollback gates are documented in `sjm-control360/docs/AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md`.
 
 ## Remaining production gate
 

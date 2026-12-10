@@ -77,7 +77,7 @@ The helper selects the newest event first. A later pause, revocation, invalid ev
 
 ## PostgreSQL 17 rehearsal
 
-- CI run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
+- CI run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48625723157)
 - Result: **42 assertions passed; 0 failed**.
 - CI engine: PostgreSQL 17.12; live snapshot: PostgreSQL 17.11.
 - Candidate SHA-256: `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`.

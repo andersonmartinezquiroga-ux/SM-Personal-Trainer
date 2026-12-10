@@ -43,7 +43,7 @@ The new helper is SECURITY DEFINER only inside the non-API `sjm_ops` schema, use
 
 The live-shaped fixture contains the captured live selector and claim-gate definitions, actual function signatures, owner-only ACLs, SECURITY INVOKER modes, and relevant schema types.
 
-CI run [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673): **42 assertions passed; 0 failed** on PostgreSQL 17.12. It verifies:
+CI run [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48625723157): **42 assertions passed; 0 failed** on PostgreSQL 17.12. It verifies:
 
 - original America selectors are closed when the latest checkpoint lacks the assignment key;
 - migration preserves the live SECURITY INVOKER modes and owner-only ACLs;

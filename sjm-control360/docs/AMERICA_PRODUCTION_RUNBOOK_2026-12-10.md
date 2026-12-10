@@ -23,7 +23,7 @@ Candidate file identity at the latest completed rehearsal:
 
 - Git blob: `06a29e9811efca94ebcc0a2d297984b29a2c9a24`
 - SHA-256: `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`
-- CI run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
+- CI run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48625723157)
 - Result: **42/42 assertions passed** on PostgreSQL 17.12.
 - Rollback SQL SHA-256: `6d98d1831ca0a7fe225d202777c26c439682aef1265ed9c735b32607b84a0256`.
 - Read-only post-application verification SQL SHA-256: `ddedf77ce82b2cf26350821b0f26dba29b4b8fa0cbf8337d22c1686c23a9aab1`.
