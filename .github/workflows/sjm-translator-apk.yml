@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/setup-java@v4
@@ -17,9 +17,12 @@ jobs:
           java-version: '17'
       - name: Verificar SDK preinstalado
         run: |
-          test -d "$ANDROID_HOME"
-          command -v sdkmanager
-          sdkmanager --version
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$sdk" || { echo "SDK no encontrado: $sdk"; exit 1; }
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          ls -1 "$sdk/platforms" "$sdk/build-tools"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -39,8 +42,10 @@ jobs:
           PYCODE
       - name: Instalar componentes Android
         run: |
-          test -f "$ANDROID_HOME/platforms/android-35/android.jar" || sdkmanager 'platforms;android-35'
-          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" || sdkmanager 'build-tools;34.0.0'
+          set -euo pipefail
+          test -s "$ANDROID_HOME/platforms/android-35/android.jar" || { echo "Falta API 35 preinstalada"; exit 1; }
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" || { echo "Falta apksigner 34"; exit 1; }
+          echo "SDK API 35 y apksigner disponibles"
       - name: Compilar y analizar
         working-directory: SJM-Translator-v0.3
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
