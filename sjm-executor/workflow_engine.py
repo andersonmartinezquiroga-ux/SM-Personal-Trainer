@@ -286,6 +286,18 @@ def _prepare_workflow_from_public(url, fields, public):
         else "review_optional_fields_before_submission" if optional_missing
         else "review_form_and_authorize_submission"
     )
+    if strict_required_block:
+        public["authorization_handoff"] = {
+            "attempted": False,
+            "status": (
+                "blocked_incomplete_metadata" if not metadata_complete
+                else "blocked_required_fields" if pending_required
+                else "not_attempted"
+            ),
+            "gate_invoked": False,
+            "consent_touched": False,
+            "submit_clicked": False,
+        }
     public["external_submission"] = False
     public["completion_verified"] = False
     public["submitted"] = False
