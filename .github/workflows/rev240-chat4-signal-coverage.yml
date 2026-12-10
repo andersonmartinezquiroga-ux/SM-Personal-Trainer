@@ -1,0 +1,58 @@
+name: Rev240 Chat4 signal-coverage isolated PostgreSQL regression
+
+on:
+  push:
+    branches:
+      - radar-rev240-chat4-signal-coverage-isolated-20261210
+    paths:
+      - "sjm-public-radar/migrations/20261210_rev240_chat4_fee_negation_candidate.sql"
+      - "sjm-public-radar/tests/rev240_chat4_fee_negation.sql"
+      - "sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql"
+      - "sjm-public-radar/tests/rev240_chat4_fee_negation_rollback.sql"
+      - "sjm-public-radar/tests/rev240_chat4_unknown_to_review_integration.sql"
+      - "sjm-public-radar/tests/rev240_chat4_signal_coverage.sql"
+      - ".github/workflows/rev240-chat4-fee-negation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sjm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sjm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sjm_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated test schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA sjm_ops;'
+      - name: Apply candidate function to ephemeral PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/migrations/20261210_rev240_chat4_fee_negation_candidate.sql
+      - name: Run fee-negation and contract regression tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_fee_negation.sql
+      - name: Run expanded non-fee signal coverage
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_signal_coverage.sql
+      - name: Run unknown-to-review triage and preparation integration contract
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_unknown_to_review_integration.sql
+      - name: Restore authoritative source function on ephemeral PostgreSQL only
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql
+      - name: Verify rollback and ACL preservation
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_fee_negation_rollback.sql
