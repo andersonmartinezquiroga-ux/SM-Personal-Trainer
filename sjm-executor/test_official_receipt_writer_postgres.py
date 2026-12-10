@@ -194,6 +194,52 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertEqual(result["reason"], "existing_receipt_conflict")
         self.assertEqual(counts(), (1, 1, 1))
 
+
+    def test_replay_rejects_changed_attempt_timestamp_even_if_digest_is_reused(self):
+        first = make_payload()
+        self.assertTrue(call_writer(first)["recorded"])
+        changed = dict(first)
+        changed["attempt_started_at"] = (
+            datetime.fromisoformat(first["attempt_started_at"]) + timedelta(seconds=1)
+        ).isoformat()
+        # Deliberately preserve the original digest to probe the DB replay boundary.
+        changed["payload_sha256"] = first["payload_sha256"]
+        result = call_writer(changed)
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "existing_receipt_conflict")
+        self.assertEqual(counts(), (1, 1, 1))
+
+    def test_replay_rejects_changed_http_status_even_if_digest_is_reused(self):
+        first = make_payload()
+        self.assertTrue(call_writer(first)["recorded"])
+        changed = dict(first)
+        changed["portal_http_status"] = 201
+        changed["payload_sha256"] = first["payload_sha256"]
+        result = call_writer(changed)
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "existing_receipt_conflict")
+        self.assertEqual(counts(), (1, 1, 1))
+
+    def test_evidence_audit_is_append_only_for_update_and_delete(self):
+        payload = make_payload()
+        self.assertTrue(call_writer(payload)["recorded"])
+        with connect() as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """UPDATE sjm_ops.official_application_receipt_evidence_v1
+                       SET employer_reference='YPAI-CI-SYNTH-TAMPER'
+                       WHERE claim_id=%s""",
+                    (payload["claim_id"],),
+                )
+        with connect() as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """DELETE FROM sjm_ops.official_application_receipt_evidence_v1
+                       WHERE claim_id=%s""",
+                    (payload["claim_id"],),
+                )
+        self.assertEqual(counts(), (1, 1, 1))
+
     def test_injected_failure_after_receipt_insert_rolls_back_every_table(self):
         with connect() as conn:
             conn.execute("""
@@ -253,12 +299,21 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
             self.assertTrue(conn.execute(
                 "SELECT has_function_privilege('service_role', 'public.sjm_c360_official_receipt_writer_v1(text,jsonb)', 'EXECUTE')"
             ).fetchone()[0])
-            self.assertFalse(conn.execute(
-                "SELECT has_function_privilege('anon', 'public.sjm_c360_official_receipt_writer_v1(text,jsonb)', 'EXECUTE')"
-            ).fetchone()[0])
-            self.assertFalse(conn.execute(
-                "SELECT has_table_privilege('service_role', 'sjm_ops.official_application_receipt_evidence_v1', 'SELECT')"
-            ).fetchone()[0])
+            for role in ("anon", "authenticated"):
+                self.assertFalse(conn.execute(
+                    "SELECT has_function_privilege(%s, 'public.sjm_c360_official_receipt_writer_v1(text,jsonb)', 'EXECUTE')",
+                    (role,),
+                ).fetchone()[0])
+                for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    self.assertFalse(conn.execute(
+                        "SELECT has_table_privilege(%s, 'sjm_ops.official_application_receipt_evidence_v1', %s)",
+                        (role, privilege),
+                    ).fetchone()[0])
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                self.assertFalse(conn.execute(
+                    "SELECT has_table_privilege('service_role', 'sjm_ops.official_application_receipt_evidence_v1', %s)",
+                    (privilege,),
+                ).fetchone()[0])
 
 
 
