@@ -1,0 +1,8 @@
+# Local-only OAuth/DKIM verifier dependencies. Never install into the Render executor image.
+google-api-python-client>=2.150,<3
+google-auth>=2.35,<3
+google-auth-httplib2>=0.2,<1
+google-auth-oauthlib>=1.2,<2
+dkimpy==1.1.8
+dnspython==2.8.0
+cryptography>=42,<47
