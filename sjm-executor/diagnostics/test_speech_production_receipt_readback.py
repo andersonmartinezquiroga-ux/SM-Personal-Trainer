@@ -8,7 +8,7 @@ from speech_production_receipt_readback import (
     ProductionSpeechReceiptBlocked, validate_production_speech_receipt_readback,
 )
 
-CLAIM = "00000000-0000-4000-8000-000000000123"
+CLAIM = "abcd0000-0000-4000-8000-000000000123"
 REFERENCE = "SPEECH-READBACK-SYNTH-1234"
 
 
