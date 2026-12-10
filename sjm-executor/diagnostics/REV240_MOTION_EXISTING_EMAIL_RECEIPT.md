@@ -4,7 +4,7 @@
 **Adapter:** \`sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py\` (includes \`GoogleGmailApiServiceReader\` for an already OAuth-authorized Gmail API service)  
 **Tests:** \`sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py\`  
 **CI run:** https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862  
-**Disposition:** EXISTING_EMAIL_RECEIPT_BOUND / SYNTHETIC_DKIM_TESTS_PASS / NO_EMPLOYER_REPLY_FOUND / NO_PRODUCTION_WRITES
+**Disposition:** EXISTING_EMAIL_RECEIPT_BOUND / LOCAL_OAUTH_VERIFIER_PREPARED / LIVE_DKIM_PENDING_USER_OAUTH_CONSENT / NO_EMPLOYER_REPLY_FOUND / NO_PRODUCTION_WRITES
 
 ## Corrected finding: Gmail can return raw MIME
 
@@ -74,13 +74,58 @@ Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/act
 
 The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
 
+
+## Local OAuth verifier prepared — no Render or production connection
+
+The missing bridge is now prepared as a local-only desktop utility:
+
+- Script: \`sjm-executor/diagnostics/verify_motion_gmail_receipt_local.py\`
+- Dependencies: \`sjm-executor/diagnostics/requirements-gmail-verifier.txt\`
+- Test: \`test_local_oauth_verifier_returns_sanitized_dkim_proof_only\`
+- Scope: \`https://www.googleapis.com/auth/gmail.readonly\` only.
+- API call: one exact \`users.messages.get(userId="me", id=..., format="raw")\`, plus \`users.getProfile(userId="me")\`.
+- Verification: exact message/thread/timestamp binding, recipient-to-connected-mailbox binding, aligned sender/subject/body/reference, Google-reported DKIM/SPF/DMARC results, and independent \`dkimpy\` RSA-SHA256 verification against DNS.
+- Output: status, sender, message/thread IDs, timestamps and SHA-256 digests only. No body, raw MIME, one-time sign-in URL/code, OAuth token or refresh token is printed.
+
+The utility refuses OAuth client files and token files stored inside the repository. Its default refresh-token location is \`~/.config/sjm-control360/gmail-readonly-token.json\`, created with owner-only file permissions. \`.gitignore\` also excludes common OAuth client/token filenames.
+
+### One-time user setup on the local computer
+
+1. In Google Cloud Console, create/select a project and enable the Gmail API.
+2. Configure the Google Auth platform / OAuth consent screen.
+3. Create an OAuth 2.0 client with application type **Desktop app** and download its JSON file to a location outside this repository.
+4. Install the local-only dependencies:
+
+   \`\`\`bash
+   python3 -m pip install -r sjm-executor/diagnostics/requirements-gmail-verifier.txt
+   \`\`\`
+
+5. Run the verifier, using the actual path to the downloaded client JSON:
+
+   \`\`\`bash
+   python3 sjm-executor/diagnostics/verify_motion_gmail_receipt_local.py \\
+     --credentials "$HOME/Downloads/credentials.json"
+   \`\`\`
+
+6. A browser opens Google's consent screen. The user must sign in to the intended Gmail account and approve **read-only Gmail access**. No ChatGPT connector token is exported or reused.
+
+This step requires the account owner's explicit Google OAuth consent. It has not been performed from this chat. The utility is not connected to Render, does not expose an HTTP endpoint, and is not included in the deployed Docker image. The production requirements file is unchanged.
+
+The local verifier helper is tested with a synthetic RSA-signed multipart email and a fake Gmail API service. CI does not perform OAuth, contact a real mailbox, or use a live YPAI message. A live result must be obtained by running the command locally; until then, live cryptographic DKIM remains **pending**.
+
+Google's official Gmail Python quickstart uses a Desktop OAuth client and the same read-only scope for local testing; Gmail's \`users.messages.get\` reference documents the \`raw\` format and \`gmail.readonly\` scope:
+- https://developers.google.com/workspace/gmail/api/quickstart/python
+- https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/get
+- https://pypi.org/project/dkimpy/
+
+
 ## Production boundary / next requirement
 
 The adapter is not deployed or connected to a production Gmail OAuth reader. The new \`GoogleGmailApiServiceReader\` wraps an already OAuth-authorized Google API service and calls \`users.getProfile(userId='me')\` plus \`users.messages.get(userId='me', id=exact_id, format='raw')\`. It does not create or refresh OAuth credentials, store tokens, or grant Gmail scopes. The service must be injected from an existing authenticated OAuth session; it must not use a cached search result or an untrusted caller-supplied identity.
 
 Before production follow-up:
-1. Wire the authenticated Gmail API reader into the existing worker without exposing OAuth tokens.
-2. Run independent DKIM verification against the actual receipt message using live DNS.
+1. Have the account owner complete the one-time local Desktop OAuth consent and run the verifier.
+2. If the actual message passes independent DKIM verification against live DNS, decide separately whether to design a production OAuth integration; do not move the local refresh token into Render.
 3. Read any later YPAI reply by its exact Gmail message ID and verify its own DKIM identity, timestamp, connected-mailbox recipient, and newly authored content.
 4. Match any reply to the extracted original employer reference.
 5. Keep the case in \`awaiting_response\` until a genuine employer reply changes the state.
