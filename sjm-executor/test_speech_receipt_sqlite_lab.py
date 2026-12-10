@@ -173,6 +173,20 @@ class SpeechReceiptSQLiteLabTests(unittest.TestCase):
         finally:
             lab.close()
 
+    def test_wrong_fixture_digest_cannot_reserve_the_speech_case(self):
+        lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
+        try:
+            with self.assertRaisesRegex(Exception, "only_exact_synthetic_speech_fixture_allowed"):
+                lab.reserve(fixture_id=FIXTURE_ID, fixture_sha256="0" * 64,
+                            claim_id=CLAIM, case_key=CASE, application_url=URL,
+                            role_label=ROLE, claimed_at=CLAIMED)
+            self.assertEqual(lab.counts(), {
+                "reservations": 0, "receipts": 0, "audits": 0,
+                "receipt_verified_reservations": 0,
+            })
+        finally:
+            lab.close()
+
     def test_wrong_uuid_cannot_reserve_the_speech_case(self):
         lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
         try:
