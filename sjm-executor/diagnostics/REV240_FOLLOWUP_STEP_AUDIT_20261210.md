@@ -94,6 +94,21 @@ Therefore the Chat 8 synthetic receipt cannot be represented by this existing re
 | Synthetic result enters official receipt alert view | No path from temporary SQLite | View reads only official receipt table and real origins |
 | Send or queue an alert during this audit | Not executed | No function/trigger/cron invoked |
 
+## Local static source-contract audit
+
+An isolated local static audit of the exact inspected function predicates and schema/view contracts completed **8/8 source assertions**:
+
+- Exact case/URL/reply-ID/time predicates present.
+- Cross-case message-ID conflict rejection present.
+- Employer-reference matcher absent (gap detected).
+- Ambiguous-reply classifier absent (gap detected).
+- The `radar240:` synthetic case fails the real event-table case-key constraint.
+- `synthetic_fixture` is excluded from the official-receipt delivery view.
+- The notification path reads the official-receipt delivery view.
+- The follow-up binder itself has no notification-outbox write.
+
+These are source/contract assertions only. They do not execute the PL/pgSQL functions or claim a successful reply-to-receipt link.
+
 ## Test limitation and disposition
 
 No local PostgreSQL server/runtime (`psql`, `postgres`, `initdb`, or Docker) was available for an isolated execution of the actual PL/pgSQL functions. No production function was called as a substitute. Consequently, this is a read-only source/schema contract audit, **not** a runtime test of the Block 4 binder.
