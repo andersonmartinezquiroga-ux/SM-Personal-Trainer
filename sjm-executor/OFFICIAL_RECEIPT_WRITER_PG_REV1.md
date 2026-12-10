@@ -195,3 +195,25 @@ Latest passing CI:
 - Python compilation passed.
 
 The guard and tests are still isolated. Production schema and data remain uninspected; no active Supabase, portal, submission, deployment, permission change or main-branch write occurred.
+
+
+## Port to the current executor branch — 2026-12-10
+
+The first isolated writer branch was correctly rooted at deployed commit cc6220bf, but a Git history comparison found three newer commits already on sjm-executor-render: fresh final authorization, durable one-time claim, and recording the claim before the only click. To avoid losing those protections, a second isolated branch was created from the current sjm-executor-render head f9f056320c836c94dc425957d516e47bfae538a5:
+
+radar-official-receipt-pg-current-base
+
+The writer, SQL, Edge Function, API integration, preflight and tests were ported onto this branch. submit_ypai.py was merged manually so it retains the newer authorize_and_click_motion_once(name, email, record_claim, click_once) sequence and adds verified receipt capture only after exactly one POST request, one response, a 2xx status, and the visible exact-role receipt. The claim ID is recorded before click; attempt_started_at is captured immediately before the click. Receipt evidence stays internal to the executor and is handed to the writer only by the API; it is not returned to the client. No retry is introduced.
+
+The CI workflow on this branch also runs the existing fresh-authorization/one-time-claim tests from test_submit_ypai.py.
+
+Latest passing current-base CI:
+- Commit: 0e8de67d57d97f4aed6b9226ebaefac82818fb32
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48596251175
+- 29 offline adapter/API/submit-guard tests passed.
+- 19 PostgreSQL 16 tests passed.
+- 1 restricted/read-only compatibility preflight test passed.
+- Python compilation passed.
+- GitHub compare: radar-official-receipt-pg-current-base is 13 commits ahead and 0 behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
+
+This is still a proposed isolated branch. No PR, merge, production Supabase inspection, migration, deployment, portal action, application submission, permission change or main-branch write was performed.
