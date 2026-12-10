@@ -1,0 +1,27 @@
+name: REV240 YPAI Spanish video public-evidence contract (isolated)
+on:
+  push:
+    branches:
+      - rev240-chat9-ypai-spanish-video-evidence-isolated
+    paths:
+      - sjm-executor/video_participant_evidence_contract.py
+      - sjm-executor/test_video_participant_evidence_contract.py
+      - docs/REV240-VIDEO-PARTICIPANT-EVIDENCE.md
+      - .github/workflows/rev240-video-participant-evidence.yml
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and run offline public-evidence tests
+        run: |
+          set -euo pipefail
+          python -m py_compile sjm-executor/video_participant_evidence_contract.py sjm-executor/test_video_participant_evidence_contract.py
+          cd sjm-executor
+          python -m unittest -v test_video_participant_evidence_contract

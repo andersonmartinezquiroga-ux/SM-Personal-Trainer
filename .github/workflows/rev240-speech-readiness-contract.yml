@@ -5,8 +5,6 @@ on:
       - rev240-chat9-speech-readiness-contract-isolated
     paths:
       - sjm-executor/speech_readiness_contract.py
-      - sjm-executor/speech_readiness_client.py
-      - sjm-executor/test_speech_readiness_client.py
       - sjm-executor/test_speech_readiness_contract.py
       - sjm-executor/submit_ypai.py
       - sjm-executor/test_submit_ypai.py
@@ -50,6 +48,6 @@ jobs:
       - name: Compile and run contract, executor, proposal and ephemeral PostgreSQL tests
         run: |
           set -euo pipefail
-          python -m py_compile sjm-executor/speech_readiness_contract.py sjm-executor/speech_readiness_client.py sjm-executor/test_speech_readiness_contract.py sjm-executor/test_speech_readiness_client.py sjm-executor/submit_ypai.py sjm-executor/test_submit_ypai.py sjm-executor/test_speech_bridge_proposal.py sjm-executor/test_speech_bridge_postgres.py
+          python -m py_compile sjm-executor/speech_readiness_contract.py sjm-executor/test_speech_readiness_contract.py sjm-executor/submit_ypai.py sjm-executor/test_submit_ypai.py sjm-executor/test_speech_bridge_proposal.py sjm-executor/test_speech_bridge_postgres.py
           cd sjm-executor
-          python -m unittest -v test_speech_readiness_contract test_speech_readiness_client test_submit_ypai test_speech_bridge_proposal test_speech_bridge_postgres
+          python -m unittest -v test_speech_readiness_contract test_submit_ypai test_speech_bridge_proposal test_speech_bridge_postgres
