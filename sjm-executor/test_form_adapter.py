@@ -173,3 +173,58 @@ class FormAdapterTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+class YPAISpeechSyntheticFixtureAdapterTests(unittest.TestCase):
+    def test_shared_fixture_has_exact_synthetic_identity_and_speech_only_schema(self):
+        from form_adapter import (
+            build_ypai_speech_synthetic_fixture,
+            YPAI_SPEECH_SYNTHETIC_CASE_ID,
+            YPAI_SPEECH_SYNTHETIC_URL,
+        )
+        fixture = build_ypai_speech_synthetic_fixture(
+            YPAI_SPEECH_SYNTHETIC_CASE_ID, YPAI_SPEECH_SYNTHETIC_URL
+        )
+        self.assertEqual(
+            YPAI_SPEECH_SYNTHETIC_CASE_ID,
+            "synthetic:ypai-speech:conversational-speech-contributor-co:v1",
+        )
+        self.assertEqual(
+            YPAI_SPEECH_SYNTHETIC_URL,
+            "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+        )
+        self.assertEqual(
+            [x["name"] for x in fixture["fields"]],
+            ["name", "email", "consent", "cv"],
+        )
+        self.assertEqual(
+            [x["name"] for x in fixture["required_fields"]],
+            ["name", "email", "consent"],
+        )
+        self.assertFalse(fixture["fields"][-1]["required"])
+        self.assertEqual(fixture["document_requirements"], [
+            {"field_name": "cv", "required": False}
+        ])
+        self.assertEqual(fixture["adapter_summary"]["adapter"], "ypai_colombia")
+        self.assertEqual(
+            fixture["adapter_summary"]["required_approval_scopes"],
+            ["terms_or_privacy"],
+        )
+        self.assertFalse(fixture["adapter_summary"]["required_cv"])
+        self.assertFalse(fixture["submitted"])
+        self.assertFalse(fixture["external_submission"])
+        self.assertTrue(fixture["fixture_identity"]["synthetic"])
+
+    def test_wrong_synthetic_case_or_url_is_rejected(self):
+        from form_adapter import (
+            build_ypai_speech_synthetic_fixture,
+            YPAI_SPEECH_SYNTHETIC_CASE_ID,
+            YPAI_SPEECH_SYNTHETIC_URL,
+        )
+        with self.assertRaisesRegex(ValueError, "ypai_speech_synthetic_fixture_identity_mismatch"):
+            build_ypai_speech_synthetic_fixture("radar3:real-case-not-synthetic", YPAI_SPEECH_SYNTHETIC_URL)
+        with self.assertRaisesRegex(ValueError, "ypai_speech_synthetic_fixture_identity_mismatch"):
+            build_ypai_speech_synthetic_fixture(
+                YPAI_SPEECH_SYNTHETIC_CASE_ID,
+                "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co",
+            )
