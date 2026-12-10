@@ -14,7 +14,7 @@ permissions:
 jobs:
   offline-integration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - name: Checkout repository history for exact pinned commits
         uses: actions/checkout@v4
@@ -26,14 +26,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Materialize only the three pinned component snapshots
+      - name: Materialize only the pinned component snapshots
         shell: bash
         run: |
           set -euo pipefail
           CHAT8="5731fd83ef88640092b4e19cb5c4a2fe13262a6b"
           CHAT7="cd238e0c3257db6bbc13801fa7b96376d6130b88"
-          CHAT10="399561c1915cefaa2dd8d0aa3d254e51f7be60dd"
-          for commit in "$CHAT8" "$CHAT7" "$CHAT10"; do
+          CHAT9="01ab382c5c466655e0e09e5352d4cf3d9581c2ff"
+          CHAT10_RESTART="6283cbd49407c80f1402def99062d43a395067a1"
+          CHAT10_WRITER="399561c1915cefaa2dd8d0aa3d254e51f7be60dd"
+          for commit in "$CHAT8" "$CHAT7" "$CHAT9" "$CHAT10_RESTART" "$CHAT10_WRITER"; do
             git cat-file -e "$commit^{commit}"
           done
 
@@ -52,10 +54,15 @@ jobs:
           git show "$CHAT7:sjm-executor/workflow_engine.py" \
             > "$ROOT/sjm-executor/workflow_engine.py"
 
-          git show "$CHAT10:sjm-executor/speech_receipt_sqlite_lab.py" \
+          git show "$CHAT9:sjm-executor/speech_preattempt_lab.py" \
+            > "$ROOT/sjm-executor/speech_preattempt_lab.py"
+
+          git show "$CHAT10_WRITER:sjm-executor/speech_receipt_sqlite_lab.py" \
             > "$ROOT/sjm-executor/speech_receipt_sqlite_lab.py"
-          git show "$CHAT10:sjm-executor/test_speech_receipt_sqlite_lab.py" \
+          git show "$CHAT10_WRITER:sjm-executor/test_speech_receipt_sqlite_lab.py" \
             > "$ROOT/sjm-executor/test_speech_receipt_sqlite_lab.py"
+          git show "$CHAT10_RESTART:sjm-executor/test_speech_receipt_restart.py" \
+            > "$ROOT/sjm-executor/test_speech_receipt_restart.py"
 
           cp sjm-executor/rev240_speech_offline_integration.py \
             "$ROOT/sjm-executor/rev240_speech_offline_integration.py"
@@ -63,10 +70,11 @@ jobs:
           cd "$ROOT/sjm-executor"
           python -m py_compile \
             applicant.py form_adapter.py authorization_gate.py workflow_engine.py \
-            speech_receipt_sqlite_lab.py test_speech_receipt_sqlite_lab.py \
+            speech_preattempt_lab.py speech_receipt_sqlite_lab.py \
+            test_speech_receipt_sqlite_lab.py test_speech_receipt_restart.py \
             rev240_speech_offline_integration.py
 
-      - name: Run positive chain and rejected confirmation without portal access
+      - name: Run integrated authorization gate, synthetic receipt and process restart
         shell: bash
         run: |
           set -euo pipefail
@@ -78,9 +86,12 @@ jobs:
         run: |
           {
             echo "## REV240 Speech offline integration"
-            echo "- Exact Chat 8 / Chat 7 / Chat 10 commit snapshots used."
-            echo "- Positive validator → adapter → test-only authorization → synthetic confirmation → SQLite readback."
-            echo "- Tampered synthetic confirmation rejected; zero receipt and audit rows in the rejection database."
+            echo "- Pinned Chat 7/8/9/10 snapshots materialized by exact commit."
+            echo "- Existing validator/adapter/gate path and prior same-reservation rejection test retained."
+            echo "- New single integration test invokes the actual Chat 9 SpeechPreattemptHarness."
+            echo "- Missing authorization: blocked before simulator; no SQLite file or receipt."
+            echo "- Synthetic authorization: one writer process records the synthetic receipt in a temporary SQLite file."
+            echo "- A second independent process recovers the same rows and blocks a duplicate reservation; file bytes remain unchanged."
             echo "- No YPAI contact, owner authorization, consent action, external submission, deployment or permission change."
-            echo "- SQLite database is :memory: only."
+            echo "- Temporary SQLite file removed after both processes finish."
           } >> "$GITHUB_STEP_SUMMARY"
