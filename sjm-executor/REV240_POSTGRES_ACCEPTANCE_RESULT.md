@@ -190,3 +190,14 @@ Passing CI on the current-base isolated branch:
 - 31 offline adapter/API/submit-guard/bridge-config tests, 20 PostgreSQL 16 tests, one read-only compatibility preflight test, and Python compile all passed.
 
 No Supabase deployment or production configuration change occurred.
+
+
+## Metadata-only preflight principal — 2026-12-10
+Hardened the compatibility preflight role: sjm_preflight_reader receives schema USAGE only, no SELECT on cases, claims, receipt summaries, evidence or Vault. It can inspect catalog metadata but cannot read applicant records, receipt references or the executor token. As expected, its Vault presence and duplicate checks are UNKNOWN. A separate disposable CI superuser pass runs the same script in a READ ONLY transaction and verifies aggregate duplicate counts and secret presence as a boolean only. Tests assert the reader has no SELECT on all five tables.
+
+Passing CI:
+- Commit: 80c54ada6b6e2f095b6e5d999a48ffa54c191ee0
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48612449710
+- 31 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation passed.
+
+No production credentials or applicant data were read; only synthetic CI fixtures were used.
