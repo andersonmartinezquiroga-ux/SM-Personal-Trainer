@@ -96,3 +96,22 @@ The first isolated PostgreSQL run established, with synthetic baseline functions
 - Both synthetic baseline selectors started as `SECURITY DEFINER` and became `SECURITY INVOKER` after the candidate replacement.
 
 The first run stopped at the security-mode assertion before the technical-note, pause, and rollback stages. The harness was then adjusted to retain these as explicit blockers and continue the remaining isolated checks. The final CI artifact, not this first attempt, is the source for whether those later stages completed.
+
+
+## Final targeted PostgreSQL 16 rehearsal result
+
+Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48554983818
+
+- **14 targeted assertions recorded; 11 passed and 3 failed as security/compatibility blockers.**
+- Migration alone: both selectors returned zero America rows.
+- Explicit synthetic assignment + new technical checkpoint note: both selectors returned six rows; relay `revision` was 520.
+- Later synthetic pause: both selectors returned zero rows.
+- Synthetic rollback: restored both original selector definitions, owners, ACLs and `SECURITY DEFINER` flags; removed the helper, trigger function and assignment table.
+- Temporary PostgreSQL database and both synthetic roles were dropped.
+
+The three failed assertions are intentional stop signals, not a CI infrastructure failure:
+1. helper function has default `PUBLIC EXECUTE`;
+2. both selector functions changed from `SECURITY DEFINER` to `SECURITY INVOKER` in the synthetic compatibility baseline;
+3. the synthetic runtime role then failed with SQLSTATE `42501` (`permission denied for table mando18_avances`).
+
+**Decision:** the behavioral ordering and synthetic rollback are demonstrated, but the candidate fails the no-access-widening / role-compatibility gate. Do not deploy or add an active assignment. The live schema/role snapshot remains required to decide the precise safe correction.
