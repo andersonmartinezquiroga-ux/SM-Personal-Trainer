@@ -2,8 +2,8 @@
 -- Run with an approved read-only connection using the SAME effective role as
 -- the service runtime, or capture that role separately. A SQL-editor session
 -- running as an administrator is not a substitute for the runtime role.
--- Function definitions are included for comparison; inspect locally and redact
--- any embedded literal secrets before sharing the JSON result.
+-- Only the two selectors and c360_radar_claim_gate_v1 definition are included;
+-- inspect these limited definitions locally and redact literal secrets before sharing.
 --
 -- Safe invocation:
 --   psql -X -v ON_ERROR_STOP=1 -f this_file.sql > sjm_ops_readonly_snapshot.json
@@ -196,6 +196,11 @@ SELECT pg_catalog.jsonb_pretty(
       JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = p.proowner
       WHERE n.nspname = 'sjm_ops'
         AND p.prokind IN ('f', 'p')
+        AND p.proname IN (
+          'radar_mundial_operational_batch_v2',
+          'radar_mundial_relevo_lote_v1',
+          'c360_radar_claim_gate_v1'
+        )
     ), '[]'::jsonb),
     'default_privileges', COALESCE((
       SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -225,6 +230,16 @@ SELECT pg_catalog.jsonb_pretty(
         SELECT n.nspowner FROM pg_catalog.pg_namespace n WHERE n.nspname = 'sjm_ops'
         UNION
         SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname IN (current_user, session_user)
+        UNION
+        SELECT p.proowner
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'sjm_ops'
+          AND p.proname IN (
+            'radar_mundial_operational_batch_v2',
+            'radar_mundial_relevo_lote_v1',
+            'c360_radar_claim_gate_v1'
+          )
       )
     ), '[]'::jsonb),
     'role_context', COALESCE((
@@ -240,8 +255,34 @@ SELECT pg_catalog.jsonb_pretty(
         'bypasses_rls', r.rolbypassrls,
         'is_replication_role', r.rolreplication
       ) ORDER BY r.rolname)
+        'is_replication_role', r.rolreplication,
+        'memberships', COALESCE((
+          SELECT pg_catalog.jsonb_agg(m.rolname ORDER BY m.rolname)
+          FROM pg_catalog.pg_roles m
+          WHERE m.oid <> r.oid
+            AND pg_catalog.pg_has_role(r.rolname, m.rolname, 'MEMBER')
+        ), '[]'::jsonb)
+      ) ORDER BY r.rolname)
       FROM pg_catalog.pg_roles r
-      WHERE r.rolname IN (current_user, session_user)
+      WHERE r.oid IN (
+        SELECT n.nspowner
+        FROM pg_catalog.pg_namespace n
+        WHERE n.nspname = 'sjm_ops'
+        UNION
+        SELECT p.proowner
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'sjm_ops'
+          AND p.proname IN (
+            'radar_mundial_operational_batch_v2',
+            'radar_mundial_relevo_lote_v1',
+            'c360_radar_claim_gate_v1'
+          )
+        UNION
+        SELECT r2.oid
+        FROM pg_catalog.pg_roles r2
+        WHERE r2.rolname IN (current_user, session_user)
+      )
     ), '[]'::jsonb),
     'current_user_memberships', COALESCE((
       SELECT pg_catalog.jsonb_agg(m.rolname ORDER BY m.rolname)

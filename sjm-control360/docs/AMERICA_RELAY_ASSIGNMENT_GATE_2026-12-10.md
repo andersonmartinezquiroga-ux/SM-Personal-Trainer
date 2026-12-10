@@ -28,7 +28,13 @@ A later `paused`, `revoked`, invalid, wrong-worker, or expired event is the newe
 
 Both selectors use that same helper. The operational selector preserves the prior checkpoint-presence behavior for `cierre`, `europa_mena`, and `asia_africa`; only America changes its gate. The relay selector preserves Cierre's checkpoint-based behavior and keeps other route values empty as before. The existing `revision` output column remains checkpoint metadata when a checkpoint exists (and is NULL if none exists); it is not used to authorize America.
 
-The migration does **not** seed an active assignment, copy the historical JSON key, write a checkpoint, alter permissions, or change the schedules. Applying this migration alone would leave America fail-closed.
+### Selector security and helper ACL
+
+Before replacing either selector, the migration captures its owner and original `prosecdef` flag. After replacement it restores the original `SECURITY DEFINER` or `SECURITY INVOKER` mode; existing selector owners and ACLs are preserved.
+
+The new helper is `SECURITY DEFINER`, has an empty search path, and has default `PUBLIC EXECUTE` revoked. Its EXECUTE grant is restricted to existing selector owners and explicit EXECUTE grantees of INVOKER selectors. The new trigger guard also has `PUBLIC EXECUTE` revoked. No direct SELECT on the new assignment table is granted to callers. If an INVOKER selector has PUBLIC EXECUTE, the migration aborts before DDL rather than widening the helper to PUBLIC.
+
+The migration does **not** change existing selector ACLs, production roles, schedules, `q.priority`, or global checkpoints. It creates only the narrowly scoped ACL entries required for the new private helper. It inserts no active assignment and does not copy the historical JSON key.
 
 ## Local tests
 
@@ -41,6 +47,13 @@ python -m unittest discover -s sjm-control360/tests -p 'test_america_relay_assig
 The suite uses only Python's standard library and an in-memory SQLite fixture. It exercises both selector predicates with six synthetic America orders and synthetic Cierre/Europe/MENA/Asia/Africa routes. It covers explicit active assignment to Cierre, progress-note independence, historical checkpoint key not granting access, later pause/revocation, missing/invalid/expired config, no fallback from an invalid latest event, and unchanged non-America routes. Static checks tie the test predicates to the candidate PostgreSQL helper and verify both production function signatures are wired to it.
 
 This is a local logic harness, not a live PostgreSQL integration test. No Supabase connection is used by the tests.
+
+
+## PostgreSQL 16 compatibility rehearsal
+
+The targeted isolated CI rehearsal completed with **24 assertions passed and 0 failed**: [run 48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568994398). It includes mixed SECURITY DEFINER/INVOKER selectors, restricted helper ACLs, fail-closed handling for PUBLIC-callable INVOKER selectors, runtime invocation, no default America activation, technical-note independence, pause precedence, and synthetic rollback.
+
+This remains synthetic evidence only. The live `sjm_ops` schema and effective service/migration roles still require approved read-only snapshots before any production compatibility claim or deployment.
 
 ## Separate issue intentionally untouched
 

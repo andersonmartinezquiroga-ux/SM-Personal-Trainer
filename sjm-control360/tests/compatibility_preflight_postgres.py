@@ -255,8 +255,8 @@ try:
         "read-only service snapshot query returns schema, selectors and role context",
         snapshot_json["schema"]["name"] == "sjm_ops"
         and len(snapshot_json["functions"]) >= 3
-        and len(snapshot_json["role_context"]) >= 1,
-        {"schema": snapshot_json["schema"]["name"], "functions": len(snapshot_json["functions"]), "roles": len(snapshot_json["role_context"])},
+        and any(role["role"] == OWNER for role in snapshot_json["role_context"]),
+        {"schema": snapshot_json["schema"]["name"], "functions": len(snapshot_json["functions"]), "roles": [role["role"] for role in snapshot_json["role_context"]]},
     )
     check(
         "service snapshot executes in a read-only PostgreSQL transaction",

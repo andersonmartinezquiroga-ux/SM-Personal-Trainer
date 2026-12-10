@@ -23,6 +23,10 @@
 8. Migration alone does not reactivate America; a technical note does not cut an explicit assignment; a later pause overrides the active event without fallback.
 9. Synthetic rollback restores the exact selector definitions, owners, ACLs and SECURITY modes, and removes all candidate assignment objects.
 
+## Snapshot privacy and role coverage
+
+The read-only snapshot now limits function source output to the two selectors and `c360_radar_claim_gate_v1`, and includes the schema/function owner roles plus their memberships. If the migration executor differs from the runtime role, capture a second snapshot under that executor in a separate read-only session.
+
 ## Remaining production blockers
 
 - No sanitized schema-only export of the live `sjm_ops` service schema is present.
