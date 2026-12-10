@@ -1,12 +1,16 @@
 -- Radar Mundial / Revision 240 / Chat 4
 -- CANDIDATE PATCH ONLY — NOT DEPLOYED.
--- Reconstructed against the live signature and pg_get_functiondef of:
--- sjm_ops.radar_mundial_filter_signals_v2(text,text,text)
--- The deployed source migration is recorded as
--- 20261210024325 / radar_mundial_revision240_filter_profile_v2.
--- The original migration SQL is not present in this repository. This file
--- changes only fee_signal classification; no data, grants, schedules,
--- permissions, triage rows, dispatch rows, or submissions are modified.
+-- Authoritative source migration recovered from
+-- supabase_migrations.schema_migrations:
+-- version 20261210024325 / radar_mundial_revision240_filter_profile_v2
+-- source SQL MD5: 5cae46afbdef3abd2aec62db63dea1d0
+-- The source migration also guards two functions, adds profile_signal,
+-- and replaces triage_tick + sync_preparation_action. This candidate does
+-- NOT replay those changes; it is a narrow delta to the filter function only.
+-- The live ACL was read back as {postgres=X/postgres}; anon, authenticated,
+-- and service_role cannot execute. CREATE OR REPLACE preserves existing ACLs;
+-- an explicit REVOKE below also keeps PUBLIC denied in a fresh test database.
+-- No triage rows, dispatch rows, schedules, stages, or submissions are changed.
 --
 -- Fee mentions are evaluated clause-by-clause. Explicit negation suppresses
 -- a false positive only in its own clause; a later positive clause remains
@@ -104,3 +108,5 @@ SELECT
     END
 FROM signals;
 $function$;
+
+REVOKE EXECUTE ON FUNCTION sjm_ops.radar_mundial_filter_signals_v2(text,text,text) FROM PUBLIC;
