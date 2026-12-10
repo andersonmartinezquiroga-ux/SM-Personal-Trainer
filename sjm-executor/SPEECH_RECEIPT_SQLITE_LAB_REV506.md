@@ -23,7 +23,7 @@ Within `BEGIN IMMEDIATE`, it:
 2. Verifies the injected test evidence signature and exact reservation fields.
 3. Rejects non-2xx, any POST count other than one, false/tampered text, an attempt before reservation, a receipt not strictly after the attempt, an absent marker, or a missing/contradictory reference.
 4. Inserts the receipt and append-only audit row, then transitions only that reservation to `receipt_verified`.
-5. Reads the reservation, receipt and audit back by the exact identity, compares their fields, and commits only after exact readback. Any exception rolls back all writes.
+5. Reads the reservation, receipt and audit back by the exact identity, compares their fields, verifies the audit timestamp is not earlier than the receipt, and commits only after exact readback. Any exception rolls back all writes.
 
 An identical signed replay returns the existing receipt and audit without creating duplicates. A changed reference or evidence payload conflicts with the existing receipt. The failure-injection subclass raises after the receipt insert and before the audit insert to prove the whole transaction rolls back.
 
