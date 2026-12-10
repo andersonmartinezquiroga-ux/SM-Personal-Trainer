@@ -88,3 +88,15 @@ sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql
 It reports schema objects, columns/types, indexes, constraints, RLS, grants and Vault-secret presence as a boolean only. It has not been run against production.
 
 The branch is still an isolated proposal. No live Supabase, portal, real submission, deployment, permission, main branch or active schema was touched. No new global checkpoint was created.
+
+
+## Read-only compatibility preflight completed in disposable CI — 2026-12-10
+
+Prepared and CI-validated a read-only SQL preflight on the workshop branch. It reports relation owners/RLS, required columns and types, indexes, constraints, policies, ACLs and a boolean-only expected Vault secret presence notice. It does not read applicant rows or print secret values. The preflight test confirmed the fixture row counts remain unchanged.
+
+Latest CI:
+- Commit: 3b71157ce089413e2b022f2dae33ce94e5f94c19
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48576018233
+- Result: 15 offline adapter/API tests, 17 PostgreSQL 16 tests, read-only preflight test and compilation all passed.
+
+This was executed only against disposable CI PostgreSQL. No production Supabase inspection was performed, so production compatibility and actual Vault-secret presence remain unknown. The next production compatibility step still requires separate authorization for a read-only metadata snapshot.
