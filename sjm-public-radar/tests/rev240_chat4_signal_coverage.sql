@@ -1,0 +1,68 @@
+-- Rev240 Chat4 — expanded non-fee signal coverage.
+-- Runs only in the disposable PostgreSQL CI database.
+-- These are review signals, never eligibility approvals.
+
+DO $signal_coverage_tests$
+DECLARE
+    failed_count integer;
+    failed_cases text;
+BEGIN
+    WITH cases(label, location_scope, title, description, expected_location, expected_language, expected_consent, expected_profile) AS (
+        VALUES
+        ('country_us_based', 'global_remote', 'Remote coach', 'Candidates must be based in the United States.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_right_to_work_canada', 'global_remote', 'Remote coach', 'Candidates must have the right to work in Canada.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_eu_location', 'global_remote', 'Remote coach', 'Only candidates currently located in the EU may apply.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_spanish_residents', 'global_remote', 'Entrenador remoto', 'Solo personas residentes en España.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_global_anywhere', 'global_remote', 'Remote coach', 'No country restrictions; candidates may work remotely from anywhere.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_unknown', 'unverified_country_scope', 'Remote coach', 'The notice does not specify where applicants must reside.', 'other_or_unspecified', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_professional_proficiency', 'global_remote', 'Remote coach', 'Professional working proficiency in English is required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_b2', 'global_remote', 'Remote coach', 'English B2 or higher required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_written_spoken', 'global_remote', 'Remote coach', 'Excellent written and spoken English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_spanish_not_english_required', 'global_remote', 'Spanish trainer', 'English is not required; Spanish is preferred.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('consent_voice_recording', 'global_remote', 'Research participant', 'Consent to voice recording is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
+        ('consent_personal_data', 'global_remote', 'Research participant', 'Consent to process personal data is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
+        ('consent_biometric_information', 'global_remote', 'Research participant', 'Biometric information will be collected.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
+        ('consent_privacy_policy_only', 'global_remote', 'Remote coach', 'A privacy policy is available for review.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('profile_university_degree', 'global_remote', 'Remote coach', 'A university degree in exercise science is required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_spelled_years', 'global_remote', 'Remote coach', 'At least two years of coaching experience.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_cpr_certification', 'global_remote', 'Fitness instructor', 'CPR/AED certification required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_trainer_qualification', 'global_remote', 'Personal trainer', 'Must hold an accredited personal trainer qualification.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_unknown', 'global_remote', 'Remote coach', 'No qualifications or experience are specified in the notice.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed')
+    ),
+    actual AS (
+        SELECT c.label, c.expected_location, c.expected_language, c.expected_consent, c.expected_profile,
+               s.location_signal, s.work_language_signal, s.special_consent_signal, s.profile_signal
+        FROM cases c
+        CROSS JOIN LATERAL sjm_ops.radar_mundial_filter_signals_v2(
+            c.location_scope, c.title, c.description
+        ) s
+    )
+    SELECT
+        count(*) FILTER (
+            WHERE location_signal IS DISTINCT FROM expected_location
+               OR work_language_signal IS DISTINCT FROM expected_language
+               OR special_consent_signal IS DISTINCT FROM expected_consent
+               OR profile_signal IS DISTINCT FROM expected_profile
+        ),
+        string_agg(
+            label || ': location=' || coalesce(location_signal,'<null>') ||
+            ', language=' || coalesce(work_language_signal,'<null>') ||
+            ', consent=' || coalesce(special_consent_signal,'<null>') ||
+            ', profile=' || coalesce(profile_signal,'<null>'),
+            E'\n' ORDER BY label
+        ) FILTER (
+            WHERE location_signal IS DISTINCT FROM expected_location
+               OR work_language_signal IS DISTINCT FROM expected_language
+               OR special_consent_signal IS DISTINCT FROM expected_consent
+               OR profile_signal IS DISTINCT FROM expected_profile
+        )
+    INTO failed_count, failed_cases
+    FROM actual;
+
+    IF failed_count <> 0 THEN
+        RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
+    END IF;
+
+    RAISE NOTICE 'PASS: 19 non-fee signal cases across country, language, consent and profile';
+END
+$signal_coverage_tests$;
