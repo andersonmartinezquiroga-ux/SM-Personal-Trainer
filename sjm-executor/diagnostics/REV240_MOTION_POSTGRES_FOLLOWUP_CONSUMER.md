@@ -70,15 +70,15 @@ This is a real code-to-code integration test against the pinned PostgreSQL funct
 - Python compile: PASS
 - Unit and integration tests: PASS
 
-    Ran 25 tests in 0.212s
+    Ran 27 tests (final suite; exact duration is recorded in CI)
 
     OK
 
-Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569357695
+Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569357695 (25-test run before the two final hardening cases; latest run linked in branch CI)
 
 ## Production blockers — deliberately fail closed
 
-1. **Gmail identity:** the connected Gmail message contract exposes message metadata and content but no structured sender-authentication result bound to the exact message. The production adapter therefore rejects with \`gmail_connector_has_no_message_bound_authenticated_identity\`. Raw MIME, the From header, reply recipients, or a caller-supplied \`verified=true\` field are not accepted as authentication.
+1. **Gmail identity:** the connected Gmail message contract exposes message metadata and content but no structured sender-authentication result bound to the exact message. The production adapter therefore rejects with \`gmail_connector_has_no_message_bound_authenticated_identity\`. Raw MIME (including an untrusted Authentication-Results-looking header), the From header, reply recipients, subject text, or a caller-supplied \`verified=true\` field are not accepted as authentication.
 2. **Existing Motion case state:** the isolated writer branch's documentation reports that the active Motion case already has a verified employer-email receipt and no submission-claim row. The site-confirmation writer requires an exact reserved claim and refuses to create a second receipt. No attempt was made to bypass that boundary.
 3. **Writer deployment:** the Motion SQL migration and private Edge Function are still isolated proposals according to the writer branch documentation. They have not been applied/deployed by this work.
 
