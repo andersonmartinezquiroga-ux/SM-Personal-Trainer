@@ -5,6 +5,7 @@
 BEGIN TRANSACTION READ ONLY;
 SET LOCAL statement_timeout = '15s';
 
+-- VERIFY_QUERY_BEGIN
 SELECT pg_catalog.jsonb_pretty(
     pg_catalog.jsonb_build_object(
         'captured_at', pg_catalog.clock_timestamp(),
@@ -160,23 +161,7 @@ SELECT pg_catalog.jsonb_pretty(
                 (SELECT count(*) FROM sjm_ops.radar_mundial_relevo_lote_v1('cierre'))
         ),
 
-        'cron_jobs', (
-            SELECT COALESCE(
-                pg_catalog.jsonb_agg(
-                    pg_catalog.jsonb_build_object(
-                        'jobid', j.jobid,
-                        'schedule', j.schedule,
-                        'username', j.username,
-                        'active', j.active,
-                        'command', j.command
-                    )
-                    ORDER BY j.jobid
-                ),
-                '[]'::jsonb
-            )
-            FROM cron.job j
-            WHERE j.jobid IN (13, 27)
-        )
     )
 );
+-- VERIFY_QUERY_END
 COMMIT;
