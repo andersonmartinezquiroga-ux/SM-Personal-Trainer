@@ -53,9 +53,9 @@ def prepare_ypai_speech_authorization_handoff(
         "case_key": fixture["case_key"],
         "application_url": fixture["application_url"],
         "external_submission": False,
-        "submit_clicked": False,
-        "submitted": False,
-        "consent_touched": False,
+        "submit_clicked": submit_clicked is True,
+        "submitted": submitted is True,
+        "consent_touched": consent_touched is True,
     }
     if (fixture_id != fixture["fixture_id"]
             or case_key != fixture["case_key"]
