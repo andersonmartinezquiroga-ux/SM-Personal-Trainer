@@ -21,7 +21,8 @@ class Rev240BrowserGuardTests(unittest.TestCase):
         from form_adapter import application_surface
         def field(name, typ="text", visible=True):
             return {"name":name,"type":typ,"visible":visible,"enabled":True}
-        application=[field("first_name"),field("email","email")]
+        application=[field("first_name"),field("email","email"),
+                     {**field("consent","checkbox"),"label":"Consent to process my application"}]
         search=[field("search","search")]
         self.assertEqual(application_surface([search,application]),("exact_application_surface",1))
         self.assertEqual(application_surface([search],login_link=True),("personal_access_required",None))
@@ -29,8 +30,11 @@ class Rev240BrowserGuardTests(unittest.TestCase):
         self.assertEqual(application_surface([application],personal_access=True),("personal_access_required",None))
         self.assertEqual(application_surface([application],challenge=True),("requires_human_challenge",None))
         self.assertEqual(application_surface([[field("email","email")]]),("no_application_surface",None))
-        self.assertEqual(application_surface([[field("name",visible=False),field("email","email",False)]]),
+        self.assertEqual(application_surface([[field("name"),field("email","email")]]),
                          ("no_application_surface",None))
+        hidden=[dict(x,visible=False) for x in application]
+        self.assertEqual(application_surface([hidden]),("no_application_surface",None))
+        self.assertEqual(application_surface([hidden],allow_hidden=True),("exact_application_surface",0))
 
     def test_different_allowlisted_case_is_rejected(self):
         from applicant import checked_browser_location
