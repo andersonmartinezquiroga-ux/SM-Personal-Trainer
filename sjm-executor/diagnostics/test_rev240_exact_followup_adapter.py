@@ -15,7 +15,7 @@ class ExactReaderBoundaryTests(unittest.TestCase):
     def setUp(self):
         self.fx = fixtures.DeployedReceiptFollowupTests()
         self.fx.setUp()
-        message = self.fx.fixture_message("positive")
+        message = self.fx.fixture_message("positive", message_id="b0123456789abcde")
         self.adapter, self.mail, _ = self.fx.identity_adapter(message)
         self.message_id = message["id"]
         self.claim_id = self.fx.writer_summary["receipt_claim_id"]
