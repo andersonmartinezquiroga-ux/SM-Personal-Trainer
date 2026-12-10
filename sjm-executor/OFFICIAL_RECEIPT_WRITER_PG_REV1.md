@@ -71,3 +71,28 @@ Verification:
 - The earlier run on test commit 6de14106a5f5711cc523e7e9fd49424adc8088f3 failed exactly the new cross-expediente reference assertion, before the migration guard was added. The successful run is against the later commit above.
 
 No active Supabase project, Render service, production schema, secret, schedule, permission, main, or application submission was changed. The branch and SQL remain isolated proposals pending separate review and explicit authorization.
+
+
+## Second hardening pass — exact replay and access boundary
+
+After the first successful Motion-writer run, a second review found that the idempotent replay branch compared only a subset of the evidence columns. The SQL now requires the receipt role plus every stored evidence field to match the replay payload, including attempt/received timestamps, response URL/method/status, page identity, marker, confirmation text, both digests, and reference line. A replay with a changed timestamp or changed HTTP status while reusing the prior digest is rejected as existing_receipt_conflict.
+
+The PostgreSQL acceptance suite now additionally verifies:
+- replay rejection after changing the attempt timestamp while retaining the original digest;
+- replay rejection after changing the HTTP status while retaining the original digest;
+- append-only evidence rejects UPDATE and DELETE;
+- neither anon nor authenticated can execute the writer or read/write the evidence table;
+- service_role can execute the function but has no direct SELECT/INSERT/UPDATE/DELETE privileges on the evidence table.
+
+Latest isolated verification:
+- Commit: b6227d361f30861a2aa7416abb779dc43329e34a
+- Workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568286630
+- Result: 15 offline adapter/API tests passed; 14 PostgreSQL tests passed; executor compilation passed.
+
+## Production compatibility remains unverified
+
+The deployed Render base commit cc6220bfce7d92b5fca2b43ecc5076041add56b0 does not contain the operational sjm_ops schema definitions in this repository; its backend/schema.sql is only the unrelated application schema for students/workouts. Therefore this branch's synthetic PostgreSQL fixture proves the proposed writer's behavior against the explicitly declared minimum schema, but it does NOT establish compatibility with the live Supabase tables, constraints, indexes, ownership, or roles.
+
+The active Motion expediente was previously found to have an existing verified employer-email receipt and no reserved submission-claim row. The writer must continue to reject that case with exact_reserved_claim_not_found; do not create a second portal receipt or fabricate a claim to make the writer pass.
+
+Exact next evidence required before production approval: a read-only, non-secret schema/privilege snapshot of sjm_ops.cases, sjm_ops.application_submission_claims_v1, sjm_ops.official_application_receipts_v1, relevant indexes/foreign keys/RLS/owners, plus a boolean confirmation that the expected Vault secret exists. The snapshot must not include secret values or applicant PII. Compare that snapshot to the proposed migration and report every difference before any separately authorized apply/deploy. No such production query or change was performed in this task.
