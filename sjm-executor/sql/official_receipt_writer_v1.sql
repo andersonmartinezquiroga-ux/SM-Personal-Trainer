@@ -6,6 +6,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS application_submission_claims_v1_receipt_ident
 CREATE UNIQUE INDEX IF NOT EXISTS official_application_receipts_v1_case_url_uq
   ON sjm_ops.official_application_receipts_v1 (case_key, application_url);
 
+-- A site-issued application reference may belong to only one expediente.
+-- Employer-email descriptive references are intentionally outside this index.
+CREATE UNIQUE INDEX IF NOT EXISTS official_application_receipts_v1_site_reference_uq
+  ON sjm_ops.official_application_receipts_v1 (employer_reference)
+  WHERE receipt_origin = 'site_confirmation' AND employer_reference IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS sjm_ops.official_application_receipt_evidence_v1 (
   claim_id uuid PRIMARY KEY,
   case_key text NOT NULL,
@@ -108,6 +114,7 @@ DECLARE
   v_claimed_at timestamptz;
   v_claim_state text;
   v_receipt_count integer;
+  v_reference_count integer;
   v_evidence_count integer;
   v_rows integer;
   v_receipt sjm_ops.official_application_receipts_v1%ROWTYPE;
@@ -225,6 +232,15 @@ BEGIN
   END IF;
   IF v_claimed_at > v_attempt_started_at THEN
     RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT count(*) INTO v_reference_count
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE receipt_origin = 'site_confirmation'
+    AND employer_reference = v_reference
+    AND (case_key <> v_case_key OR application_url <> v_application_url);
+  IF v_reference_count > 0 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'employer_reference_bound_to_another_case');
   END IF;
 
   SELECT count(*) INTO v_receipt_count
