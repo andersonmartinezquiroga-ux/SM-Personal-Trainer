@@ -270,8 +270,11 @@ class GmailConnectorIdentityAdapter:
         if tags.get("s", "").lower() != EXPECTED_DKIM_SELECTOR:
             raise EmailReceiptBlocked("dkim_selector_mismatch")
         signed_headers = [part.strip().lower() for part in tags.get("h", "").split(":")]
-        if "from" not in signed_headers:
-            raise EmailReceiptBlocked("dkim_does_not_sign_from")
+        for required_header in ("from", "to", "subject", "date", "message-id"):
+            if required_header not in signed_headers:
+                raise EmailReceiptBlocked(
+                    "dkim_required_header_not_signed_" + required_header
+                )
         if dkim is None:
             raise EmailReceiptBlocked("dkim_verifier_unavailable")
         try:
