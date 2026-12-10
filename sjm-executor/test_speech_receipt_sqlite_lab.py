@@ -4,6 +4,7 @@ import hmac
 import json
 import sqlite3
 import unittest
+from pathlib import Path
 
 from speech_receipt_sqlite_lab import (
     EvidenceRejected, InjectedWriteFailure, ReceiptConflict,
@@ -70,6 +71,19 @@ class SpeechReceiptSQLiteLabTests(unittest.TestCase):
                     claim_id=CLAIM, case_key=CASE, application_url=URL,
                     role_label=ROLE, claimed_at=CLAIMED)
         return lab
+
+    def test_pinned_shared_fixture_is_exact_and_offline_only(self):
+        fixture_path = Path(__file__).parent / "fixtures" / "rev240_ypai_speech_shared.json"
+        raw = fixture_path.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), FIXTURE_SHA256)
+        fixture = json.loads(raw.decode("utf-8"))
+        self.assertEqual(fixture["fixture_id"], FIXTURE_ID)
+        self.assertEqual(fixture["case_key"], CASE)
+        self.assertEqual(fixture["application_url"], URL)
+        self.assertEqual(fixture["consumers"], [7, 9, 10])
+        self.assertEqual(fixture["fixture_mode"], "synthetic_offline_only")
+        self.assertIs(fixture["network_access"], False)
+        self.assertIs(fixture["submit_allowed"], False)
 
     def test_atomic_receipt_audit_state_and_exact_readback(self):
         lab = self.make_lab()
