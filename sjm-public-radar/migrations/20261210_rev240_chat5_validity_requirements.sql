@@ -1,7 +1,7 @@
 -- Radar Mundial / Chat 5 — Rev. 240
 -- Source validity + official listing + browser/API form requirements in preparation.
 -- Reuses the deployed deadline reader and existing handoff/sync flow.
--- Review base: checkpoint 589; latest deployed migration 20261210214152 (sjm_radar_private_panel_sections_v3). Relevant preparation definitions: 20261210180219 (reconcile_public_form_resume_requirement_rev240); readback confirms subsequent checkpoint, receipt-writer and private-panel migrations left the preparation view and sync function MD5s unchanged. Generated from current PostgreSQL definitions; non-authoritative repository artifact. NOT DEPLOYED. No grants, data writes or sends.
+-- Source provenance recovered from sjm-control.supabase_migrations.schema_migrations.statements: preparation view 20261210135951 (baseline matches current pg_get_viewdef after canonical SQL formatting); dispatch view 20261209195848 with deadline follow-up 20261210024446; sync function 20261210024325 (exact current pg_get_functiondef match); supporting document requirements/handoff 20261210180219. This candidate adds the new source-preflight view and fail-closed gates; it is a proposal, not an original deployed migration.
 CREATE OR REPLACE VIEW sjm_ops.radar_mundial_source_preflight_v1
 WITH (security_invoker=true) AS
 WITH base AS (
