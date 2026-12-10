@@ -7,6 +7,7 @@ on:
     paths:
       - "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
       - "sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql"
+      - "sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql"
       - "sjm-control360/tests/compatibility_preflight_postgres.py"
       - "sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql"
       - "sjm-control360/docs/AMERICA_COMPATIBILITY_PREFLIGHT_2026-12-10.md"

@@ -101,7 +101,9 @@ The candidate must not write to `control_continuity_checkpoints_v1`, modify `q.p
 
 ## 5. Gate C — post-application verification
 
-Run read-only checks and preserve their output:
+Run `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql` as `postgres` in a read-only transaction and preserve its output. The query reports selector metadata, table/RLS/trigger state, API-role privileges, route counts and cron job definitions. Also compare the Cierre/Europa-MENA/Asia-África counts with the Gate A baseline.
+
+Required results:
 
 - Both selector functions still have owner `postgres`, `prosecdef=false`, `search_path=""`, and ACL `{postgres=X/postgres}`.
 - Both selector bodies call the private assignment helper. The operational selector must retain the join to `sjm_ops.mando18_disponibles`.
