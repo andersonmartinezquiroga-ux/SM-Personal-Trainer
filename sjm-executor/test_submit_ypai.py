@@ -5,6 +5,7 @@ from unittest.mock import Mock, patch
 from submit_ypai import (
     clean_person, validate_role_request, role_url, YPAI_URL, ROLE_CONFIG,
     MotionSubmissionGuardRejected, authorize_and_click_motion_once,
+    verified_submit_endpoint,
 )
 
 class YpaiGateTests(unittest.TestCase):
@@ -47,6 +48,21 @@ class YpaiGateTests(unittest.TestCase):
                 "data-annotator-co",
                 "radar:commercial:ingresos-ypai-data-annotator-co-20261016",
             )
+
+    def test_speech_case_is_not_routable_through_motion_runner(self):
+        speech_slug = "conversational-speech-contributor-co"
+        speech_case = (
+            "radar3:employment:ypai-conversational-speech-contributor-co-20261125"
+        )
+        self.assertNotIn(speech_slug, ROLE_CONFIG)
+        with self.assertRaisesRegex(ValueError, "role_not_allowlisted"):
+            validate_role_request(speech_slug, speech_case)
+        with self.assertRaisesRegex(ValueError, "role_not_allowlisted"):
+            role_url(speech_slug)
+        # The submit endpoint guard rejects non-Motion roles before reading
+        # any environment variable or making a network request.
+        with self.assertRaisesRegex(ValueError, "role_submission_disabled"):
+            verified_submit_endpoint(speech_slug)
 
     def test_unknown_role_rejected(self):
         with self.assertRaises(ValueError):
