@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareQueue} from './radar-intake.mjs';
+const row={case_key:'test:1',assigned_worker:'supercerebro',task_action:'VERIFY_ELIGIBILITY_AND_PREPARE',authorizes_submission:false,priority_order:6,source_url:'https://example.org/program'};
+test('only assigned cases',()=>assert.equal(prepareQueue([row,{...row,assigned_worker:'control'}]).length,1));
+test('always preparation only',()=>assert.equal(prepareQueue([row])[0].submission_allowed,false));
+test('unexpected permission and action fail closed',()=>{for(const r of [{...row,authorizes_submission:true},{...row,task_action:'SUBMIT'},{...row,authorizes_submission:null}])assert.throws(()=>prepareQueue([r]))});
+test('duplicate rejects batch',()=>assert.throws(()=>prepareQueue([row,row])));
+test('unsafe source rejected',()=>{for(const source_url of ['http://example.org','javascript:alert(1)','https://a:b@example.org'])assert.throws(()=>prepareQueue([{...row,source_url}]))});
+test('priority order and minimal projection',()=>{const r=prepareQueue([{...row,secret:'not exported'},{...row,case_key:'test:2',priority_order:1}]);assert.equal(r[0].case_key,'test:2');assert.equal('secret' in r[1],false)});
