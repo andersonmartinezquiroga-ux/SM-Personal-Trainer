@@ -881,3 +881,98 @@ class OptionalDraftBlockerTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+
+class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
+    def setUp(self):
+        from authorization_gate import load_shared_speech_fixture
+        self.fixture = load_shared_speech_fixture()
+
+    def _validate(self, **overrides):
+        from workflow_engine import prepare_ypai_speech_shared_fixture
+        args = {
+            "fixture_id": self.fixture["fixture_id"],
+            "case_key": self.fixture["case_key"],
+            "application_url": self.fixture["application_url"],
+        }
+        args.update(overrides)
+        return prepare_ypai_speech_shared_fixture(**args)
+
+    def test_chat7_validator_blocks_missing_required_fields_before_authorization_handoff(self):
+        from workflow_engine import inspect
+        with patch("workflow_engine.inspect") as portal_inspector:
+            result = self._validate()
+            portal_inspector.assert_not_called()
+        self.assertEqual(self.fixture["fixture_id"], "SJM-REV240-YPAI-SPEECH-001")
+        self.assertEqual(self.fixture["case_key"], "radar240:synthetic:ypai-speech:shared-001")
+        self.assertEqual(
+            self.fixture["application_url"],
+            "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+        )
+        self.assertEqual(self.fixture["consumers"], [7, 9, 10])
+        self.assertEqual(
+            result["shared_fixture"]["fixture_sha256"],
+            "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639",
+        )
+        self.assertEqual(result["shared_fixture"]["case_key"], self.fixture["case_key"])
+        self.assertFalse(result["portal_contacted"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent", "email", "name"],
+        )
+        self.assertEqual(
+            result["full_form_readiness"]["required_document_names_missing"], []
+        )
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertTrue(result["full_form_readiness"]["metadata_complete"])
+        self.assertEqual(result["workflow_stage"], "required_fields_unfilled")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
+        self.assertEqual(
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
+        )
+        self.assertEqual(result["authorization_handoff"], {
+            "attempted": False,
+            "status": "blocked_required_fields",
+            "gate_invoked": False,
+        })
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+        self.assertFalse(result["completion_verified"])
+
+    def test_shared_fixture_has_only_speech_fields_and_no_video_fields(self):
+        from workflow_engine import prepare_ypai_speech_shared_fixture
+        result = self._validate()
+        names = {row["name"] for row in result["fields"]}
+        self.assertEqual(names, {"name", "email", "consent", "cv"})
+        self.assertTrue(names.isdisjoint({"l1", "education_level", "years_experience"}))
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent", "email", "name"],
+        )
+
+    def test_optional_cv_is_not_a_required_attachment(self):
+        result = self._validate()
+        cv = next(row for row in result["fields"] if row["name"] == "cv")
+        self.assertFalse(cv["required"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_document_names_missing"], []
+        )
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+
+    def test_wrong_shared_fixture_case_or_url_is_rejected_before_portal_access(self):
+        from workflow_engine import prepare_ypai_speech_shared_fixture
+        with patch("workflow_engine.inspect") as portal_inspector:
+            with self.assertRaisesRegex(ValueError, "ypai_speech_shared_fixture_identity_mismatch"):
+                prepare_ypai_speech_shared_fixture(
+                    self.fixture["fixture_id"],
+                    "radar240:synthetic:ypai-video:wrong-case",
+                    self.fixture["application_url"],
+                )
+            with self.assertRaisesRegex(ValueError, "ypai_speech_shared_fixture_identity_mismatch"):
+                prepare_ypai_speech_shared_fixture(
+                    self.fixture["fixture_id"],
+                    self.fixture["case_key"],
+                    "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co",
+                )
+            portal_inspector.assert_not_called()
+
