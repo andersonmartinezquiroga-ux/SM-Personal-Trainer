@@ -92,14 +92,15 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
         packet["evidence_refs"].append(OFFICIAL_URL)
         self.assert_blocked(packet, "evidence_refs_invalid_or_duplicated")
 
-    def test_two_source_domains_are_insufficient(self):
+    def test_missing_registry_reference_is_rejected(self):
         packet = valid_packet()
-        packet["evidence_refs"] = [
-            OFFICIAL_URL,
-            TERMS_URL,
-            "https://freelancer.ypai.ai/jobs/",
-        ]
+        packet["evidence_refs"].remove(REGISTRY_URL)
         self.assert_blocked(packet, "required_public_sources_missing")
+
+    def test_non_string_payment_method_is_rejected_without_exception(self):
+        packet = valid_packet()
+        packet["payment_methods"] = ["PayPal", {}, "bank transfer"]
+        self.assert_blocked(packet, "payment_methods_incomplete")
 
     def test_unverified_spanish_support_is_rejected(self):
         packet = valid_packet()

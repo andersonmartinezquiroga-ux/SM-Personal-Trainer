@@ -119,6 +119,7 @@ def validate_public_evidence_packet(packet: object) -> dict:
     payment_methods = packet.get("payment_methods")
     if (
         not isinstance(payment_methods, list)
+        or any(not isinstance(method, str) for method in payment_methods)
         or not _REQUIRED_PAYMENT_METHODS.issubset(set(payment_methods))
     ):
         return _blocked("payment_methods_incomplete")
