@@ -30,7 +30,44 @@ PHONE = re.compile(r'\b(phone|telephone|tel[eé]fono|celular|mobile|whatsapp)\b'
 CV = re.compile(r'\b(cv|resume|r[eé]sum[eé]|curriculum|curr[ií]culo|hoja de vida)\b', re.I)
 LEGAL = re.compile(r'\b(consent|consentimiento|privacy|privacidad|terms|t[eé]rminos|policy|pol[ií]tica|data protection|protecci[oó]n de datos|authorization|autorizaci[oó]n|agreement)\b', re.I)
 
-def classify_application_form(url, fields, *, challenge=False, source_blocked=False, form_visible=False, required_cv_hint=False):
+def application_surface(groups, *, login_link=False, personal_access=False, challenge=False, allow_hidden=False):
+    """Select exactly one application form by its own fields, not page-wide inputs."""
+    if challenge:
+        return 'requires_human_challenge', None
+    if personal_access:
+        return 'personal_access_required', None
+    candidates = []
+    for index, fields in enumerate(groups):
+        usable = [f for f in fields if isinstance(f, dict)
+                  and f.get('enabled') is True and (allow_hidden or f.get('visible') is True)
+                  and f.get('type') not in ('hidden', 'password', 'search', 'submit', 'button')]
+        names = {re.sub(r'[^a-z0-9]', '', str(f.get('name', '')).lower()) for f in usable}
+        email = any(f.get('type') == 'email' or 'email' in str(f.get('name', '')).lower()
+                    or 'correo' in str(f.get('name', '')).lower() for f in usable)
+        identity = bool(names & {'name','fullname','firstname','lastname','givenname','familyname',
+                                 'nombre','nombres','apellido','apellidos','nombrecompleto',
+                                 'applicantname','candidatefullname','candidatename'})
+        resume = any(f.get('type') == 'file' and CV.search(str(f.get('name',''))+' '+str(f.get('label','')))
+                     for f in usable)
+        # A newsletter/contact form may also have name and email. Require
+        # job-specific evidence: CV, explicit application consent, or ATS
+        # question/identity fields (as observed on YPAI and Greenhouse).
+        application_signal = resume or any(
+            re.search(r'\b(application|applying|postulaci[oó]n|candidatura)\b',
+                      str(f.get('label','')), re.I)
+            or str(f.get('name','')).startswith('question_')
+            for f in usable
+        )
+        if email and (identity or resume) and application_signal:
+            candidates.append(index)
+    if len(candidates) == 1:
+        return 'exact_application_surface', candidates[0]
+    if len(candidates) > 1:
+        return 'ambiguous_application_surface', None
+    return ('personal_access_required' if login_link else 'no_application_surface'), None
+
+
+def classify_application_form(url, fields, *, challenge=False, source_blocked=False, form_visible=False, required_cv_hint=False, personal_access=False):
     """Summarize public labels/types only. Never infer approval or submit."""
     host = urlparse(url).hostname or ''
     adapter = ADAPTERS.get(host, 'unsupported')
@@ -81,6 +118,8 @@ def classify_application_form(url, fields, *, challenge=False, source_blocked=Fa
         state = 'source_access_blocked'
     elif challenge:
         state = 'requires_human_challenge'
+    elif personal_access:
+        state = 'personal_access_required'
     elif adapter == 'unsupported':
         state = 'unsupported_source'
     elif tusclases:
