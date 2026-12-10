@@ -96,3 +96,23 @@ The deployed Render base commit cc6220bfce7d92b5fca2b43ecc5076041add56b0 does no
 The active Motion expediente was previously found to have an existing verified employer-email receipt and no reserved submission-claim row. The writer must continue to reject that case with exact_reserved_claim_not_found; do not create a second portal receipt or fabricate a claim to make the writer pass.
 
 Exact next evidence required before production approval: a read-only, non-secret schema/privilege snapshot of sjm_ops.cases, sjm_ops.application_submission_claims_v1, sjm_ops.official_application_receipts_v1, relevant indexes/foreign keys/RLS/owners, plus a boolean confirmation that the expected Vault secret exists. The snapshot must not include secret values or applicant PII. Compare that snapshot to the proposed migration and report every difference before any separately authorized apply/deploy. No such production query or change was performed in this task.
+
+
+## Third hardening pass — immutable site receipt summary
+
+The second review found that the append-only evidence table was protected, but the summary receipt row in official_application_receipts_v1 could still be updated or deleted after a site confirmation. The proposed migration now adds a conditional BEFORE UPDATE OR DELETE trigger: site_confirmation rows are immutable; verified_employer_email rows keep their pre-existing lifecycle. The writer's first-write readback and replay path also require exact summary case, URL, role, reference, received timestamp, and a NULL Gmail message id.
+
+Acceptance results:
+- A deliberate test-only trigger that corrupts the summary role causes the writer's transaction to roll back.
+- UPDATE and DELETE of a site_confirmation summary row are rejected.
+- Identical replay still reads the immutable summary and succeeds.
+- A synthetic verified_employer_email summary remains updateable, proving the new trigger does not change that receipt origin's existing lifecycle.
+- PostgreSQL 16: 17 tests passed.
+- Offline adapter/API: 15 tests passed.
+- Python compile: passed.
+- CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48575276363
+- Test commit: 245ee7d07aed901083fb7526f3853e9a0a73e327
+
+A read-only compatibility preflight was added at sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql. It reports required objects, column/type matches, indexes, constraints, RLS policies, schema/table/function ACLs and only a boolean presence check for the expected Vault token. It begins a READ ONLY transaction and never selects secret contents or applicant rows. It has not been run against production.
+
+No live Supabase, portal, submissions, deployment, permissions, main branch or active schema were touched. The preflight is a prepared inspection artifact only.
