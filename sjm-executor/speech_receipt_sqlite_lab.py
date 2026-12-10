@@ -213,7 +213,7 @@ class SpeechReceiptSQLiteLab:
         if self.CONFIRMATION not in normalized or self.RECEIPT_MARKER not in normalized:
             raise EvidenceRejected("exact_speech_confirmation_missing")
         refs = re.findall(
-            r"(?im)^Application ID:\\s*([A-Za-z0-9][A-Za-z0-9._/-]{3,79})\\s*$", normalized)
+            r"(?im)^Application ID:\s*([A-Za-z0-9][A-Za-z0-9._/-]{3,79})\s*$", normalized)
         supplied = evidence.get("employer_reference")
         if len(refs) != 1 or not isinstance(supplied, str) or refs[0] != supplied:
             raise EvidenceRejected("employer_reference_contradictory_or_missing")
