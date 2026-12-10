@@ -72,8 +72,12 @@ class SpeechClaimBridgePostgresTests(unittest.TestCase):
               CREATE TABLE vault.decrypted_secrets(
                 name text PRIMARY KEY, decrypted_secret text NOT NULL
               );
-              INSERT INTO vault.decrypted_secrets
-                VALUES ('sjm_ypai_submit_token_20261017', %s);
+            """)
+            conn.execute(
+                "INSERT INTO vault.decrypted_secrets VALUES ('sjm_ypai_submit_token_20261017',%s)",
+                (TOKEN,),
+            )
+            conn.execute("""
               CREATE TABLE sjm_ops.application_submission_claims_v1(
                 case_key text PRIMARY KEY,
                 application_url text NOT NULL UNIQUE,
@@ -84,7 +88,7 @@ class SpeechClaimBridgePostgresTests(unittest.TestCase):
                 UNIQUE (claim_id,case_key,application_url)
               );
               ALTER TABLE sjm_ops.application_submission_claims_v1 ENABLE ROW LEVEL SECURITY;
-            """, (TOKEN,))
+            """)
             conn.execute("""
               CREATE FUNCTION sjm_ops.radar_ypai_speech_claim_core_v1(p_identity_digest text)
               RETURNS jsonb
