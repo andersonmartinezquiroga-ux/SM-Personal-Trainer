@@ -8,7 +8,7 @@
 
 ## Corrected finding: Gmail can return raw MIME
 
-The earlier statement that the Gmail connector could not provide message-bound raw evidence was too broad. The connected Gmail \`read_email\` action supports \`include_raw_mime=true\`, returning both the RFC822 MIME source and Gmail's raw base64url payload. The two raw representations are bound to the requested Gmail message ID.
+The earlier statement that the Gmail connector could not provide message-bound raw evidence was too broad. The connected Gmail \`read_email\` action supports \`include_raw_mime=true\`, returning both the RFC822 MIME source and Gmail's raw base64url payload. The two raw representations are bound to the requested Gmail message ID. A read-only check of the actual receipt confirmed byte-for-byte equality between the raw MIME string and the Gmail base64url payload, and the To recipient matched the authenticated connected Gmail profile.
 
 The call must not combine \`include_raw_mime=true\` with \`reply_detail=true\`; Gmail rejects that combination. The successful read used raw MIME only.
 
@@ -67,10 +67,10 @@ The new email-receipt adapter is read-only and consumes the existing receipt ori
 The latest workflow checks out the exact Chat 10 PostgreSQL writer commit \`464316338e5436c22fb58ea7a1813b3dda152ab3\`, starts an ephemeral PostgreSQL 16 service, and runs both independent banks:
 
 - Site-writer PostgreSQL → Chat 8 consumer: **27 tests passed**.
-- Existing employer-email receipt adapter: **15 tests passed**.
-- Total: **42 tests passed**.
+- Existing employer-email receipt adapter: **17 tests passed** (including Gmail profile binding and multipart quoted-printable MIME parsing).
+- Total: **44 tests passed**.
 
-Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48614541101
 
 The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
 
