@@ -214,6 +214,6 @@ Latest passing current-base CI:
 - 19 PostgreSQL 16 tests passed.
 - 1 restricted/read-only compatibility preflight test passed.
 - Python compilation passed.
-- GitHub compare: radar-official-receipt-pg-current-base is 13 commits ahead and 0 behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
+- GitHub compare confirms the branch is 0 commits behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
 
 This is still a proposed isolated branch. No PR, merge, production Supabase inspection, migration, deployment, portal action, application submission, permission change or main-branch write was performed.
