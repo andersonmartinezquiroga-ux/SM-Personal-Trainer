@@ -86,6 +86,178 @@ CREATE TABLE IF NOT EXISTS sjm_ops.official_application_receipt_evidence_v1 (
 );
 
 ALTER TABLE sjm_ops.official_application_receipt_evidence_v1 ENABLE ROW LEVEL SECURITY;
+
+-- Fail closed if an IF NOT EXISTS operation encountered a same-named but
+-- incompatible index, or if a prior partial table creation left a bad schema.
+DO $compatibility_guard$
+DECLARE
+  v_bad_columns integer;
+  v_bad_constraints integer;
+  v_rls_enabled boolean;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = 'sjm_ops'
+      AND idx.relname = 'application_submission_claims_v1_receipt_identity_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (
+        SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+        FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ordinality)
+        JOIN pg_catalog.pg_attribute a
+          ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ordinality <= i.indnkeyatts
+      ) = ARRAY['claim_id','case_key','application_url']::text[]
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_claim_identity_index';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = 'sjm_ops'
+      AND idx.relname = 'official_application_receipts_v1_case_url_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (
+        SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+        FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ordinality)
+        JOIN pg_catalog.pg_attribute a
+          ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ordinality <= i.indnkeyatts
+      ) = ARRAY['case_key','application_url']::text[]
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_receipt_identity_index';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = 'sjm_ops'
+      AND idx.relname = 'official_application_receipts_v1_site_reference_uq'
+      AND i.indisunique AND i.indisvalid AND i.indisready
+      AND (
+        SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+        FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ordinality)
+        JOIN pg_catalog.pg_attribute a
+          ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ordinality <= i.indnkeyatts
+      ) = ARRAY['employer_reference']::text[]
+      AND i.indpred IS NOT NULL
+      AND pg_catalog.pg_get_expr(i.indpred, i.indrelid) ILIKE '%receipt_origin%'
+      AND pg_catalog.pg_get_expr(i.indpred, i.indrelid) ILIKE '%site_confirmation%'
+      AND pg_catalog.pg_get_expr(i.indpred, i.indrelid) ILIKE '%employer_reference IS NOT NULL%'
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_site_reference_index';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = 'sjm_ops'
+      AND idx.relname = 'official_application_receipt_evidence_v1_pkey'
+      AND i.indisprimary AND i.indisunique AND i.indisvalid
+      AND (
+        SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+        FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ordinality)
+        JOIN pg_catalog.pg_attribute a
+          ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ordinality <= i.indnkeyatts
+      ) = ARRAY['claim_id']::text[]
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_evidence_primary_key';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index i
+    JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = idx.relnamespace
+    WHERE ns.nspname = 'sjm_ops'
+      AND idx.relname = 'official_application_receipt_evidence_case_url_uq'
+      AND i.indisunique AND i.indisvalid
+      AND (
+        SELECT pg_catalog.array_agg(a.attname::text ORDER BY k.ordinality)
+        FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ordinality)
+        JOIN pg_catalog.pg_attribute a
+          ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+        WHERE k.ordinality <= i.indnkeyatts
+      ) = ARRAY['case_key','application_url']::text[]
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_evidence_identity_index';
+  END IF;
+
+  WITH expected(column_name, expected_type) AS (
+    VALUES
+      ('claim_id','uuid'),
+      ('case_key','text'),
+      ('application_url','text'),
+      ('role_label','text'),
+      ('receipt_origin','text'),
+      ('employer_reference','text'),
+      ('employer_reference_line','text'),
+      ('attempt_started_at','timestamp with time zone'),
+      ('received_at','timestamp with time zone'),
+      ('portal_response_url','text'),
+      ('portal_response_method','text'),
+      ('portal_page_url','text'),
+      ('portal_page_origin','text'),
+      ('portal_http_status','integer'),
+      ('outgoing_post_count','integer'),
+      ('receipt_marker','text'),
+      ('confirmation_text','text'),
+      ('receipt_evidence_sha256','text'),
+      ('payload_sha256','text'),
+      ('recorded_at','timestamp with time zone')
+  )
+  SELECT count(*) INTO v_bad_columns
+  FROM expected e
+  LEFT JOIN pg_catalog.pg_attribute a
+    ON a.attrelid = 'sjm_ops.official_application_receipt_evidence_v1'::regclass
+   AND a.attname = e.column_name
+   AND a.attnum > 0 AND NOT a.attisdropped
+  WHERE a.attnum IS NULL
+     OR pg_catalog.format_type(a.atttypid, a.atttypmod) <> e.expected_type
+     OR a.attnotnull IS NOT TRUE;
+
+  IF v_bad_columns <> 0 THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_evidence_columns';
+  END IF;
+
+  WITH expected(constraint_name) AS (
+    VALUES
+      ('official_application_receipt_evidence_case_url_uq'),
+      ('official_application_receipt_evidence_claim_fk'),
+      ('official_application_receipt_evidence_receipt_fk'),
+      ('official_application_receipt_reference_line_ck')
+  )
+  SELECT count(*) INTO v_bad_constraints
+  FROM expected e
+  LEFT JOIN pg_catalog.pg_constraint c
+    ON c.conrelid = 'sjm_ops.official_application_receipt_evidence_v1'::regclass
+   AND c.conname = e.constraint_name
+  WHERE c.oid IS NULL OR c.convalidated IS NOT TRUE;
+
+  IF v_bad_constraints <> 0 THEN
+    RAISE EXCEPTION 'receipt_writer_incompatible_evidence_constraints';
+  END IF;
+
+  SELECT relrowsecurity INTO v_rls_enabled
+  FROM pg_catalog.pg_class
+  WHERE oid = 'sjm_ops.official_application_receipt_evidence_v1'::regclass;
+
+  IF v_rls_enabled IS NOT TRUE THEN
+    RAISE EXCEPTION 'receipt_writer_evidence_rls_required';
+  END IF;
+END
+$compatibility_guard$;
 REVOKE ALL ON TABLE sjm_ops.official_application_receipt_evidence_v1
   FROM PUBLIC, anon, authenticated, service_role;
 
