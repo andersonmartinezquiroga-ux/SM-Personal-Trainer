@@ -87,14 +87,8 @@ class CompatibilityPreflightTests(unittest.TestCase):
               $role$;
             """)
             conn.execute("""
+              -- Metadata-only role: schema visibility, no table-row access.
               GRANT USAGE ON SCHEMA sjm_ops, vault, public TO sjm_preflight_reader;
-              GRANT SELECT ON TABLE
-                sjm_ops.cases,
-                sjm_ops.application_submission_claims_v1,
-                sjm_ops.official_application_receipts_v1,
-                sjm_ops.official_application_receipt_evidence_v1,
-                vault.decrypted_secrets
-              TO sjm_preflight_reader;
             """)
 
             before = conn.execute("""
@@ -118,10 +112,9 @@ class CompatibilityPreflightTests(unittest.TestCase):
             self.assertEqual(conn.execute("SHOW transaction_read_only").fetchone()[0],
                              "on")
             self.assertTrue(
-                any(("expected_writer_secret_present=true" in notice
-                     or "expected_writer_secret_present=t" in notice)
+                any("expected_writer_secret_present=unknown" in notice
                     for notice in notices),
-                "preflight did not emit the expected presence-only Vault notice: "
+                "metadata-only reader must not read the Vault secret: "
                 + repr(notices),
             )
             self.assertTrue(
@@ -317,6 +310,21 @@ class CompatibilityPreflightTests(unittest.TestCase):
                     )
                 """, (role,)).fetchone()[0])
 
+            for relation in (
+                "sjm_ops.cases",
+                "sjm_ops.application_submission_claims_v1",
+                "sjm_ops.official_application_receipts_v1",
+                "sjm_ops.official_application_receipt_evidence_v1",
+                "vault.decrypted_secrets",
+            ):
+                self.assertFalse(
+                    conn.execute(
+                        "SELECT has_table_privilege('sjm_preflight_reader', %s, 'SELECT')",
+                        (relation,),
+                    ).fetchone()[0],
+                    "metadata-only reader must not have SELECT on " + relation,
+                )
+
             self.assertFalse(conn.execute("""
                 SELECT has_schema_privilege('sjm_preflight_reader','sjm_ops','CREATE')
             """).fetchone()[0])
@@ -350,6 +358,13 @@ class CompatibilityPreflightTests(unittest.TestCase):
                 any("duplicate_site_reference_groups=0" in notice
                     for notice in privileged_notices),
                 "RLS-bypassing preflight must report site-reference duplicates: "
+                + repr(privileged_notices),
+            )
+            self.assertTrue(
+                any(("expected_writer_secret_present=true" in notice
+                     or "expected_writer_secret_present=t" in notice)
+                    for notice in privileged_notices),
+                "privileged read-only pass must report Vault presence only: "
                 + repr(privileged_notices),
             )
             self.assertEqual(conn.execute("SHOW transaction_read_only").fetchone()[0],
