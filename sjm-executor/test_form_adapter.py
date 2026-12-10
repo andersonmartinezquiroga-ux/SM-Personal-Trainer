@@ -171,10 +171,6 @@ class FormAdapterTests(unittest.TestCase):
                     'https://www.tusclases.co.evil.invalid/anunciarse/profesor-particular'):
             self.assertEqual(classify(url,[],form_visible=False)['adapter'],'unsupported')
 
-if __name__=='__main__':
-    unittest.main()
-
-
 class YPAISpeechSyntheticFixtureAdapterTests(unittest.TestCase):
     def test_shared_fixture_has_exact_synthetic_identity_and_speech_only_schema(self):
         from form_adapter import (
@@ -228,3 +224,6 @@ class YPAISpeechSyntheticFixtureAdapterTests(unittest.TestCase):
                 YPAI_SPEECH_SYNTHETIC_CASE_ID,
                 "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co",
             )
+
+if __name__ == "__main__":
+    unittest.main()
