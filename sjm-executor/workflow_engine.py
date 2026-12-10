@@ -87,6 +87,40 @@ def _reviewed_radio_group(url, metadata, required):
     return True
 
 
+YPAI_SPANISH_VIDEO_URL = "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
+YPAI_SPANISH_VIDEO_CASE_KEY = "radar3:employment:ypai-spanish-conversation-video-co-20261125"
+YPAI_SPANISH_VIDEO_DRAFT_FIELDS = frozenset(("education_level", "years_experience"))
+
+def _validate_draft_context(url, fields, context):
+    """Bind an offline draft to its exact case, URL and reviewed source revisions."""
+    if context is None:
+        return None
+    expected = {
+        "case_key", "official_url", "source_revision",
+        "source_inspection_job_id", "form_inspection_job_id",
+    }
+    if not isinstance(context, dict) or set(context) != expected:
+        raise ValueError("invalid_draft_source_context")
+    if (url != YPAI_SPANISH_VIDEO_URL
+            or context.get("official_url") != url
+            or context.get("case_key") != YPAI_SPANISH_VIDEO_CASE_KEY):
+        raise ValueError("draft_source_case_url_mismatch")
+    for key in ("source_revision", "source_inspection_job_id", "form_inspection_job_id"):
+        if type(context.get(key)) is not int or context[key] < 1:
+            raise ValueError("invalid_draft_source_revision")
+    if not fields or not set(fields).issubset(YPAI_SPANISH_VIDEO_DRAFT_FIELDS):
+        raise ValueError("draft_fields_not_authorized_for_case")
+    return {
+        "case_key": context["case_key"],
+        "official_url": context["official_url"],
+        "source_revision": context["source_revision"],
+        "source_inspection_job_id": context["source_inspection_job_id"],
+        "form_inspection_job_id": context["form_inspection_job_id"],
+        "field_names": sorted(fields),
+        "context_match_verified": True,
+    }
+
+
 def _document_blockers(public, metadata):
     """Check upload requirements independently of text-field readback.
     This workflow has no attachment payload or authenticated local file proof.
@@ -138,10 +172,11 @@ def _document_blockers(public, metadata):
     return file_names, sorted(required_files), malformed
 
 
-def prepare_workflow(url, requested_fields=None):
+def prepare_workflow(url, requested_fields=None, draft_context=None):
     """Return public evidence + staged instructions without false submission."""
     checked_url(url)  # strict allowlisted HTTPS origin/path before any browser call
     fields = _safe_fields(requested_fields)
+    draft_source = _validate_draft_context(url, fields, draft_context)
     public = inspect(url, fields=fields)
     if public.get("submitted") is not False:
         raise ValueError("unexpected_external_submission_flag")
@@ -243,6 +278,8 @@ def prepare_workflow(url, requested_fields=None):
     else:
         stage = "form_ready_for_owner_review"
 
+    if draft_source is not None:
+        public["draft_source"] = draft_source
     public["workflow_schema"] = "sjm-own-executor-workflow-v1"
     public["workflow_stage"] = stage
     public["workflow_steps"] = [
