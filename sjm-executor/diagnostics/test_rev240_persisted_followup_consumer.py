@@ -312,102 +312,97 @@ class PersistedFollowupConsumerTests(unittest.TestCase):
         self.assertNotIn("notifications_outbox", source)
 
 
-    def test_actual_chat10_writer_committed_readback_feeds_consumer(self):
-        """Integration seam: consume SELECT readback from the original Chat 10 writer.
+    def test_actual_chat10_persisted_rows_feeds_consumer(self):
+        """Consume the existing Chat 10 file-backed writer's persisted_rows() output.
 
-        The writer is checked out at its pinned commit by this branch's offline CI.
-        Its injected verifier is a constant synthetic test gate, not HMAC and not a
-        production identity verifier. This test does not rerun the writer's HMAC,
-        restart, atomicity or persistence harnesses.
+        This reuses the pinned TempFileSpeechLab class and its persisted_rows()
+        SELECT method. The test injects a constant synthetic evidence verifier;
+        it does not invoke or repeat the writer's HMAC, restart or atomicity tests.
         """
         import hashlib
         import os
+        import tempfile
 
         writer_root = os.environ.get("REV240_CHAT10_WRITER_SOURCE")
         if not writer_root:
             self.skipTest("pinned_chat10_writer_source_not_provided")
         writer_executor = Path(writer_root) / "sjm-executor"
         self.assertTrue((writer_executor / "speech_receipt_sqlite_lab.py").is_file())
+        self.assertTrue((writer_executor / "test_speech_receipt_restart.py").is_file())
         sys.path.insert(0, str(writer_executor))
-        from speech_receipt_sqlite_lab import SpeechReceiptSQLiteLab
+        from test_speech_receipt_restart import TempFileSpeechLab
 
         verifier_token = "synthetic-fixture-verifier-accepted"
-        writer = SpeechReceiptSQLiteLab(
-            evidence_verifier=lambda unsigned, signature: signature == verifier_token
-        )
-        try:
-            writer.reserve(
-                fixture_id=writer.SPEECH_FIXTURE_ID,
-                fixture_sha256=writer.SPEECH_FIXTURE_SHA256,
-                claim_id=writer.SPEECH_CLAIM,
-                case_key=writer.SPEECH_CASE,
-                application_url=writer.SPEECH_URL,
-                role_label=writer.SPEECH_ROLE,
-                claimed_at="2026-12-09T22:00:00+00:00",
-            )
-            receipt_text = (
-                "Application received\n"
-                "Thank you for applying for Conversational Speech Contributor.\n"
-                "Application ID: SPEECH-SYNTH-REF-001"
-            )
-            evidence = {
-                "fixture_id": writer.SPEECH_FIXTURE_ID,
-                "fixture_sha256": writer.SPEECH_FIXTURE_SHA256,
-                "claim_id": writer.SPEECH_CLAIM,
-                "case_key": writer.SPEECH_CASE,
-                "application_url": writer.SPEECH_URL,
-                "role_label": writer.SPEECH_ROLE,
-                "receipt_origin": writer.ORIGIN,
-                "attempt_started_at": "2026-12-09T22:10:00+00:00",
-                "received_at": "2026-12-09T22:10:30+00:00",
-                "portal_http_status": 200,
-                "outgoing_post_count": 1,
-                "receipt_marker": writer.RECEIPT_MARKER,
-                "receipt_text": receipt_text,
-                "employer_reference": "SPEECH-SYNTH-REF-001",
-                "receipt_text_sha256": hashlib.sha256(
-                    receipt_text.encode("utf-8")
-                ).hexdigest(),
-                "evidence_signature": verifier_token,
-            }
-            committed = writer.record_receipt(evidence)
-            self.assertFalse(committed.replayed)
+        with tempfile.TemporaryDirectory(prefix="rev240-speech-") as directory:
+            path = Path(directory) / "speech.sqlite"
+            writer = TempFileSpeechLab(path, create=True)
+            try:
+                # Replace only the test verifier; no HMAC function is called.
+                writer._verify = (
+                    lambda unsigned, signature: signature == verifier_token
+                )
+                writer.reserve(
+                    fixture_id=writer.SPEECH_FIXTURE_ID,
+                    fixture_sha256=writer.SPEECH_FIXTURE_SHA256,
+                    claim_id=writer.SPEECH_CLAIM,
+                    case_key=writer.SPEECH_CASE,
+                    application_url=writer.SPEECH_URL,
+                    role_label=writer.SPEECH_ROLE,
+                    claimed_at="2026-12-09T22:00:00+00:00",
+                )
+                receipt_text = (
+                    "Application received\n"
+                    "Thank you for applying for Conversational Speech Contributor.\n"
+                    "Application ID: SPEECH-SYNTH-REF-001"
+                )
+                evidence = {
+                    "fixture_id": writer.SPEECH_FIXTURE_ID,
+                    "fixture_sha256": writer.SPEECH_FIXTURE_SHA256,
+                    "claim_id": writer.SPEECH_CLAIM,
+                    "case_key": writer.SPEECH_CASE,
+                    "application_url": writer.SPEECH_URL,
+                    "role_label": writer.SPEECH_ROLE,
+                    "receipt_origin": writer.ORIGIN,
+                    "attempt_started_at": "2026-12-09T22:10:00+00:00",
+                    "received_at": "2026-12-09T22:10:30+00:00",
+                    "portal_http_status": 200,
+                    "outgoing_post_count": 1,
+                    "receipt_marker": writer.RECEIPT_MARKER,
+                    "receipt_text": receipt_text,
+                    "employer_reference": "SPEECH-SYNTH-REF-001",
+                    "receipt_text_sha256": hashlib.sha256(
+                        receipt_text.encode("utf-8")
+                    ).hexdigest(),
+                    "evidence_signature": verifier_token,
+                }
+                committed = writer.record_receipt(evidence)
+                self.assertFalse(committed.replayed)
+                self.assertTrue(path.is_file())
+                self.assertGreater(path.stat().st_size, 0)
 
-            # Read the exact three persisted rows after the writer committed.
-            keys = (writer.SPEECH_CLAIM, writer.SPEECH_CASE, writer.SPEECH_URL)
-            readback = {}
-            for table in ("reservations", "official_receipts", "receipt_audit"):
-                row = writer._db.execute(
-                    f"SELECT * FROM {table} "
-                    "WHERE claim_id=? AND case_key=? AND application_url=?",
-                    keys,
-                ).fetchone()
-                self.assertIsNotNone(row, table + "_persisted_row_missing")
-                readback[table] = dict(row)
-
-            # Assert this is the writer's committed readback, not a copied JSON fixture.
-            self.assertEqual(readback["reservations"]["state"], "receipt_verified")
-            self.assertEqual(
-                readback["official_receipts"]["employer_reference"],
-                "SPEECH-SYNTH-REF-001",
-            )
-            self.assertEqual(
-                readback["receipt_audit"]["payload_sha256"],
-                readback["official_receipts"]["payload_sha256"],
-            )
-            result = self.consume(readback=readback)
-            self.assertEqual(result["status"], "synthetic_followup_ready")
-            self.assertEqual(result["claim_id"], writer.SPEECH_CLAIM)
-            self.assertEqual(result["case_key"], writer.SPEECH_CASE)
-            self.assertEqual(result["application_url"], writer.SPEECH_URL)
-            self.assertEqual(result["employer_reference"], "SPEECH-SYNTH-REF-001")
-            self.assertEqual(result["reply_message_id"], self.message["id"])
-            self.assertEqual(result["storage_writes"], 0)
-            self.assertEqual(result["notifications_created"], 0)
-            self.assertEqual(result["portal_calls"], 0)
-        finally:
-            writer.close()
-
+                # Use the original Chat 10 persisted_rows() SELECT contract.
+                readback = writer.persisted_rows()
+                self.assertEqual(readback["reservations"]["state"], "receipt_verified")
+                self.assertEqual(
+                    readback["official_receipts"]["employer_reference"],
+                    "SPEECH-SYNTH-REF-001",
+                )
+                self.assertEqual(
+                    readback["receipt_audit"]["payload_sha256"],
+                    readback["official_receipts"]["payload_sha256"],
+                )
+                result = self.consume(readback=readback)
+                self.assertEqual(result["status"], "synthetic_followup_ready")
+                self.assertEqual(result["claim_id"], writer.SPEECH_CLAIM)
+                self.assertEqual(result["case_key"], writer.SPEECH_CASE)
+                self.assertEqual(result["application_url"], writer.SPEECH_URL)
+                self.assertEqual(result["employer_reference"], "SPEECH-SYNTH-REF-001")
+                self.assertEqual(result["reply_message_id"], self.message["id"])
+                self.assertEqual(result["storage_writes"], 0)
+                self.assertEqual(result["notifications_created"], 0)
+                self.assertEqual(result["portal_calls"], 0)
+            finally:
+                writer.close()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
