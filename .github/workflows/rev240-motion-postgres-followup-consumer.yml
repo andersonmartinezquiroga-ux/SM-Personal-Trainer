@@ -6,7 +6,9 @@ on:
       - rev240-chat8-persisted-followup-consumer
     paths:
       - 'sjm-executor/diagnostics/rev240_motion_postgres_followup_consumer.py'
+      - 'sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py'
       - 'sjm-executor/diagnostics/test_rev240_motion_postgres_followup_consumer.py'
+      - 'sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py'
       - 'sjm-executor/diagnostics/fixtures/REV240_MOTION_FOLLOWUP_TEST_MESSAGES_SYNTHETIC.json'
       - '.github/workflows/rev240-motion-postgres-followup-consumer.yml'
 
@@ -46,9 +48,10 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install PostgreSQL test driver only
-        run: python -m pip install "psycopg[binary]==3.3.10"
+        run: python -m pip install "psycopg[binary]==3.3.10" "dkimpy==1.1.8" "dnspython==2.8.0" "cryptography>=42,<47"
       - name: Compile and run consumer tests plus one real PostgreSQL writer boundary probe
         working-directory: sjm-executor/diagnostics
         run: |
-          python -m py_compile rev240_motion_postgres_followup_consumer.py test_rev240_motion_postgres_followup_consumer.py
+          python -m py_compile rev240_motion_postgres_followup_consumer.py test_rev240_motion_postgres_followup_consumer.py rev240_motion_existing_email_receipt.py test_rev240_motion_existing_email_receipt.py
           python -m unittest -v test_rev240_motion_postgres_followup_consumer
+          python -m unittest -v test_rev240_motion_existing_email_receipt
