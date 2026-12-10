@@ -15,18 +15,26 @@ BEGIN
         ('country_spanish_residents', 'global_remote', 'Entrenador remoto', 'Solo personas residentes en España.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_global_anywhere', 'global_remote', 'Remote coach', 'No country restrictions; candidates may work remotely from anywhere.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_unknown', 'unverified_country_scope', 'Remote coach', 'The notice does not specify where applicants must reside.', 'other_or_unspecified', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_us_based_applicants', 'global_remote', 'Remote coach', 'US-based applicants only.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_must_be_located_singapore', 'global_remote', 'Remote coach', 'Must be located in Singapore.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_professional_proficiency', 'global_remote', 'Remote coach', 'Professional working proficiency in English is required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_b2', 'global_remote', 'Remote coach', 'English B2 or higher required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_written_spoken', 'global_remote', 'Remote coach', 'Excellent written and spoken English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_proficient_in_english', 'global_remote', 'Remote coach', 'Proficient in English at a professional level.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_upper_intermediate', 'global_remote', 'Remote coach', 'Upper-intermediate English required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_spanish_not_english_required', 'global_remote', 'Spanish trainer', 'English is not required; Spanish is preferred.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('consent_voice_recording', 'global_remote', 'Research participant', 'Consent to voice recording is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
         ('consent_personal_data', 'global_remote', 'Research participant', 'Consent to process personal data is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
         ('consent_biometric_information', 'global_remote', 'Research participant', 'Biometric information will be collected.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
+        ('consent_participant_release', 'global_remote', 'Research participant', 'A participant release must be signed before recording.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
+        ('consent_form', 'global_remote', 'Research participant', 'A consent form is required before the study begins.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
         ('consent_privacy_policy_only', 'global_remote', 'Remote coach', 'A privacy policy is available for review.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('profile_university_degree', 'global_remote', 'Remote coach', 'A university degree in exercise science is required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_spelled_years', 'global_remote', 'Remote coach', 'At least two years of coaching experience.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_cpr_certification', 'global_remote', 'Fitness instructor', 'CPR/AED certification required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_trainer_qualification', 'global_remote', 'Personal trainer', 'Must hold an accredited personal trainer qualification.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_certified_personal_trainer', 'global_remote', 'Personal trainer', 'Certified personal trainer required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
+        ('profile_years_apostrophe', 'global_remote', 'Coach', 'Two years'' experience in coaching.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_requirement_mentioned'),
         ('profile_unknown', 'global_remote', 'Remote coach', 'No qualifications or experience are specified in the notice.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed')
     ),
     actual AS (
@@ -63,6 +71,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 19 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 27 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
