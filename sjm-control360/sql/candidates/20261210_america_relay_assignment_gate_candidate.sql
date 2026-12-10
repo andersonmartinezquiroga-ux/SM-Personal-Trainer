@@ -209,6 +209,8 @@ WITH latest_checkpoint AS MATERIALIZED (
 ), orders AS MATERIALIZED (
     SELECT r.*
     FROM sjm_ops.c360_mando18_routing_v1 r
+    JOIN sjm_ops.mando18_disponibles d
+      ON d.id = r.order_id AND d.radar = r.radar_id
     CROSS JOIN route_gate g
     WHERE r.route = p_route
       AND g.allowed
