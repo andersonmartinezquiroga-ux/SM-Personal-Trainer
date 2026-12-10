@@ -89,8 +89,13 @@ The static tests inspect this proposal's security properties only. They do not e
 - Do not use the synthetic fixture identity for a live case.
 - Do not call the claim core from the preflight path.
 
+
+## Ephemeral PostgreSQL verification
+
+The isolated CI now starts a fresh PostgreSQL 17 service, creates synthetic roles and a mock Speech readiness core, then executes the proposal SQL only inside that disposable database. It verifies the Vault-secret check, valid/invalid identity handling, service_role-only bridge access, no direct service_role access to the private core, SECURITY DEFINER/INVOKER modes, and that the Python validator accepts only the read-only envelope. No production Supabase connection or credentials are used. The mock core does not prove the live Speech core's data readiness; it verifies the wrapper/ACL contract against PostgreSQL.
+
 ## Verification scope
 
-`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, read-only envelope assertions, and fail-closed behavior. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI does **not** execute the Supabase core, proposal SQL, or Vault.
+`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, read-only envelope assertions, and fail-closed behavior. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI executes the proposal SQL against a disposable PostgreSQL 17 database with a synthetic Vault table and mock readiness core. It does **not** execute the production Supabase core, access production Vault, or prove live-case readiness.
 
 No Supabase changes, grants, allowlist changes, receipt-writer changes, browser/portal requests, submissions, or deployments are part of this design.
