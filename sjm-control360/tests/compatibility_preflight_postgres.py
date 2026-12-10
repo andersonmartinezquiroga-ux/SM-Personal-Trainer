@@ -334,6 +334,17 @@ def create_fixture():
             VALUES (%s, %s, 'siga', %s, 'synthetic', NULL)
         """, (order_id, radar_id, now))
 
+    # Deliberate orphan in the routing view: it has no matching available-order
+    # row and must never be returned by either selector.
+    orphan_time = datetime.now(timezone.utc)
+    conn.execute("""
+        INSERT INTO sjm_ops.c360_mando18_routing_source
+            (order_id, radar_id, tarea, creado, mission, worker_group,
+             worker_kind, last_evidence_at, route, route_priority)
+        VALUES (999, 1, 'siga', %s, 'Synthetic orphan must be excluded',
+                'radar', 'synthetic', %s, 'america', 0)
+    """, (orphan_time, orphan_time - timedelta(hours=1)))
+
     now = datetime.now(timezone.utc)
     conn.execute("""
         INSERT INTO sjm_ops.c360_mando18_routing_source
@@ -675,6 +686,17 @@ try:
         "new technical note does not cut an explicitly assigned America route",
         len(op_after_note) == 6 and len(relay_after_note) == 6,
         {"operational_count": len(op_after_note), "relay_count": len(relay_after_note)},
+    )
+    expected_available_ids = {1001, 1002, 1003, 1004, 1005, 1006}
+    check(
+        "both selectors preserve the live available-order join and exclude an orphan routing row",
+        {r["order_id"] for r in op_after_note} == expected_available_ids
+        and {r["order_id"] for r in relay_after_note} == expected_available_ids,
+        {
+            "operational_ids": sorted(r["order_id"] for r in op_after_note),
+            "relay_ids": sorted(r["order_id"] for r in relay_after_note),
+            "orphan_id": 999,
+        },
     )
     check(
         "revision remains checkpoint metadata after technical note",
