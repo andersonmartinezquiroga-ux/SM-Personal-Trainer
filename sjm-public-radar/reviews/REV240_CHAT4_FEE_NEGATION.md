@@ -43,14 +43,15 @@ The candidate deliberately does not replay the original migration's table altera
 ## Verification
 
 Production PostgreSQL version was read as `17.11`. The final isolated GitHub Actions run therefore uses the matching `postgres:17.11` service image:
-- Run: `48575607439` — final conclusion: `success` (PostgreSQL 17.11, Debian `17.11-1.pgdg13+2`).
+- Initial run: `48575607439` — success (PostgreSQL 17.11, Debian `17.11-1.pgdg13+2`).
+- Expanded run: `48611514740` — success on PostgreSQL 17.11 after adding coordinated-list and plural-fee coverage.
 - Candidate migration applied successfully on PostgreSQL 17.11.
-- 26 fee-negation cases passed.
+- 34 fee-negation cases passed, including 8 additional cases for coordinated lists, mixed negated/positive clauses, and plural forms.
 - 3 unchanged-signal contract checks passed.
 - The original Rev240 QA case passed with the corrected expected fee signal.
 - 4 ACL checks passed (anon, authenticated, service_role denied; postgres retains execution).
 - The source-derived rollback applied successfully; the rollback smoke test reproduced the original fee false-positive and confirmed API-role ACLs remain restricted.
-- Both candidate and rollback test notices were PASS.
+- Both candidate and rollback test notices were PASS in the expanded run.
 
 A source-derived rollback was added:
 `sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql`.
