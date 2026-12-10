@@ -6,7 +6,7 @@
 -- inspect these limited definitions locally and redact literal secrets before sharing.
 --
 -- Safe invocation:
---   psql -X -v ON_ERROR_STOP=1 -f this_file.sql > sjm_ops_readonly_snapshot.json
+--   psql -X -qAt -v ON_ERROR_STOP=1 -f this_file.sql > sjm_ops_readonly_snapshot.json
 -- The transaction is explicitly READ ONLY and is committed at the end.
 BEGIN TRANSACTION READ ONLY;
 SET LOCAL statement_timeout = '15s';

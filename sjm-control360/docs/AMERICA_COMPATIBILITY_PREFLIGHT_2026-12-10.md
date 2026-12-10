@@ -55,7 +55,7 @@ The synthetic baseline includes one `SECURITY DEFINER` selector and one `SECURIT
 
 ## Latest targeted run
 
-- CI run: [48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568994398)
+- CI run: [48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569739744)
 - Result: **24 assertions passed; 0 failed.**
 - The expected fail-closed SQL exception in the PUBLIC/INVOKER simulation is captured as a passing assertion; it is not a CI failure.
 - Disposable database and all synthetic roles were dropped.
@@ -83,7 +83,7 @@ Run it through an approved read-only connection using the actual effective servi
 Example from the repository root:
 
 ```bash
-psql -X -v ON_ERROR_STOP=1 -f sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql > sjm_ops_readonly_snapshot.json
+psql -X -qAt -v ON_ERROR_STOP=1 -f sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql > sjm_ops_readonly_snapshot.json
 ```
 
 The script has been exercised against a disposable synthetic PostgreSQL 16 schema. It has not been run against Supabase or the live service.

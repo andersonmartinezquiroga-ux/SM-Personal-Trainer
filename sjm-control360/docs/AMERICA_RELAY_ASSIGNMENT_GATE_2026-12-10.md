@@ -51,7 +51,7 @@ This is a local logic harness, not a live PostgreSQL integration test. No Supaba
 
 ## PostgreSQL 16 compatibility rehearsal
 
-The targeted isolated CI rehearsal completed with **24 assertions passed and 0 failed**: [run 48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568994398). It includes mixed SECURITY DEFINER/INVOKER selectors, restricted helper ACLs, fail-closed handling for PUBLIC-callable INVOKER selectors, runtime invocation, no default America activation, technical-note independence, pause precedence, and synthetic rollback.
+The targeted isolated CI rehearsal completed with **24 assertions passed and 0 failed**: [run 48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569739744). It includes mixed SECURITY DEFINER/INVOKER selectors, restricted helper ACLs, fail-closed handling for PUBLIC-callable INVOKER selectors, runtime invocation, no default America activation, technical-note independence, pause precedence, and synthetic rollback.
 
 This remains synthetic evidence only. The live `sjm_ops` schema and effective service/migration roles still require approved read-only snapshots before any production compatibility claim or deployment.
 

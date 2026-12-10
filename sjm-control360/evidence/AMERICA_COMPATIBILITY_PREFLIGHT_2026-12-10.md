@@ -1,12 +1,12 @@
 # America relay assignment — compatibility preflight evidence
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Test commit:** `d979f2b2c318d7c314be4c08b85b2427b5dd18d1`  
+**Test commit:** `2a957598c32f2e7d6c5d83101913738156677b25`  
 **Candidate migration SHA-256:** `965a9d3721966fa0536f281aba39a32929952ed39119f7aa3b1cbfe2fae20943`
 
 ## Isolated PostgreSQL 16 result
 
-- CI run: [48568994398](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568994398)
+- CI run: [48569739744](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48569739744)
 - Result: **24 assertions passed; 0 failed.**
 - Disposable PostgreSQL database and all synthetic NOLOGIN roles were dropped after the run.
 - The live service and Supabase production were not contacted.
