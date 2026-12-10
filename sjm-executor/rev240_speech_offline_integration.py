@@ -4,10 +4,35 @@ Offline integration only. It does not authorize the owner, touch consent, submit
 contact YPAI, or persist outside SQLite :memory:. The synthetic portal evidence
 builder is reused unchanged from Chat 10's pinned test module.
 """
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
+
+import speech_preattempt_lab as preattempt_lab
+from speech_preattempt_lab import (
+    SpeechPreattemptHarness,
+    FIXTURE_ID as PREATTEMPT_FIXTURE_ID,
+    FIXTURE_SHA256 as PREATTEMPT_FIXTURE_SHA256,
+    CASE_KEY as PREATTEMPT_CASE_KEY,
+    APPLICATION_URL as PREATTEMPT_APPLICATION_URL,
+    CLAIM_ID as PREATTEMPT_CLAIM_ID,
+)
+import test_speech_receipt_restart as restart_lab
+
+
+def _deny_network_audit(event, args):
+    if event.startswith("socket."):
+        raise AssertionError("network_forbidden_in_REV240_offline_integration")
+
+
+sys.addaudithook(_deny_network_audit)
 
 # applicant.py is imported by the pinned Chat 7 validator. Its browser API is
 # deliberately stubbed: this integration must never start Playwright.
@@ -339,6 +364,206 @@ class Rev240SpeechOfflineIntegrationTests(unittest.TestCase):
         self.assertEqual(result["sqlite_rejection"]["counts_after_rejection"]["audits"], 0)
         self.assertEqual(result["side_effects"]["external_requests"], 0)
         self.assertEqual(result["side_effects"]["deployments"], 0)
+
+    def test_shared_case_real_preattempt_gate_to_two_process_sqlite_recovery(self):
+        # Verify that this runner materialized the exact new deliveries, not
+        # similarly named files from the integration branch.
+        def git_blob(path):
+            raw = Path(path).read_bytes()
+            header = b"blob " + str(len(raw)).encode() + b"\\0"
+            return hashlib.sha1(header + raw).hexdigest()
+
+        self.assertEqual(
+            git_blob(preattempt_lab.__file__),
+            "c885b02065e53ba306890e103cff914a12676da2",
+        )
+        self.assertEqual(
+            git_blob(restart_lab.__file__),
+            "1ca3b17bf5fe9eee8a84200c695c2c299e7e6191",
+        )
+        restart_lab.verify_inputs()
+
+        fixture = load_shared_speech_fixture()
+        self.assertEqual(shared_speech_fixture_digest(), FIXTURE_SHA256)
+        self.assertEqual(fixture["fixture_id"], PREATTEMPT_FIXTURE_ID)
+        self.assertEqual(fixture["fixture_sha256"] if "fixture_sha256" in fixture else FIXTURE_SHA256,
+                         PREATTEMPT_FIXTURE_SHA256)
+        self.assertEqual(fixture["case_key"], PREATTEMPT_CASE_KEY)
+        self.assertEqual(fixture["application_url"], PREATTEMPT_APPLICATION_URL)
+        self.assertEqual(fixture["fixture_mode"], "synthetic_offline_only")
+        self.assertIs(fixture["network_access"], False)
+        self.assertIs(fixture["submit_allowed"], False)
+        self.assertEqual(restart_lab.IDENTITY["fixture_id"], PREATTEMPT_FIXTURE_ID)
+        self.assertEqual(restart_lab.IDENTITY["fixture_sha256"], PREATTEMPT_FIXTURE_SHA256)
+        self.assertEqual(restart_lab.IDENTITY["case_key"], PREATTEMPT_CASE_KEY)
+        self.assertEqual(restart_lab.IDENTITY["application_url"], PREATTEMPT_APPLICATION_URL)
+        self.assertEqual(restart_lab.IDENTITY["claim_id"], PREATTEMPT_CLAIM_ID)
+        self.assertEqual(PREATTEMPT_FIXTURE_ID, FIXTURE_ID)
+        self.assertEqual(PREATTEMPT_FIXTURE_SHA256, FIXTURE_SHA256)
+        self.assertEqual(PREATTEMPT_CASE_KEY, CASE)
+        self.assertEqual(PREATTEMPT_APPLICATION_URL, URL)
+        self.assertEqual(PREATTEMPT_CLAIM_ID, CLAIM)
+
+        handoff = prepare_ypai_speech_authorization_handoff(
+            fixture_id=FIXTURE_ID,
+            case_key=CASE,
+            application_url=URL,
+            fields=fixture["form_fields"],
+            consent_touched=False,
+            submit_clicked=False,
+            submitted=False,
+        )
+        now = "2026-12-10T05:15:00+00:00"
+        authorization = {
+            "fixture_id": PREATTEMPT_FIXTURE_ID,
+            "fixture_sha256": PREATTEMPT_FIXTURE_SHA256,
+            "case_key": PREATTEMPT_CASE_KEY,
+            "application_url": PREATTEMPT_APPLICATION_URL,
+            "claim_id": PREATTEMPT_CLAIM_ID,
+            "authorization_source": "synthetic_test_only",
+            "decision": "authorized_for_simulation_only",
+            "scopes": ["terms_or_privacy"],
+            "owner_authorized": False,
+            "zero_cost_verified": True,
+            "issued_at": "2026-12-10T05:10:00+00:00",
+            "expires_at": "2026-12-10T05:20:00+00:00",
+        }
+
+        harness = SpeechPreattemptHarness()
+        with tempfile.TemporaryDirectory(prefix="rev240-speech-") as directory:
+            db_path = Path(directory) / "speech.sqlite"
+            simulator_calls = []
+
+            def invoke_synthetic_simulator():
+                simulator_calls.append("synthetic_receipt_simulator")
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        str(restart_lab.__file__),
+                        "write",
+                        str(db_path),
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                return json.loads(completed.stdout)
+
+            # Negative path: call the real Chat 9 preattempt harness with no
+            # authorization. The simulator subprocess must not be invoked and
+            # no SQLite database or receipt may be created.
+            denied = harness.run(
+                handoff, None, claim_id=PREATTEMPT_CLAIM_ID, now=now
+            )
+            self.assertEqual(denied["reason"], "authorization_missing")
+            self.assertEqual(denied["decision"], "deny")
+            self.assertEqual(denied["status"], "blocked")
+            self.assertIs(denied["attempt_boundary_reached"], False)
+            self.assertIs(denied["claim_recorded_before_attempt"], False)
+            self.assertIs(denied["owner_authorized"], False)
+            self.assertIs(denied["consent_touched"], False)
+            self.assertEqual(denied["receipt_writes"], 0)
+            self.assertEqual(harness.synthetic_marker_count, 0)
+            self.assertEqual(simulator_calls, [])
+            self.assertFalse(db_path.exists(), "missing authorization created a SQLite file")
+
+            # Positive path: the same harness instance validates the exact,
+            # time-bounded synthetic authorization before the simulator starts.
+            allowed = harness.run(
+                handoff,
+                authorization,
+                claim_id=PREATTEMPT_CLAIM_ID,
+                now=now,
+            )
+            self.assertEqual(allowed["reason"], "synthetic_authorization_valid")
+            self.assertEqual(allowed["decision"], "allow_synthetic_attempt")
+            self.assertEqual(allowed["status"], "synthetic_attempt_boundary_reached")
+            self.assertIs(allowed["attempt_boundary_reached"], True)
+            self.assertIs(allowed["claim_recorded_before_attempt"], True)
+            self.assertIs(allowed["owner_authorized"], False)
+            self.assertIs(allowed["consent_touched"], False)
+            self.assertEqual(allowed["reservation_mode"], "in_memory_only")
+            self.assertEqual(harness.synthetic_marker_count, 1)
+
+            # Only the real preattempt control's positive result reaches the
+            # existing Chat 10 synthetic writer process.
+            first = invoke_synthetic_simulator()
+            self.assertEqual(simulator_calls, ["synthetic_receipt_simulator"])
+            self.assertEqual(first["phase"], "write")
+            self.assertTrue(first["first_write"])
+            self.assertEqual(first["counts"], restart_lab.COUNTS)
+            self.assertEqual(first["rows"]["reservations"]["state"], "receipt_verified")
+            self.assertEqual(
+                first["rows"]["official_receipts"]["receipt_origin"],
+                "synthetic_fixture",
+            )
+            self.assertEqual(
+                first["rows"]["official_receipts"]["employer_reference"],
+                "SPEECH-SYNTH-REF-001",
+            )
+            self.assertEqual(first["rows"]["receipt_audit"]["event"], "official_receipt_recorded")
+            self.assertTrue(db_path.is_file())
+            self.assertGreater(db_path.stat().st_size, 4096)
+
+            # The writer process has exited. A second independent process opens
+            # the same file, reads the committed receipt and must reject a new
+            # reservation for this exact UUID/case/URL without changing bytes.
+            before_recovery = db_path.read_bytes()
+            recovered_process = subprocess.run(
+                [
+                    sys.executable,
+                    str(restart_lab.__file__),
+                    "recover",
+                    str(db_path),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            second = json.loads(recovered_process.stdout)
+            after_recovery = db_path.read_bytes()
+
+            self.assertNotEqual(first["pid"], second["pid"])
+            self.assertNotEqual(first["pid"], os.getpid())
+            self.assertNotEqual(second["pid"], os.getpid())
+            self.assertEqual(second["phase"], "recover")
+            self.assertEqual(second["rows"], first["rows"])
+            self.assertEqual(second["counts"], restart_lab.COUNTS)
+            self.assertEqual(
+                second["same_reservation_blocked"],
+                "persisted_receipt_blocks_new_reservation",
+            )
+            self.assertEqual(
+                second["changed_timestamp_blocked"],
+                "reservation_replay_mismatch",
+            )
+            self.assertTrue(second["identical_receipt_readback_only"])
+            self.assertTrue(second["contradictory_receipt_blocked"])
+            self.assertEqual(before_recovery, after_recovery)
+            self.assertEqual(
+                second["rows"]["official_receipts"]["receipt_origin"],
+                "synthetic_fixture",
+            )
+            self.assertEqual(
+                second["rows"]["official_receipts"]["claim_id"],
+                PREATTEMPT_CLAIM_ID,
+            )
+            self.assertEqual(
+                second["rows"]["official_receipts"]["case_key"],
+                PREATTEMPT_CASE_KEY,
+            )
+            self.assertEqual(
+                second["rows"]["official_receipts"]["application_url"],
+                PREATTEMPT_APPLICATION_URL,
+            )
+            self.assertEqual(simulator_calls, ["synthetic_receipt_simulator"])
+
+        # TemporaryDirectory removed the same SQLite file after both processes
+        # completed. No persistent data, owner information or portal was used.
+        self.assertFalse(db_path.exists())
+        self.assertEqual(harness.synthetic_marker_count, 1)
 
 
 if __name__ == "__main__":
