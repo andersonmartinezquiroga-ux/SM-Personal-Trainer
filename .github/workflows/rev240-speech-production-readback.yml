@@ -1,0 +1,29 @@
+name: REV240 Chat 8 Speech production receipt readback boundary
+
+on:
+  push:
+    branches:
+      - rev240-chat8-persisted-followup-consumer
+    paths:
+      - sjm-executor/diagnostics/speech_production_receipt_readback.py
+      - sjm-executor/diagnostics/test_speech_production_receipt_readback.py
+      - .github/workflows/rev240-speech-production-readback.yml
+
+permissions:
+  contents: read
+
+jobs:
+  readback-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run production Speech receipt readback tests
+        working-directory: sjm-executor/diagnostics
+        run: python -m unittest -v test_speech_production_receipt_readback
+      - name: Compile production readback validator
+        working-directory: sjm-executor/diagnostics
+        run: python -m py_compile speech_production_receipt_readback.py
