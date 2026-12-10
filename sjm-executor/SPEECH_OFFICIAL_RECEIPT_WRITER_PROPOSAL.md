@@ -76,3 +76,24 @@ The response explicitly leaves `production_followup_allowed=false`. A stored rec
 This branch is isolated from `main` and from the active Supabase project. CI uses a disposable PostgreSQL 16 service with synthetic data. No production migration, Edge Function deployment, Render deployment, permission change, claim reservation, portal request, Gmail read, application submission or PR merge was performed.
 
 The existing Motion writer and Motion-only evidence table are unchanged. Do not apply this proposal until a separate operator performs a fresh metadata-only compatibility review and receives explicit authorization for the database and Edge Function changes.
+
+
+## CI acceptance evidence — 2026-12-10
+
+Latest isolated workflow:
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48675730864
+- Writer branch commit: `3cf0f0dd6f7ea994883aa09c7389acff89dabbb3`
+- Chat 8 readback validator pinned at: `e557c76df4a9bf29ea24a2903daaf0453834e7d9`
+- PostgreSQL: disposable PostgreSQL 16
+- 14 offline adapter/bridge tests passed.
+- 15 PostgreSQL transaction, duplicate, rollback, readback and ACL tests passed.
+- The writer-to-Chat-8 step passed 17 tests: the 15 PostgreSQL regressions were rerun in that command together with 2 real PostgreSQL writer-response → Chat 8 validator boundary tests.
+- Python compilation passed.
+
+The cross-boundary tests call the actual proposal RPC in ephemeral PostgreSQL, take its persisted readback response, and pass that exact response into Chat 8's production Speech readback validator. The validator accepts the exact record but keeps `production_followup_allowed=false` because Gmail sender identity is not authenticated by the current connector.
+
+The two earlier CI failures were test-only defects: a UUID object was compared with its text representation, and an all-numeric UUID fixture could not test uppercase canonicalization. Both assertions/fixtures were corrected; the latest run is green.
+
+## Remaining implementation boundary
+
+The sealed capture/store module and Edge Function source are not yet wired into the current production executor route. The current Motion executor remains unchanged. The SQL file is still a proposal and the Edge Function source is still undeployed. No live reservation, application attempt or receipt write is possible through this branch alone.
