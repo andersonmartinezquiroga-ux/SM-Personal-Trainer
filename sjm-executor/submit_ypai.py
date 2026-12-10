@@ -225,7 +225,7 @@ def visible_role_receipt_evidence(page, opening):
             "marker": heading_text,
             "message": message_text,
             "employer_reference": reference,
-            "receipt_text": "\\n".join(proof_lines),
+            "receipt_text": "\n".join(proof_lines),
         }
     except Exception:
         return {"visible": False, "employer_reference": None, "receipt_text": ""}
