@@ -12,6 +12,34 @@ CREATE UNIQUE INDEX IF NOT EXISTS official_application_receipts_v1_site_referenc
   ON sjm_ops.official_application_receipts_v1 (employer_reference)
   WHERE receipt_origin = 'site_confirmation' AND employer_reference IS NOT NULL;
 
+-- Site-confirmation summary rows are immutable after the writer commits them.
+-- Verified employer-email receipts retain their existing lifecycle.
+CREATE OR REPLACE FUNCTION sjm_ops.reject_site_receipt_mutation_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path TO ''
+AS $fn$
+BEGIN
+  IF OLD.receipt_origin = 'site_confirmation' THEN
+    RAISE EXCEPTION 'site_confirmation_receipt_is_append_only';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION sjm_ops.reject_site_receipt_mutation_v1()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS official_site_receipt_immutable_v1
+  ON sjm_ops.official_application_receipts_v1;
+CREATE TRIGGER official_site_receipt_immutable_v1
+  BEFORE UPDATE OR DELETE ON sjm_ops.official_application_receipts_v1
+  FOR EACH ROW EXECUTE FUNCTION sjm_ops.reject_site_receipt_mutation_v1();
+
 CREATE TABLE IF NOT EXISTS sjm_ops.official_application_receipt_evidence_v1 (
   claim_id uuid PRIMARY KEY,
   case_key text NOT NULL,
