@@ -53,6 +53,8 @@ The server wrapper must pin the case key and URL itself, validate the digest sha
   "read_only": true,
   "reservation_performed": false,
   "external_submission": false,
+  "claim_allowed": false,
+  "submit_allowed": false,
   "readiness": {
     "case_key": "radar3:employment:ypai-conversational-speech-contributor-co-20261125",
     "official_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
@@ -110,8 +112,21 @@ The digest must be supplied by the authenticated owner-review path. The module i
 
 The isolated CI now starts a fresh PostgreSQL 17 service, creates synthetic roles and a mock Speech readiness core, then executes the proposal SQL only inside that disposable database. It verifies the Vault-secret check, valid/invalid identity handling, service_role-only bridge access, no direct service_role access to the private core, SECURITY DEFINER/INVOKER modes, and that the Python validator accepts only the read-only envelope. No production Supabase connection or credentials are used. The mock core does not prove the live Speech core's data readiness; it verifies the wrapper/ACL contract against PostgreSQL.
 
+
+## Read-only live gate snapshot
+
+A separate read-only count query against the exact production Speech case found:
+- current verified free-participation/no-upfront-fee proof: 1;
+- current conflicting or incomplete fee proofs: 0;
+- owner-review rows: 0;
+- fresh complete owner reviews: 0;
+- fresh verified final-form preflights: 0;
+- fresh unconsumed case-specific consent approvals: 0.
+
+This is why the client adapter remains unconnected and why the live readiness result must not be described as approved. No applicant identity digest or raw personal fields were retrieved in this count query. The owner-review, authenticated final-form review, and two required consent records remain genuine blockers.
+
 ## Verification scope
 
-`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, and explicit false claim/submit permission flags. `test_speech_readiness_client.py` tests the one-shot adapter with a fake RPC callable and no network. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI executes the proposal SQL against a disposable PostgreSQL 17 database with a synthetic Vault table and mock readiness core. It does **not** execute the production Supabase core, access production Vault, or prove live-case readiness.
+`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, and explicit false claim/submit permission flags. `test_speech_readiness_client.py` tests the one-shot adapter and supabase-py adapter with fake clients and no network, including exact RPC allowlisting, one-call behavior, and fail-closed errors. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI executes the proposal SQL against a disposable PostgreSQL 17 database with a synthetic Vault table and mock readiness core. It does **not** execute the production Supabase core, access production Vault, or prove live-case readiness.
 
 No Supabase changes, grants, allowlist changes, receipt-writer changes, browser/portal requests, submissions, or deployments are part of this design.
