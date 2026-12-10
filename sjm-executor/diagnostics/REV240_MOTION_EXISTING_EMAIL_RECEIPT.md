@@ -1,0 +1,88 @@
+# REV240 — Existing Motion employer-email receipt
+
+**Working branch:** \`rev240-chat8-persisted-followup-consumer\`  
+**Adapter:** \`sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py\`  
+**Tests:** \`sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py\`  
+**CI run:** https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862  
+**Disposition:** EXISTING_EMAIL_RECEIPT_BOUND / SYNTHETIC_DKIM_TESTS_PASS / NO_EMPLOYER_REPLY_FOUND / NO_PRODUCTION_WRITES
+
+## Corrected finding: Gmail can return raw MIME
+
+The earlier statement that the Gmail connector could not provide message-bound raw evidence was too broad. The connected Gmail \`read_email\` action supports \`include_raw_mime=true\`, returning both the RFC822 MIME source and Gmail's raw base64url payload. The two raw representations are bound to the requested Gmail message ID.
+
+The call must not combine \`include_raw_mime=true\` with \`reply_detail=true\`; Gmail rejects that combination. The successful read used raw MIME only.
+
+The adapter does not trust a From header, a caller-supplied \`verified=true\`, or an Authentication-Results header by itself. RFC 8601 warns that Authentication-Results can be forged unless the receiving mail system's trust boundary is established. The adapter therefore requires:
+- an injected authenticated Gmail API reader that fetches the exact message ID again with raw MIME enabled;
+- matching Gmail message ID, thread ID, and internal received timestamp;
+- exact raw MIME/base64url byte equality;
+- exact YPAI sender, role-specific subject and body confirmation;
+- one unambiguous UUID reference in the receipt body;
+- a single \`Authentication-Results: mx.google.com\` corroborating DKIM and DMARC pass;
+- an independent cryptographic DKIM verification of the first signature, requiring \`d=ypai.ai\`, \`s=resend\`, and a signed From header.
+
+The raw body and MIME are used only in memory. The returned result contains SHA-256 digests and the extracted reference, never the body, MIME, one-time sign-in link, or sign-in code.
+
+## Actual active case — read-only findings
+
+A read-only query of the active \`sjm-control\` database found:
+
+- Case: \`radar:commercial:ingresos-ypai-motion-performer-co-20261124\`
+- Pipeline state: \`awaiting_response\`
+- Application URL: \`https://freelancer.ypai.ai/jobs/openings/motion-performer-co\`
+- Existing receipt origin: \`verified_employer_email\`
+- Existing Gmail message ID: \`1a219cfb4543ffeb\`
+- Existing receipt received timestamp: \`2026-11-26 21:42:51 UTC\`
+- Receipt row recorded: \`2026-12-02 21:07:00 UTC\`
+- No matching row exists in \`application_submission_claims_v1\`.
+- No matching event row exists in \`c360_radar_email_events_v1\`.
+
+The existing receipt row's \`employer_reference\` is a descriptive note rather than the exact reference string. The exact UUID is present in the original email body and is extracted by the adapter in memory; it is not copied into this report.
+
+The actual Gmail raw headers show:
+- \`From: noreply@ypai.ai\`
+- \`Authentication-Results: mx.google.com\`
+- Gmail-reported DKIM pass for \`ypai.ai\` using selector \`resend\`
+- Gmail-reported SPF pass for the \`send.ypai.ai\` return path
+- Gmail-reported DMARC pass aligned to \`ypai.ai\`
+
+This report records Google's displayed authentication results; the actual message's DKIM signature has not yet been independently re-verified by the new adapter in the live app. The CI tests independently verify generated DKIM signatures using a synthetic RSA key and a test DNS resolver. Live verification requires the authenticated Gmail reader and live DNS lookup to be wired into the executor.
+
+The receipt email also contains a one-time sign-in link and code. Neither was opened, used, copied into the repository, or stored by this work.
+
+## Reply search
+
+A read-only Gmail search for messages from \`ypai.ai\` after the receipt date returned only the original application-received email. The separate support follow-up thread asking about paid hours, retakes, home recording, equipment and consent contains one sent message and no reply.
+
+Therefore the current state remains **application received; awaiting employer response**. Receipt is not selection or a paid-work offer.
+
+## Why this is separate from the PostgreSQL site writer
+
+The Chat 10 PostgreSQL writer is for a new \`site_confirmation\` receipt tied to an existing reserved submission claim. The active Motion case already has a \`verified_employer_email\` receipt and no reserved claim row. Do not create a claim or submit again merely to make the site writer accept this case.
+
+The new email-receipt adapter is read-only and consumes the existing receipt origin. It does not write a second receipt, create an audit row, change the pipeline, or enable production follow-up.
+
+## CI evidence
+
+The latest workflow checks out the exact Chat 10 PostgreSQL writer commit \`464316338e5436c22fb58ea7a1813b3dda152ab3\`, starts an ephemeral PostgreSQL 16 service, and runs both independent banks:
+
+- Site-writer PostgreSQL → Chat 8 consumer: **27 tests passed**.
+- Existing employer-email receipt adapter: **15 tests passed**.
+- Total: **42 tests passed**.
+
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862
+
+The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
+
+## Production boundary / next requirement
+
+The adapter is not deployed or connected to a production Gmail OAuth reader. Its injected \`read_message\` function must be backed by the authenticated Gmail API and must retrieve the exact message ID with \`include_raw_mime=true\`. It must not use a cached search result or an untrusted caller-supplied identity.
+
+Before production follow-up:
+1. Wire the authenticated Gmail API reader into the existing worker without exposing OAuth tokens.
+2. Run independent DKIM verification against the actual receipt message using live DNS.
+3. Read any later YPAI reply by its exact Gmail message ID and verify its own DKIM identity, timestamp, and newly authored content.
+4. Match any reply to the extracted original employer reference.
+5. Keep the case in \`awaiting_response\` until a genuine employer reply changes the state.
+
+No Gmail message was sent, no one-time link was opened, no portal was accessed, no application was resubmitted, no production database was written, no deployment was made, and no permissions or schedules were changed.
