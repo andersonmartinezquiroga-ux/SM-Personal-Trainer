@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 522; deployed DB migration base: 20261210143000 (radar_preparation_owner_read_rpc_rev240).
+-- Base checkpoint: latest shared revision 533; deployed DB migration base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
@@ -16,12 +16,16 @@ DECLARE
   v_authorizes boolean;
   v_browser_job_id bigint;
   v_original_browser_summary jsonb;
+  v_preparation_view_before text;
+  v_sync_function_before text;
   v_owner_rpc_before text;
   v_owner_rpc_anon_before boolean;
   v_owner_rpc_authenticated_before boolean;
   v_owner_rpc_service_before boolean;
   v_fn text;
 BEGIN
+  v_preparation_view_before := pg_get_viewdef('sjm_ops.radar_mundial_preparation_packet_v1'::regclass,true);
+  v_sync_function_before := pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure);
   v_owner_rpc_before := pg_get_functiondef('public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure);
   v_owner_rpc_anon_before := has_function_privilege('anon','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE');
   v_owner_rpc_authenticated_before := has_function_privilege('authenticated','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE');
@@ -410,6 +414,16 @@ END $function$function_ddl$;
       LEFT JOIN outputs o ON o.name=v.column_name
       WHERE o.name IS NULL OR lower(v.type_name)<>lower(o.type_name)
     ) THEN RAISE EXCEPTION 'owner_page_rpc_view_column_contract_mismatch'; END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='sjm_ops' AND table_name='radar_mundial_preparation_packet_v1'
+        AND column_name='resume_required' AND data_type='boolean'
+    ) THEN RAISE EXCEPTION 'resume_requirement_column_missing_after_latest_migration'; END IF;
+    IF position('resume_required' in pg_get_viewdef('sjm_ops.radar_mundial_preparation_packet_v1'::regclass,true))=0
+       OR position('k.resume_required' in pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure))=0
+       OR position('coalesce(k.resume_required,r.cv_required)' in pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure))=0 THEN
+      RAISE EXCEPTION 'resume_requirement_contract_not_preserved';
+    END IF;
 
     SELECT c.evidence,c.due_at,p.stage,h.form_for_preparation,h.case_approval,
            r.browser_job_id,j.response_summary
@@ -496,6 +510,10 @@ END $function$function_ddl$;
     RAISE SQLSTATE 'ZX001';
   EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
   END;
+  IF pg_get_viewdef('sjm_ops.radar_mundial_preparation_packet_v1'::regclass,true)
+     IS DISTINCT FROM v_preparation_view_before THEN RAISE EXCEPTION 'preparation_view_not_restored_after_rollback'; END IF;
+  IF pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure)
+     IS DISTINCT FROM v_sync_function_before THEN RAISE EXCEPTION 'sync_function_not_restored_after_rollback'; END IF;
   IF pg_get_functiondef('public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure)
      IS DISTINCT FROM v_owner_rpc_before THEN RAISE EXCEPTION 'owner_page_rpc_not_restored_after_rollback'; END IF;
   IF has_function_privilege('anon','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_anon_before
