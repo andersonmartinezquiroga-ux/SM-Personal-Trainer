@@ -291,10 +291,24 @@ BEGIN
   WHERE a.attnum IS NULL
      OR pg_catalog.format_type(a.atttypid, a.atttypmod) <> e.expected_type
      OR (e.must_allow_null AND a.attnotnull IS TRUE)
+     OR (e.column_name = 'recorded_at' AND a.attnotnull IS NOT TRUE)
      OR (e.must_have_default AND d.oid IS NULL);
 
   IF v_bad_receipt_summary_columns <> 0 THEN
     RAISE EXCEPTION 'receipt_writer_incompatible_summary_table_nullability_or_default';
+  END IF;
+
+  -- Reservation timestamps are security-relevant: a NULL claimed_at
+  -- would make the "attempt happened after reservation" comparison UNKNOWN.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute a
+    WHERE a.attrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+      AND a.attname = 'claimed_at'
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.attnotnull IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'receipt_writer_claimed_at_must_be_not_null';
   END IF;
 
   -- The writer changes the reservation to receipt_verified and inserts a
