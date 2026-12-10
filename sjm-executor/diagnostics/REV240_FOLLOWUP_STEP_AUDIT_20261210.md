@@ -109,6 +109,12 @@ An isolated local static audit of the exact inspected function predicates and sc
 
 These are source/contract assertions only. They do not execute the PL/pgSQL functions or claim a successful reply-to-receipt link.
 
+## Branch-isolation verification
+
+At the start of this round, the approved Chat 8 branch head was `f7dea3f80d7776d27616b28c69a8872aacbf545d`; it remained unchanged. The new audit was committed only to `rev240-chat8-followup-audit-02-15`.
+
+During final verification, GitHub reported that `main` had advanced from the previously observed `cef655eba1cbf6a4bcdbc682be358fe9af580b0f` to `95948231ba61b1d25d472d9a15697754488faa3c` via `github-actions[bot]`, with one commit updating only `sjm-control360/ESTADO.md` and `sjm-control360/public_results.json`. This round made no write to `main` or to any pre-existing Chat 7/9/10 branch.
+
 ## Test limitation and disposition
 
 No local PostgreSQL server/runtime (`psql`, `postgres`, `initdb`, or Docker) was available for an isolated execution of the actual PL/pgSQL functions. No production function was called as a substitute. Consequently, this is a read-only source/schema contract audit, **not** a runtime test of the Block 4 binder.
