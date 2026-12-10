@@ -28,6 +28,10 @@ BEGIN
         ('language_written_spoken', 'global_remote', 'Remote coach', 'Excellent written and spoken English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_proficient_in_english', 'global_remote', 'Remote coach', 'Proficient in English at a professional level.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_upper_intermediate', 'global_remote', 'Remote coach', 'Upper-intermediate English required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_fluent_english_optional', 'global_remote', 'Remote coach', 'Fluent in English is a plus, but not required.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_professional_english_preferred', 'global_remote', 'Remote coach', 'Professional working proficiency in English is preferred, not mandatory.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_no_english_required', 'global_remote', 'Spanish contributor', 'No English required; Spanish only.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_required_after_optional', 'global_remote', 'Remote coach', 'Fluent in English is a plus, but professional working proficiency in English is required for meetings.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_communication_duty', 'global_remote', 'Spanish linguist', 'Native-level fluency in Spanish is required. Communicate effectively and respond promptly in English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_working_language', 'global_remote', 'Remote coach', 'English is the working language for this project.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_spanish_not_english_required', 'global_remote', 'Spanish trainer', 'English is not required; Spanish is preferred.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
@@ -81,6 +85,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 37 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 41 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
