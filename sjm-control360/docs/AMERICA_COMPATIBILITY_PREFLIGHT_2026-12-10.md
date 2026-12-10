@@ -115,3 +115,33 @@ The three failed assertions are intentional stop signals, not a CI infrastructur
 3. the synthetic runtime role then failed with SQLSTATE `42501` (`permission denied for table mando18_avances`).
 
 **Decision:** the behavioral ordering and synthetic rollback are demonstrated, but the candidate fails the no-access-widening / role-compatibility gate. Do not deploy or add an active assignment. The live schema/role snapshot remains required to decide the precise safe correction.
+
+
+## Next step — exact read-only service snapshot (prepared, not executed)
+
+A read-only catalog snapshot script is now provided at:
+
+`sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql`
+
+It opens a `READ ONLY` transaction and returns one JSON document containing:
+- `sjm_ops` schema owner and expanded schema ACL;
+- relations, columns, constraints, indexes, triggers and RLS policies;
+- all function/procedure definitions in `sjm_ops`, owners, `prosecdef`, configuration and expanded ACLs;
+- schema-specific and global default privileges for the schema owner, session user and current user;
+- effective session/current role context and current-user role memberships;
+- effective schema and relation privileges;
+- catalog dependencies recorded for the two selector functions.
+
+**How the service owner should run it:** use an approved read-only connection that assumes the same effective role as the deployed service. A SQL-editor session running as an administrator is not a substitute for the runtime role's effective permissions. The script does not read passwords, API keys, tokens or `pg_authid`; it does include function source text, so inspect locally and redact any embedded literal secrets before sharing the output.
+
+Example from the repository root:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -f sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql > sjm_ops_readonly_snapshot.json
+```
+
+The script has not been run against Supabase or the live service. Its SQL is additionally exercised against a disposable synthetic PostgreSQL schema in the isolated CI rehearsal. The resulting snapshot is the required input for the next compatibility comparison; until it exists, the candidate remains blocked.
+
+## Corrected assertion count
+
+The previous targeted run contains **15 assertions: 12 passed and 3 intentionally failed security/role gates**. The 22 earlier PostgreSQL checks were not repeated.

@@ -21,6 +21,7 @@ from psycopg.rows import dict_row
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MIGRATION_REL = "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
 MIGRATION = ROOT / MIGRATION_REL
+SNAPSHOT_SQL = ROOT / "sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql"
 REPORT = ROOT / "sjm-control360/evidence/america-compatibility-preflight.json"
 DB = "sjm_america_compat_preflight"
 OWNER = "sjm_compat_owner"
@@ -232,6 +233,27 @@ try:
 
     conn = psycopg.connect(dbname=DB, autocommit=True, row_factory=dict_row)
     create_fixture()
+
+    # Validate the read-only service snapshot query against this disposable fixture.
+    snapshot_text = SNAPSHOT_SQL.read_text(encoding="utf-8")
+    query = snapshot_text.split("-- SNAPSHOT_QUERY_BEGIN", 1)[1].split("-- SNAPSHOT_QUERY_END", 1)[0].strip()
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        snapshot_row = conn.execute(query, prepare=False).fetchone()
+        snapshot_json = json.loads(snapshot_row["snapshot"])
+        read_only_state = conn.execute("SHOW transaction_read_only").fetchone()["transaction_read_only"]
+    check(
+        "read-only service snapshot query returns schema, selectors and role context",
+        snapshot_json["schema"]["name"] == "sjm_ops"
+        and len(snapshot_json["functions"]) >= 3
+        and len(snapshot_json["role_context"]) >= 1,
+        {"schema": snapshot_json["schema"]["name"], "functions": len(snapshot_json["functions"]), "roles": len(snapshot_json["role_context"])},
+    )
+    check(
+        "service snapshot executes in a read-only PostgreSQL transaction",
+        read_only_state == "on" and snapshot_json["capture"]["transaction_read_only"] == "on",
+        {"show_transaction_read_only": read_only_state, "captured": snapshot_json["capture"]["transaction_read_only"]},
+    )
 
     # Capture the exact pre-migration synthetic function definitions and ACLs.
     for sig in (
