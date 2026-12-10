@@ -9,6 +9,7 @@ on:
       - "sjm-public-radar/tests/rev240_chat4_fee_negation.sql"
       - "sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql"
       - "sjm-public-radar/tests/rev240_chat4_fee_negation_rollback.sql"
+      - "sjm-public-radar/tests/rev240_chat4_unknown_to_review_integration.sql"
       - ".github/workflows/rev240-chat4-fee-negation.yml"
 
 permissions:
@@ -46,6 +47,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/migrations/20261210_rev240_chat4_fee_negation_candidate.sql
       - name: Run fee-negation and contract regression tests
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_fee_negation.sql
+      - name: Run unknown-to-review triage and preparation integration contract
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/tests/rev240_chat4_unknown_to_review_integration.sql
       - name: Restore authoritative source function on ephemeral PostgreSQL only
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sjm-public-radar/rollbacks/20261210_rev240_chat4_fee_negation_restore.sql
       - name: Verify rollback and ACL preservation
