@@ -796,10 +796,42 @@ try:
       SELECT
         pg_catalog.has_schema_privilege('authenticated','sjm_ops','USAGE') AS auth_schema,
         pg_catalog.has_schema_privilege('anon','sjm_ops','USAGE') AS anon_schema,
-        pg_catalog.has_function_privilege('authenticated','sjm_ops.kairos_authorize_v1(text,smallint)','EXECUTE') AS auth_helper_exec,
-        pg_catalog.has_function_privilege('anon','public.sjm_kairos_alerts_read_v2(text)','EXECUTE') AS anon_rpc_exec,
-        pg_catalog.has_function_privilege('authenticated','public.sjm_kairos_alerts_read_v2(text)','EXECUTE') AS auth_rpc_exec,
-        pg_catalog.has_function_privilege('authenticated','sjm_ops.kairos_principal_capabilities_v1','SELECT') AS auth_table_select
+        EXISTS(
+          SELECT 1 FROM pg_catalog.pg_proc p
+          CROSS JOIN LATERAL pg_catalog.aclexplode(
+            COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+          ) a
+          WHERE p.oid='sjm_ops.kairos_authorize_v1(text,smallint)'::regprocedure
+            AND a.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')
+            AND a.privilege_type='EXECUTE'
+        ) AS auth_helper_exec,
+        EXISTS(
+          SELECT 1 FROM pg_catalog.pg_proc p
+          CROSS JOIN LATERAL pg_catalog.aclexplode(
+            COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+          ) a
+          WHERE p.oid='public.sjm_kairos_alerts_read_v2(text)'::regprocedure
+            AND a.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='anon')
+            AND a.privilege_type='EXECUTE'
+        ) AS anon_rpc_exec,
+        EXISTS(
+          SELECT 1 FROM pg_catalog.pg_proc p
+          CROSS JOIN LATERAL pg_catalog.aclexplode(
+            COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+          ) a
+          WHERE p.oid='public.sjm_kairos_alerts_read_v2(text)'::regprocedure
+            AND a.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')
+            AND a.privilege_type='EXECUTE'
+        ) AS auth_rpc_exec,
+        EXISTS(
+          SELECT 1 FROM pg_catalog.pg_class c
+          CROSS JOIN LATERAL pg_catalog.aclexplode(
+            COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))
+          ) a
+          WHERE c.oid='sjm_ops.kairos_principal_capabilities_v1'::regclass
+            AND a.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')
+            AND a.privilege_type='SELECT'
+        ) AS auth_table_select
     """).fetchone()
     check("private capability schema, helper and table are inaccessible directly",
           private_access_denied and acl["auth_schema"] is False and acl["anon_schema"] is False
