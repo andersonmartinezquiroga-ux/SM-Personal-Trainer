@@ -3,3 +3,8 @@
 # Do not disable JWT verification globally or for other functions.
 [functions.sjm_c360_official_receipt_writer_v1]
 verify_jwt = false
+
+# Speech receipt writer uses the same executor-token validation pattern,
+# scoped to this function only. Never disable JWT verification globally.
+[functions.sjm_c360_speech_official_receipt_writer_v1]
+verify_jwt = false
