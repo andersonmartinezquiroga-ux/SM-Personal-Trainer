@@ -2,6 +2,7 @@
 import unittest
 from applicant import checked_url,inspect,is_security_challenge_title,is_source_access_blocked_title,is_safe_readonly_asset,is_safe_public_ashby_query,lever_required_resume_visible,checked_browser_location
 import json
+import shutil
 from playwright.sync_api import sync_playwright
 from applicant import (
     run_ypai_speech_offline_diagnostic,
@@ -471,9 +472,6 @@ class SecurityTests(unittest.TestCase):
     def test_no_arbitrary_queries(self):
         with self.assertRaises(ValueError):
             checked_url("https://jobs.ashbyhq.com/other/path")
-if __name__=="__main__":unittest.main()
-
-
 class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
     URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
 
@@ -496,6 +494,14 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
       </script>
     </body></html>"""
 
+    def _launch_browser(self, playwright):
+        executable = shutil.which("chromium") or shutil.which("chromium-browser")
+        try:
+            return (playwright.chromium.launch(headless=True, executable_path=executable)
+                    if executable else playwright.chromium.launch(headless=True))
+        except Exception as exc:
+            self.skipTest("Chromium unavailable: " + type(exc).__name__)
+
     def _open_simulated_page(self, browser, html=None):
         context = browser.new_context()
         page = context.new_page()
@@ -504,12 +510,13 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
 
     def test_exact_ypai_form_without_country_stops_before_consent_or_submit(self):
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser)
             try:
                 result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
                 self.assertTrue(result["offline"])
-                self.assertEqual(page.url, self.URL)
+                self.assertEqual(result["form_url"], self.URL)
+                self.assertEqual(result["requests_blocked"], [])
                 self.assertEqual(result["required_fields"], ["name", "email", "consent"])
                 self.assertFalse(result["country_required"])
                 self.assertTrue(result["cv_optional"])
@@ -535,7 +542,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             });</script>"""
         )
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
                 result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
@@ -553,7 +560,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             '<input type="password" name="password" autocomplete="current-password">'
         )
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
                 result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
@@ -570,7 +577,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             "<title>Verify you are human</title>"
         )
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
                 result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
@@ -583,7 +590,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
 
     def test_rejects_wrong_url_and_required_schema(self):
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium")
+            browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser)
             try:
                 result = run_ypai_speech_offline_diagnostic(
@@ -601,3 +608,7 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
                 context.close()
                 browser.close()
 
+
+
+if __name__ == "__main__":
+    unittest.main()
