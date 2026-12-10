@@ -1,7 +1,7 @@
 -- Radar Mundial / Chat 5 — Rev. 240
 -- Source validity + official listing + browser/API form requirements in preparation.
 -- Reuses the deployed deadline reader and existing handoff/sync flow.
--- Review base: checkpoint 522 + deployed Supabase migration 20261210143000 (radar_preparation_owner_read_rpc_rev240). Generated from current PostgreSQL definitions; non-authoritative repository artifact. NOT DEPLOYED. No grants, data writes or sends.
+-- Review base: checkpoint 533 + deployed Supabase migration 20261210180219 (reconcile_public_form_resume_requirement_rev240). Generated from current PostgreSQL definitions; non-authoritative repository artifact. NOT DEPLOYED. No grants, data writes or sends.
 CREATE OR REPLACE VIEW sjm_ops.radar_mundial_source_preflight_v1
 WITH (security_invoker=true) AS
 WITH base AS (
