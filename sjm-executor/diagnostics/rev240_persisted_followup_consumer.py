@@ -169,10 +169,14 @@ def validate_persisted_receipt_readback(readback: Any) -> dict[str, Any]:
         "application_url": APPLICATION_URL,
         "role_label": ROLE_LABEL,
     }
-    for name, row in (("reservation", reservation), ("receipt", receipt), ("audit", audit)):
+    for name, row in (("reservation", reservation), ("receipt", receipt)):
         for key, expected in pinned.items():
             if row.get(key) != expected:
                 raise FollowupBlocked("writer_" + name + "_identity_mismatch_" + key)
+    # The writer's receipt_audit schema intentionally has no role_label column.
+    for key in ("fixture_id", "fixture_sha256", "claim_id", "case_key", "application_url"):
+        if audit.get(key) != pinned[key]:
+            raise FollowupBlocked("writer_audit_identity_mismatch_" + key)
 
     if reservation.get("state") != "receipt_verified":
         raise FollowupBlocked("writer_reservation_not_receipt_verified")
