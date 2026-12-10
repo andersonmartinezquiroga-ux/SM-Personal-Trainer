@@ -25,7 +25,7 @@ jobs:
       - name: Check out the existing Chat 10 writer at its pinned commit
         uses: actions/checkout@v4
         with:
-          ref: 6283cbd49407c80f1402def99062d43a395067a1
+          ref: ecdf549cfc490a85dc5088a343ad2a121df7ff13
           path: writer-source
           persist-credentials: false
       - uses: actions/setup-python@v5
