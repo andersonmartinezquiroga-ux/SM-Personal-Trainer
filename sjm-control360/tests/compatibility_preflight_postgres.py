@@ -24,6 +24,8 @@ MIGRATION_REL = "sjm-control360/sql/candidates/20261210_america_relay_assignment
 MIGRATION = ROOT / MIGRATION_REL
 ROLLBACK_REL = "sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql"
 ROLLBACK = ROOT / ROLLBACK_REL
+VERIFY_REL = "sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql"
+VERIFY_SQL = ROOT / VERIFY_REL
 SNAPSHOT_SQL = ROOT / "sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql"
 REPORT = ROOT / "sjm-control360/evidence/america-compatibility-preflight.json"
 DB = "sjm_america_compat_preflight"
@@ -397,10 +399,13 @@ ORDER BY a.fecha NULLS FIRST,o.route_priority,o.order_id
 try:
     check("candidate migration file exists", MIGRATION.is_file(), str(MIGRATION))
     check("audit-preserving rollback SQL exists", ROLLBACK.is_file(), str(ROLLBACK))
+    check("read-only post-application verification SQL exists", VERIFY_SQL.is_file(), str(VERIFY_SQL))
     migration_text = MIGRATION.read_text(encoding="utf-8")
     migration_sha = hashlib.sha256(migration_text.encode("utf-8")).hexdigest()
     rollback_text = ROLLBACK.read_text(encoding="utf-8")
     rollback_sha = hashlib.sha256(rollback_text.encode("utf-8")).hexdigest()
+    verify_text = VERIFY_SQL.read_text(encoding="utf-8")
+    verify_query = verify_text.split("-- VERIFY_QUERY_BEGIN", 1)[1].split("-- VERIFY_QUERY_END", 1)[0].strip()
 
     admin = psycopg.connect(dbname="postgres", autocommit=True)
     admin.execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")
@@ -616,6 +621,44 @@ try:
         "selector SECURITY mode preservation audit",
         selector_security_unchanged,
         {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
+    )
+
+    # Execute the exact operator-facing verification query in a read-only
+    # transaction against the synthetic post-migration database.
+    conn.execute(f"SET ROLE {OWNER}")
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        verify_row = conn.execute(verify_query, prepare=False).fetchone()
+        verify_read_only = conn.execute("SHOW transaction_read_only").fetchone()["transaction_read_only"]
+    conn.execute("RESET ROLE")
+    verify_report = json.loads(verify_row["jsonb_pretty"])
+    check(
+        "operator post-application verification SQL is read-only and reports the expected owner",
+        verify_read_only == "on"
+        and verify_report["transaction_read_only"] == "on"
+        and verify_report["current_user"] == OWNER
+        and verify_report["server_version"].startswith("17."),
+        {"read_only": verify_read_only, "current_user": verify_report["current_user"], "server_version": verify_report["server_version"]},
+    )
+    check(
+        "operator verification SQL confirms closed America, available Cierre and an empty assignment log",
+        verify_report["assignment_table"]["row_count"] == 0
+        and verify_report["assignment_table"]["rls_enabled"] is True
+        and verify_report["assignment_table"]["policy_count"] == 0
+        and verify_report["assignment_table"]["non_owner_grants"] == []
+        and verify_report["selector_row_counts"]["operational_america"] == 0
+        and verify_report["selector_row_counts"]["relay_america"] == 0
+        and verify_report["selector_row_counts"]["operational_cierre"] == 1
+        and verify_report["selector_row_counts"]["relay_cierre"] == 1,
+        {"assignment_table": verify_report["assignment_table"], "selector_row_counts": verify_report["selector_row_counts"]},
+    )
+    check(
+        "operator verification SQL confirms private helper/guard and available-order join",
+        all(x["owner"] == OWNER for x in verify_report["private_functions"])
+        and all(not x["public_execute"] for x in verify_report["private_functions"])
+        and all(x["calls_assignment_helper"] for x in verify_report["selectors"])
+        and all(x["preserves_available_order_join"] for x in verify_report["selectors"]),
+        {"private_functions": verify_report["private_functions"], "selectors": verify_report["selectors"]},
     )
 
     postgres_invocation = {"ok": False, "sqlstate": None, "message": None}
@@ -883,6 +926,8 @@ report = {
     "migration_sha256": hashlib.sha256(MIGRATION.read_bytes()).hexdigest() if MIGRATION.exists() else None,
     "rollback_path": ROLLBACK_REL,
     "rollback_sha256": hashlib.sha256(ROLLBACK.read_bytes()).hexdigest() if ROLLBACK.exists() else None,
+    "post_apply_verify_path": VERIFY_REL,
+    "post_apply_verify_sha256": hashlib.sha256(VERIFY_SQL.read_bytes()).hexdigest() if VERIFY_SQL.exists() else None,
     "candidate_selector_definition_md5": candidate_selector_md5,
     "ci_test_contacted_live_service": False,
     "supabase_production_modified": False,
