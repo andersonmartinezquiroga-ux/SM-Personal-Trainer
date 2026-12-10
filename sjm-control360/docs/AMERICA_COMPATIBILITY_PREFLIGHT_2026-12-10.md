@@ -148,3 +148,6 @@ The previous targeted run contains **15 assertions: 12 passed and 3 intentionall
 
 
 The read-only snapshot query was type-checked against PostgreSQL 16 during its first CI attempt; the run caught a catalog function argument type mismatch in the sequence/table ACL default selector. The candidate SQL now casts that object-kind selector explicitly to PostgreSQL's internal `"char"` type, and the isolated rehearsal is being rerun against this corrected revision.
+
+
+The snapshot SQL was validated in PostgreSQL 16 CI. The first attempts caught and corrected a SQL literal-quoting issue in the internal `"char"` cast used for the ACL default selector. The next isolated run verifies the corrected query and the existing behavior/rollback assertions together.
