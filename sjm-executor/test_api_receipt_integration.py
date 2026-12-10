@@ -23,6 +23,19 @@ class ApiReceiptIntegrationTests(unittest.TestCase):
         handler.reply = Mock(side_effect=lambda status, body: (status, body))
         return handler
 
+    @patch.dict(os.environ, {"SUBMISSION_TOKEN": "s" * 40}, clear=True)
+    def test_motion_live_route_is_disabled_by_default(self):
+        handler = self.make_handler()
+        with patch(
+            "api_v2.approved_case_keys",
+            return_value={"radar:commercial:ingresos-ypai-motion-performer-co-20261124"},
+        ), patch("api_v2.apply_ypai_role") as apply:
+            status, body = handler.do_POST()
+        self.assertEqual(status, 403)
+        self.assertEqual(body["error"], "durable_claim_and_exact_approval_required")
+        self.assertFalse(body["submitted"])
+        apply.assert_not_called()
+
     @patch.dict(os.environ, {"SUBMISSION_TOKEN": "s" * 40, "C360_MOTION_LIVE_ROUTE_ENABLED": "1"}, clear=True)
     def test_verified_adapter_payload_is_consumed_not_returned_to_client(self):
         handler = self.make_handler()
