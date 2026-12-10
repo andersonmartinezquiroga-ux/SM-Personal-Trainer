@@ -77,3 +77,32 @@ Salida emitida por el test:
 ## Exclusiones respetadas
 
 No se tocaron \`main\`, Supabase productivo, Render, portales, postulaciones, envíos, candidatos reales, permisos del repositorio ni horarios. No se creó una programación cron. Los datos y credenciales de la prueba existen únicamente en el PostgreSQL efímero de CI, que se destruyó al terminar el job.
+
+
+## Segunda ejecución — endurecimiento de aceptación
+
+- Workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48667802024
+- Resultado GitHub Actions: \`completed / success\`.
+- PostgreSQL: \`postgres:16-alpine\`, efímero y destruido al finalizar.
+- Resultado: \`Ran 4 tests in 0.791s — OK\`.
+
+Comprobaciones nuevas:
+1. Dos llamadas concurrentes con el mismo payload: ambas reciben confirmación, pero queda una sola fila de resumen, una fila de evidencia y una reserva \`receipt_verified\`.
+2. UUID sintácticamente válido pero no reservado: rechazo \`exact_reserved_claim_not_found\`.
+3. Referencia sintética previamente vinculada a otro expediente: rechazo \`employer_reference_bound_to_another_case\`; el claim original sigue \`reserved\`.
+4. Trigger de auditoría que falla deliberadamente: la transacción revierte el resumen y deja el claim \`reserved\`, comprobado desde una conexión nueva.
+
+Salida de pruebas:
+\`\`\`text
+test_audit_insert_failure_rolls_back_entire_receipt ... ok
+test_concurrent_identical_writes_create_one_receipt ... ok
+test_mismatched_uuid_and_foreign_reference_are_rejected ... ok
+test_saved_receipt_hands_off_to_exact_next_job_once ... ok
+
+Ran 4 tests in 0.791s
+OK
+\`\`\`
+
+Commit de endurecimiento: \`1b2af2f8064a591a7aac111d67e2d106189ad160\`.
+
+Esta ampliación continúa siendo una prueba del contrato sobre PostgreSQL efímero; no convierte la migración propuesta en una migración productiva ni certifica el endpoint desplegado.
