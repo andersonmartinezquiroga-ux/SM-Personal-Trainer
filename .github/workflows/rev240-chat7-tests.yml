@@ -12,6 +12,10 @@ jobs:
       image: mcr.microsoft.com/playwright/python:v1.58.0-noble
     steps:
       - uses: actions/checkout@v4
+      - name: Install executor test dependencies
+        run: |
+          cd sjm-executor
+          python -m pip install -r requirements.txt
       - name: Run existing form workflow regression suite
         run: |
           cd sjm-executor
