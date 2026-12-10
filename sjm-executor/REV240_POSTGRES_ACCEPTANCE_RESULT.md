@@ -223,3 +223,16 @@ Passing current-base CI:
 - 32 offline tests, 20 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation all passed.
 
 No production DB inspection, schema change, deployment, or submission occurred.
+
+
+## Payload digest verification and resilient preflight — 2026-12-10
+The PostgreSQL writer recomputes payload_sha256 from the 19 canonical fields using sorted keys, compact UTF-8 JSON and SHA-256. Altered payload with a stale digest is rejected before writes. A separate replay regression recomputes a valid digest after altering an existing receipt field and proves the stored receipt cannot be overwritten. Offline tests assert the visible-text evidence hash and canonical payload hash. Raw receipt text remains transient.
+
+The compatibility preflight now uses to_regclass and returns explicit UNKNOWN/MISSING results for absent relations; it skips aggregate duplicate checks when required relations or SELECT privileges are missing. A disposable PostgreSQL test renames the claim table, runs the preflight successfully, checks the missing-relation notice, then restores the fixture.
+
+Passing CI:
+- Commit: adb116d794ce9a017b48c7b2080e6b1542bcb398
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48623552617
+- 33 offline tests, 21 PostgreSQL 16 tests, one metadata-only read-only preflight test, and Python compilation passed.
+
+Digest verification is a consistency check, not independent proof of portal authenticity; the in-process adapter and executor token remain the trust boundary. No production schema, credential, deployment, or application submission changed.
