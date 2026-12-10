@@ -26,6 +26,7 @@ REPORT = ROOT / "sjm-control360/evidence/america-compatibility-preflight.json"
 DB = "sjm_america_compat_preflight"
 OWNER = "sjm_compat_owner"
 RUNTIME = "sjm_compat_runtime"
+INVOKER = "sjm_compat_invoker"
 
 checks: list[dict] = []
 blockers: list[str] = [
@@ -105,7 +106,7 @@ def select_rows(function: str) -> list[dict]:
 
 def create_fixture():
     conn.execute(f"CREATE SCHEMA sjm_ops AUTHORIZATION {OWNER}")
-    conn.execute(f"GRANT USAGE ON SCHEMA sjm_ops TO {RUNTIME}")
+    conn.execute(f"GRANT USAGE ON SCHEMA sjm_ops TO {RUNTIME}, {INVOKER}")
     conn.execute(f"SET ROLE {OWNER}")
     conn.execute("""
         CREATE TABLE sjm_ops.control_continuity_checkpoints_v1 (
@@ -179,7 +180,7 @@ def create_fixture():
             revision bigint, order_id bigint, radar_id integer, tarea text,
             last_at timestamptz, last_hint text
         )
-        LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+        LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO ''
         AS $function$
             SELECT NULL::bigint, NULL::bigint, NULL::integer, NULL::text,
                    NULL::timestamptz, NULL::text WHERE false
@@ -190,8 +191,10 @@ def create_fixture():
         REVOKE ALL ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) FROM PUBLIC;
     """)
     conn.execute(
-        f"GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_operational_batch_v2(text), "
-        f"sjm_ops.radar_mundial_relevo_lote_v1(text) TO {RUNTIME}"
+        f"GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_operational_batch_v2(text) TO {RUNTIME}"
+    )
+    conn.execute(
+        f"GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) TO {INVOKER}"
     )
     now = datetime.now(timezone.utc)
     conn.execute(
@@ -215,6 +218,10 @@ def create_fixture():
             (order_id, radar_id),
         )
     conn.execute("RESET ROLE")
+    conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA sjm_ops TO {INVOKER}")
+    conn.execute(
+        f"GRANT EXECUTE ON FUNCTION sjm_ops.c360_radar_claim_gate_v1(text, text, integer) TO {INVOKER}"
+    )
 
 try:
     check("candidate migration file exists", MIGRATION.is_file(), str(MIGRATION))
@@ -223,10 +230,12 @@ try:
 
     admin = psycopg.connect(dbname="postgres", autocommit=True)
     admin.execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")
+    admin.execute(f"DROP ROLE IF EXISTS {INVOKER}")
     admin.execute(f"DROP ROLE IF EXISTS {RUNTIME}")
     admin.execute(f"DROP ROLE IF EXISTS {OWNER}")
     admin.execute(f"CREATE ROLE {OWNER} NOLOGIN")
     admin.execute(f"CREATE ROLE {RUNTIME} NOLOGIN")
+    admin.execute(f"CREATE ROLE {INVOKER} NOLOGIN")
     roles_created = True
     admin.execute(f"CREATE DATABASE {DB} TEMPLATE template0")
     database_created = True
@@ -262,26 +271,79 @@ try:
     ):
         baseline[sig] = function_meta(sig)
     check(
-        "synthetic baseline selector functions are SECURITY DEFINER",
-        all(v["security_definer"] for v in baseline.values()),
+        "synthetic baseline contains both SECURITY DEFINER and SECURITY INVOKER selector modes",
+        baseline["sjm_ops.radar_mundial_operational_batch_v2(text)"]["security_definer"]
+        and not baseline["sjm_ops.radar_mundial_relevo_lote_v1(text)"]["security_definer"],
         {k: v["security_definer"] for k, v in baseline.items()},
     )
     check(
-        "synthetic baseline runtime role has only selector EXECUTE, not table SELECT",
-        all("sjm_compat_runtime=X" in (v["acl"] or "") for v in baseline.values()),
+        "synthetic selector ACLs are distinct and runtime role has no direct table SELECT",
+        "sjm_compat_runtime=X" in (baseline["sjm_ops.radar_mundial_operational_batch_v2(text)"]["acl"] or "")
+        and "sjm_compat_invoker=X" in (baseline["sjm_ops.radar_mundial_relevo_lote_v1(text)"]["acl"] or "")
+        and not conn.execute(
+            "SELECT pg_catalog.has_table_privilege(%s, 'sjm_ops.mando18_avances', 'SELECT')",
+            (RUNTIME,),
+        ).fetchone()["has_table_privilege"],
         {k: v["acl"] for k, v in baseline.items()},
+    )
+
+    # A PUBLIC-callable INVOKER selector cannot be kept working with a private
+    # helper without widening the helper to PUBLIC. The migration must abort
+    # before creating any candidate objects in this case.
+    conn.execute(
+        "GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) TO PUBLIC"
+    )
+    conn.execute(f"SET ROLE {OWNER}")
+    public_invoker_blocked = False
+    public_invoker_error = None
+    try:
+        conn.execute(migration_text, prepare=False)
+    except psycopg.Error as exc:
+        public_invoker_error = exc.diag.message_primary if exc.diag else str(exc)
+        public_invoker_blocked = "INVOKER selector is executable by PUBLIC" in public_invoker_error
+        conn.execute("ROLLBACK")
+    finally:
+        conn.execute("RESET ROLE")
+    conn.execute(
+        "REVOKE EXECUTE ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) FROM PUBLIC"
+    )
+    check(
+        "candidate fails closed for PUBLIC EXECUTE on an INVOKER selector",
+        public_invoker_blocked,
+        public_invoker_error,
+    )
+    check(
+        "failed PUBLIC/INVOKER preflight leaves no assignment objects",
+        conn.execute(
+            "SELECT pg_catalog.to_regclass('sjm_ops.c360_route_assignment_events_v1') IS NULL"
+        ).fetchone()["?column?"],
+        "assignment table absent after aborted transaction",
+    )
+    check(
+        "failed PUBLIC/INVOKER preflight leaves selector owner, ACL and mode unchanged",
+        all(
+            function_meta(sig)["owner"] == baseline[sig]["owner"]
+            and function_meta(sig)["acl"] == baseline[sig]["acl"]
+            and function_meta(sig)["security_definer"] == baseline[sig]["security_definer"]
+            for sig in baseline
+        ),
+        "both selector definitions retain their preflight metadata",
     )
 
     # Apply only to this disposable PostgreSQL database, never to the service.
     conn.execute(f"SET ROLE {OWNER}")
     conn.execute(migration_text, prepare=False)
+    conn.execute("RESET ROLE")
 
     after = {
         sig: function_meta(sig)
         for sig in baseline
     }
     helper_sig = "sjm_ops.c360_america_relay_assignment_event_v1()"
+    guard_sig = "sjm_ops.c360_route_assignment_event_guard_v1()"
     helper_public_execute = public_execute(helper_sig)
+    guard_public_execute = public_execute(guard_sig)
+    helper_acl = function_meta(helper_sig)["acl"] or ""
     public_table_privileges = public_table_access("sjm_ops.c360_route_assignment_events_v1")
     selector_acl_unchanged = all(
         after[sig]["acl"] == baseline[sig]["acl"] for sig in baseline
@@ -301,27 +363,31 @@ try:
         public_table_privileges == [],
         public_table_privileges,
     )
-    # This is a recorded blocker, not a passing security assertion.
-    checks.append({
-        "name": "new helper PUBLIC EXECUTE audit",
-        "passed": not helper_public_execute,
-        "detail": {
-            "public_execute": helper_public_execute,
-            "meaning": "PostgreSQL's default function ACL gives PUBLIC EXECUTE unless explicitly revoked or changed by default privileges."
-        },
-    })
-    if helper_public_execute:
-        blockers.append("The candidate creates c360_america_relay_assignment_event_v1() without revoking default PUBLIC EXECUTE; the no-access-widening condition is not met in the isolated standard-ACL rehearsal.")
+    check(
+        "new helper has no PUBLIC EXECUTE",
+        not helper_public_execute,
+        {"public_execute": helper_public_execute, "acl": helper_acl},
+    )
+    check(
+        "new trigger guard has no PUBLIC EXECUTE",
+        not guard_public_execute,
+        {"public_execute": guard_public_execute, "acl": function_meta(guard_sig)["acl"]},
+    )
+    check(
+        "helper EXECUTE is limited to selector owners and explicit INVOKER grantees",
+        "sjm_compat_owner=X" in helper_acl
+        and "sjm_compat_invoker=X" in helper_acl
+        and "sjm_compat_runtime=X" not in helper_acl
+        and "PUBLIC" not in helper_acl,
+        helper_acl,
+    )
+    check(
+        "selector SECURITY mode preservation audit",
+        selector_security_unchanged,
+        {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
+    )
 
-    checks.append({
-        "name": "selector SECURITY mode preservation audit",
-        "passed": selector_security_unchanged,
-        "detail": {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
-    })
-    if not selector_security_unchanged:
-        blockers.append("The candidate changes the synthetic selector security mode from SECURITY DEFINER to the PostgreSQL default SECURITY INVOKER; confirm the real functions' mode and preserve it explicitly before any deployment.")
-
-    # A real runtime-role invocation is attempted only inside the synthetic DB.
+    # Invoke each selector under its pre-existing synthetic caller role.
     runtime_invocation = {"ok": False, "sqlstate": None, "message": None}
     conn.execute(f"SET ROLE {RUNTIME}")
     try:
@@ -334,13 +400,29 @@ try:
         runtime_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
     finally:
         conn.execute("RESET ROLE")
-    checks.append({
-        "name": "synthetic runtime-role invocation after replacement",
-        "passed": runtime_invocation["ok"],
-        "detail": runtime_invocation,
-    })
-    if not runtime_invocation["ok"]:
-        blockers.append("The synthetic runtime role cannot invoke the replaced selector under the candidate's post-migration privilege/security mode. The live role's actual grants and function ownership must be captured before compatibility can be certified.")
+    check(
+        "synthetic SECURITY DEFINER runtime-role invocation after replacement",
+        runtime_invocation["ok"],
+        runtime_invocation,
+    )
+
+    invoker_invocation = {"ok": False, "sqlstate": None, "message": None}
+    conn.execute(f"SET ROLE {INVOKER}")
+    try:
+        conn.execute(
+            "SELECT * FROM sjm_ops.radar_mundial_relevo_lote_v1('america')"
+        ).fetchall()
+        invoker_invocation["ok"] = True
+    except psycopg.Error as exc:
+        invoker_invocation["sqlstate"] = exc.sqlstate
+        invoker_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
+    finally:
+        conn.execute("RESET ROLE")
+    check(
+        "synthetic SECURITY INVOKER role receives only the helper EXECUTE needed by its selector",
+        invoker_invocation["ok"],
+        invoker_invocation,
+    )
 
     # No assignment event exists after migration: default remains fail-closed.
     check(
@@ -465,6 +547,7 @@ finally:
             traceback.print_exc()
         try:
             if roles_created:
+                admin.execute(f"DROP ROLE IF EXISTS {INVOKER}")
                 admin.execute(f"DROP ROLE IF EXISTS {RUNTIME}")
                 admin.execute(f"DROP ROLE IF EXISTS {OWNER}")
         except Exception as exc:

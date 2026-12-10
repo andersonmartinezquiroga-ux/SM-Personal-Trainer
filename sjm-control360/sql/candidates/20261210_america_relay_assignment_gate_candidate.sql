@@ -8,6 +8,72 @@
 
 BEGIN;
 
+-- Preserve the live selector security modes before CREATE OR REPLACE resets
+-- omitted SECURITY clauses to INVOKER. Do not silently widen a public INVOKER
+-- selector into a callable path through a private helper: fail closed instead.
+CREATE TEMP TABLE c360_america_selector_security_before_v1
+ON COMMIT DROP AS
+SELECT p.oid AS function_oid,
+       p.prosecdef AS security_definer,
+       p.proowner AS owner_oid
+FROM pg_catalog.pg_proc p
+WHERE p.oid IN (
+    'sjm_ops.radar_mundial_operational_batch_v2(text)'::pg_catalog.regprocedure,
+    'sjm_ops.radar_mundial_relevo_lote_v1(text)'::pg_catalog.regprocedure
+);
+
+DO $preflight$
+DECLARE
+    v_selector_count integer;
+BEGIN
+    SELECT pg_catalog.count(*)
+      INTO v_selector_count
+    FROM pg_temp.c360_america_selector_security_before_v1;
+
+    IF v_selector_count <> 2 THEN
+        RAISE EXCEPTION
+            'America assignment candidate requires both existing selector signatures; found %',
+            v_selector_count;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM pg_temp.c360_america_selector_security_before_v1 s
+        JOIN pg_catalog.pg_proc p ON p.oid = s.function_oid
+        CROSS JOIN LATERAL pg_catalog.aclexplode(
+            COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+        ) a
+        WHERE NOT s.security_definer
+          AND a.grantee = 0
+          AND a.privilege_type = 'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION
+            'Fail closed: an INVOKER selector is executable by PUBLIC; cannot preserve its access without granting PUBLIC access to the private assignment helper';
+    END IF;
+END;
+$preflight$;
+
+-- The helper must be callable only by the existing selector owners (for
+-- SECURITY DEFINER selectors) and by the explicit existing EXECUTE grantees
+-- (for SECURITY INVOKER selectors). PUBLIC is deliberately excluded.
+CREATE TEMP TABLE c360_america_helper_execute_grantees_v1
+ON COMMIT DROP AS
+SELECT DISTINCT owner_role.rolname AS role_name
+FROM pg_temp.c360_america_selector_security_before_v1 s
+JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = s.owner_oid
+UNION
+SELECT DISTINCT grantee_role.rolname AS role_name
+FROM pg_temp.c360_america_selector_security_before_v1 s
+JOIN pg_catalog.pg_proc p ON p.oid = s.function_oid
+CROSS JOIN LATERAL pg_catalog.aclexplode(
+    COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+) a
+JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = a.grantee
+WHERE NOT s.security_definer
+  AND a.grantee <> 0
+  AND a.privilege_type = 'EXECUTE';
+
+
 -- Dedicated append-only route configuration. Each row is a complete state
 -- transition for America; the newest event wins, including pause/revocation.
 CREATE TABLE IF NOT EXISTS sjm_ops.c360_route_assignment_events_v1 (
@@ -51,6 +117,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION sjm_ops.c360_route_assignment_event_guard_v1() FROM PUBLIC;
+
 DROP TRIGGER IF EXISTS c360_route_assignment_events_guard_v1
     ON sjm_ops.c360_route_assignment_events_v1;
 CREATE TRIGGER c360_route_assignment_events_guard_v1
@@ -78,6 +146,7 @@ CREATE OR REPLACE FUNCTION sjm_ops.c360_america_relay_assignment_event_v1()
 RETURNS bigint
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 WITH latest AS MATERIALIZED (
@@ -98,6 +167,8 @@ WHERE a.state = 'active'
   AND a.valid_until > a.valid_from
 LIMIT 1;
 $function$;
+
+REVOKE ALL ON FUNCTION sjm_ops.c360_america_relay_assignment_event_v1() FROM PUBLIC;
 
 -- Selection 1/2: preserve the checkpoint-existence gate for non-America
 -- routes exactly as before, but gate America only on the dedicated event log.
@@ -246,5 +317,34 @@ WHERE r.route = p_route
 ORDER BY r.route_priority, r.order_id
 LIMIT 6;
 $function$;
+
+-- CREATE OR REPLACE preserves owner and ACL but resets prosecdef when SECURITY
+-- is omitted. Restore each selector's exact pre-migration SECURITY mode.
+DO $restore_security_and_helper_acl$
+DECLARE
+    v record;
+BEGIN
+    FOR v IN
+        SELECT function_oid, security_definer
+        FROM pg_temp.c360_america_selector_security_before_v1
+    LOOP
+        EXECUTE pg_catalog.format(
+            'ALTER FUNCTION %s SECURITY %s',
+            v.function_oid::pg_catalog.regprocedure,
+            CASE WHEN v.security_definer THEN 'DEFINER' ELSE 'INVOKER' END
+        );
+    END LOOP;
+
+    FOR v IN
+        SELECT role_name
+        FROM pg_temp.c360_america_helper_execute_grantees_v1
+    LOOP
+        EXECUTE pg_catalog.format(
+            'GRANT EXECUTE ON FUNCTION sjm_ops.c360_america_relay_assignment_event_v1() TO %I',
+            v.role_name
+        );
+    END LOOP;
+END;
+$restore_security_and_helper_acl$;
 
 COMMIT;
