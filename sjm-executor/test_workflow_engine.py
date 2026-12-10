@@ -16,6 +16,53 @@ def source(**override):
     d.update(override)
     return d
 
+class Rev240BrowserGuardTests(unittest.TestCase):
+    def test_surface_is_exact_not_search_or_login(self):
+        from form_adapter import application_surface
+        def field(name, typ="text", visible=True):
+            return {"name":name,"type":typ,"visible":visible,"enabled":True}
+        application=[field("first_name"),field("email","email"),
+                     {**field("consent","checkbox"),"label":"Consent to process my application"}]
+        search=[field("search","search")]
+        self.assertEqual(application_surface([search,application]),("exact_application_surface",1))
+        self.assertEqual(application_surface([search],login_link=True),("personal_access_required",None))
+        self.assertEqual(application_surface([application,application]),("ambiguous_application_surface",None))
+        self.assertEqual(application_surface([application],personal_access=True),("personal_access_required",None))
+        self.assertEqual(application_surface([application],challenge=True),("requires_human_challenge",None))
+        self.assertEqual(application_surface([[field("email","email")]]),("no_application_surface",None))
+        self.assertEqual(application_surface([[field("name"),field("email","email")]]),
+                         ("no_application_surface",None))
+        hidden=[dict(x,visible=False) for x in application]
+        self.assertEqual(application_surface([hidden]),("no_application_surface",None))
+        self.assertEqual(application_surface([hidden],allow_hidden=True),("exact_application_surface",0))
+
+    def test_different_allowlisted_case_is_rejected(self):
+        from applicant import checked_browser_location
+        a="https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
+        b="https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
+        self.assertEqual(checked_browser_location(a,a),a)
+        with self.assertRaisesRegex(ValueError,"application_case_mismatch"):
+            checked_browser_location(b,a)
+        with self.assertRaises(ValueError):
+            checked_browser_location("https://freelancer.ypai.ai/login",a)
+
+    def test_personal_access_never_signals_ready(self):
+        with patch("workflow_engine.inspect",return_value=source(personal_access_required=True)):
+            r=prepare_workflow(WELLONIS)
+        self.assertEqual(r["workflow_stage"],"personal_access_required")
+        self.assertEqual(r["next_action"],"owner_login_or_challenge")
+        self.assertFalse(r["external_submission"])
+        self.assertFalse(r["completion_verified"])
+
+    def test_adapter_stops_before_credential_or_challenge(self):
+        from form_adapter import classify_application_form
+        for flags,expected in (({"personal_access":True},"personal_access_required"),
+                               ({"challenge":True},"requires_human_challenge")):
+            r=classify_application_form(WELLONIS,[],form_visible=True,**flags)
+            self.assertEqual(r["preflight_state"],expected)
+            self.assertFalse(r["automatic_submission_enabled"])
+
+
 class WorkflowTests(unittest.TestCase):
     def test_signed_readonly_preflight_stops_at_owner_terms(self):
         with patch("workflow_engine.inspect",return_value=source()) as browser:
