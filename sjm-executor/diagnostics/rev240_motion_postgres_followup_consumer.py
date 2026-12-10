@@ -156,11 +156,14 @@ class AdapterAuthenticatedIdentity:
 
 
 class GmailConnectorIdentityAdapter:
-    """The current Gmail connector has no message-bound authenticated identity."""
+    """Unwired identity adapter for the separate site_confirmation writer path.
+
+    Gmail raw MIME is available and is handled by the dedicated existing-email
+    receipt adapter. This site-writer bank remains blocked unless its own
+    authenticated reader is explicitly injected.
+    """
     def authenticate(self, message: Any) -> AdapterAuthenticatedIdentity:
-        raise FollowupBlocked(
-            "gmail_connector_has_no_message_bound_authenticated_identity"
-        )
+        raise FollowupBlocked("site_writer_gmail_reader_not_injected")
 
 
 def _message_fields(message: Any) -> dict[str, str]:
