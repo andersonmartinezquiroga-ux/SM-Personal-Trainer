@@ -4,7 +4,7 @@
 
 Local/in-memory test bench only. No production route, API endpoint, deployment, Supabase access, permission change, browser session, external POST, or filesystem database is created.
 
-The only business fixture used is the exact synthetic contract created by Chat 8 on branch `rev240-chat8-shared-speech-fixture`, file `sjm-executor/fixtures/rev240_ypai_speech_shared.json`:
+The only business fixture used is the byte-identical synthetic contract created by Chat 8 on branch `rev240-chat8-shared-speech-fixture`, pinned in this branch at `sjm-executor/fixtures/rev240_ypai_speech_shared.json`:
 
 - Fixture ID: `SJM-REV240-YPAI-SPEECH-001`
 - Fixture SHA-256: `fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639`
@@ -40,7 +40,8 @@ python -m unittest -v test_speech_receipt_sqlite_lab.py
 python -m py_compile speech_receipt_sqlite_lab.py test_speech_receipt_sqlite_lab.py
 ```
 
-Ten new local tests passed:
+Eleven new local tests passed:
+- pinned shared fixture file matches the published SHA-256 and offline-only flags;
 - atomic receipt + audit + state transition and exact readback;
 - identical retry idempotency without duplicate audit;
 - injected write error leaves receipt/audit/state unchanged;
