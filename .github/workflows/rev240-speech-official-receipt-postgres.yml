@@ -10,6 +10,9 @@ on:
       - sjm-executor/test_speech_official_receipt_writer_postgres.py
       - sjm-executor/test_speech_official_receipt_bridge_config.py
       - sjm-executor/sql/speech_official_receipt_writer_v1.sql.proposal
+      - sjm-executor/sql/speech_claim_bridge_v1.sql.proposal
+      - sjm-executor/test_speech_claim_bridge_postgres.py
+      - supabase/functions/sjm_c360_speech_claim_bridge_v1/index.ts
       - supabase/functions/sjm_c360_speech_official_receipt_writer_v1/index.ts
       - supabase/config.toml
       - .github/workflows/rev240-speech-official-receipt-postgres.yml
@@ -56,6 +59,9 @@ jobs:
       - name: Run real PostgreSQL transaction, ACL and readback tests
         working-directory: sjm-executor
         run: python -m unittest -v test_speech_official_receipt_writer_postgres
+      - name: Run reservation-only Speech claim bridge tests
+        working-directory: sjm-executor
+        run: python -m unittest -v test_speech_claim_bridge_postgres
       - name: Verify actual PostgreSQL writer response through pinned Chat 8 validator
         working-directory: sjm-executor
         env:
