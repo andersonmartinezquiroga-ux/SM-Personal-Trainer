@@ -181,11 +181,12 @@ def run_rev240_speech_offline_integration():
     ):
         raise AssertionError("synthetic_portal_confirmation_identity_mismatch")
 
-    # 5) Positive path: the existing writer stores and reads back the exact
-    # reservation, synthetic receipt and audit inside SQLite :memory:.
-    positive_lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
+    # 5) One SQLite :memory: instance and one reservation identity are used
+    # for both paths. Reject tampered confirmation first (zero receipt), then
+    # accept the unchanged synthetic confirmation and verify exact readback.
+    lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
     try:
-        reserved = positive_lab.reserve(
+        reserved = lab.reserve(
             fixture_id=FIXTURE_ID,
             fixture_sha256=FIXTURE_SHA256,
             claim_id=CLAIM,
@@ -196,8 +197,34 @@ def run_rev240_speech_offline_integration():
         )
         if reserved["state"] != "reserved":
             raise AssertionError("synthetic_reservation_not_created")
-        positive = positive_lab.record_receipt(evidence)
-        positive_counts = positive_lab.counts()
+
+        tampered = make_evidence()
+        tampered["receipt_text"] += "\\nTAMPERED_TEST_ONLY"
+        try:
+            lab.record_receipt(tampered)
+        except EvidenceRejected as exc:
+            rejection_reason = str(exc)
+        else:
+            raise AssertionError("tampered_synthetic_confirmation_was_accepted")
+
+        rejected_counts = lab.counts()
+        rejected_state = lab._db.execute(
+            "SELECT state FROM reservations WHERE claim_id=? AND case_key=? AND application_url=?",
+            (CLAIM, CASE, URL),
+        ).fetchone()[0]
+        if (
+            rejected_counts != {
+                "reservations": 1,
+                "receipts": 0,
+                "audits": 0,
+                "receipt_verified_reservations": 0,
+            }
+            or rejected_state != "reserved"
+        ):
+            raise AssertionError("rejected_confirmation_left_a_receipt")
+
+        positive = lab.record_receipt(evidence)
+        positive_counts = lab.counts()
         positive_readback_exact = (
             positive.reservation["state"] == "receipt_verified"
             and positive.receipt["fixture_id"] == FIXTURE_ID
@@ -219,46 +246,7 @@ def run_rev240_speech_offline_integration():
         if not positive_readback_exact:
             raise AssertionError("sqlite_positive_readback_mismatch")
     finally:
-        positive_lab.close()
-
-    # Negative path: same reservation identity in a fresh in-memory lab;
-    # tampered synthetic confirmation must be rejected before any receipt/audit.
-    negative_lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
-    try:
-        negative_lab.reserve(
-            fixture_id=FIXTURE_ID,
-            fixture_sha256=FIXTURE_SHA256,
-            claim_id=CLAIM,
-            case_key=CASE,
-            application_url=URL,
-            role_label=ROLE,
-            claimed_at=CLAIMED,
-        )
-        tampered = make_evidence()
-        tampered["receipt_text"] += "\nTAMPERED_TEST_ONLY"
-        try:
-            negative_lab.record_receipt(tampered)
-        except EvidenceRejected as exc:
-            rejection_reason = str(exc)
-        else:
-            raise AssertionError("tampered_synthetic_confirmation_was_accepted")
-        negative_counts = negative_lab.counts()
-        negative_state = negative_lab._db.execute(
-            "SELECT state FROM reservations WHERE claim_id=? AND case_key=? AND application_url=?",
-            (CLAIM, CASE, URL),
-        ).fetchone()[0]
-        if (
-            negative_counts != {
-                "reservations": 1,
-                "receipts": 0,
-                "audits": 0,
-                "receipt_verified_reservations": 0,
-            }
-            or negative_state != "reserved"
-        ):
-            raise AssertionError("rejected_confirmation_left_a_receipt")
-    finally:
-        negative_lab.close()
+        lab.close()
 
     return {
         "fixture": {
@@ -310,11 +298,12 @@ def run_rev240_speech_offline_integration():
         "sqlite_rejection": {
             "exception": "EvidenceRejected",
             "reason": rejection_reason,
-            "reservation_state": negative_state,
-            "counts": negative_counts,
+            "reservation_state_after_rejection": rejected_state,
+            "counts_after_rejection": rejected_counts,
             "receipt_created": False,
             "audit_created": False,
-            "database": "separate SQLite :memory: test instance",
+            "same_reservation_as_positive_path": True,
+            "database": "same SQLite :memory: reservation before positive commit",
         },
         "side_effects": {
             "external_requests": 0,
