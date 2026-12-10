@@ -150,3 +150,20 @@ This does not replace the original synthetic three-row consumer. It validates th
 A valid writer readback returns `production_receipt_persisted=true`, but **always** returns `production_followup_allowed=false` with blocker `authenticated_gmail_identity_adapter_missing`. It does not read Gmail, infer sender identity, write storage, notify, or contact the portal. Extra fields (including applicant PII) are rejected.
 
 This is a boundary adapter only. Its CI uses a synthetic writer-response fixture, not a live database or receipt. The durable writer itself is proposed and separately tested on branch `radar-speech-official-receipt-pg-proposal`; neither branch is deployed.
+
+
+## Actual PostgreSQL Speech writer → Chat 8 validator integration
+
+The Speech writer proposal branch now checks out this Chat 8 validator at commit `e557c76df4a9bf29ea24a2903daaf0453834e7d9` and runs a cross-branch integration test against disposable PostgreSQL 16.
+
+- Writer branch workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48675730864
+- Writer branch tested commit: `3cf0f0dd6f7ea994883aa09c7389acff89dabbb3`
+- Chat 8 validator pinned commit: `e557c76df4a9bf29ea24a2903daaf0453834e7d9`
+- The actual PostgreSQL writer RPC creates the synthetic receipt, returns its durable readback, and that exact response is passed to `validate_production_speech_receipt_readback()`.
+- The boundary confirms the exact UUID/case/URL/reference/digests and rejects a tampered reference.
+- The validator reports a persisted receipt but keeps production follow-up closed pending authenticated Gmail identity.
+- The cross-boundary command passed 17 tests (15 PostgreSQL regressions rerun + 2 writer-to-Chat-8 tests).
+
+Separate Chat 8 validator CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48675499085 — 14/14 tests passed.
+
+This proves the proposed code-to-code contract on synthetic data and an ephemeral database only. It does not mean the writer is deployed, the production case has a reservation/receipt, or Gmail follow-up is enabled.
