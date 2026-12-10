@@ -109,35 +109,56 @@ WHERE ns.nspname = 'sjm_ops'
 ORDER BY tbl.relname, idx.relname;
 
 -- Aggregate-only duplicate checks for the unique indexes this migration needs.
--- Output contains counts only; no case keys, URLs, references, or applicant data.
-SELECT 'application_submission_claims_v1_receipt_identity_uq' AS index_precondition,
-       count(*)::bigint AS duplicate_groups
-FROM (
-  SELECT claim_id, case_key, application_url
-  FROM sjm_ops.application_submission_claims_v1
-  GROUP BY claim_id, case_key, application_url
-  HAVING count(*) > 1
-) duplicates
-UNION ALL
-SELECT 'official_application_receipts_v1_case_url_uq',
-       count(*)::bigint
-FROM (
-  SELECT case_key, application_url
-  FROM sjm_ops.official_application_receipts_v1
-  GROUP BY case_key, application_url
-  HAVING count(*) > 1
-) duplicates
-UNION ALL
-SELECT 'official_application_receipts_v1_site_reference_uq',
-       count(*)::bigint
-FROM (
-  SELECT employer_reference
-  FROM sjm_ops.official_application_receipts_v1
-  WHERE receipt_origin = 'site_confirmation'
-    AND employer_reference IS NOT NULL
-  GROUP BY employer_reference
-  HAVING count(*) > 1
-) duplicates;
+-- A role subject to RLS cannot reliably count every row. In that case report
+-- UNKNOWN instead of a false zero. Only a superuser/BYPASSRLS role runs counts.
+DO $duplicate_preflight$
+DECLARE
+  v_can_bypass_rls boolean;
+  v_claim_duplicates bigint;
+  v_receipt_identity_duplicates bigint;
+  v_site_reference_duplicates bigint;
+BEGIN
+  SELECT (rolsuper OR rolbypassrls)
+    INTO v_can_bypass_rls
+  FROM pg_catalog.pg_roles
+  WHERE rolname = current_user;
+
+  IF COALESCE(v_can_bypass_rls, false) IS NOT TRUE THEN
+    RAISE NOTICE 'duplicate_index_preconditions=UNKNOWN (current_role_does_not_bypass_rls)';
+    RETURN;
+  END IF;
+
+  SELECT count(*) INTO v_claim_duplicates
+  FROM (
+    SELECT claim_id, case_key, application_url
+    FROM sjm_ops.application_submission_claims_v1
+    GROUP BY claim_id, case_key, application_url
+    HAVING count(*) > 1
+  ) duplicates;
+
+  SELECT count(*) INTO v_receipt_identity_duplicates
+  FROM (
+    SELECT case_key, application_url
+    FROM sjm_ops.official_application_receipts_v1
+    GROUP BY case_key, application_url
+    HAVING count(*) > 1
+  ) duplicates;
+
+  SELECT count(*) INTO v_site_reference_duplicates
+  FROM (
+    SELECT employer_reference
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE receipt_origin = 'site_confirmation'
+      AND employer_reference IS NOT NULL
+    GROUP BY employer_reference
+    HAVING count(*) > 1
+  ) duplicates;
+
+  RAISE NOTICE 'duplicate_claim_identity_groups=%', v_claim_duplicates;
+  RAISE NOTICE 'duplicate_receipt_case_url_groups=%', v_receipt_identity_duplicates;
+  RAISE NOTICE 'duplicate_site_reference_groups=%', v_site_reference_duplicates;
+END
+$duplicate_preflight$;
 
 -- Constraints and foreign-key targets.
 SELECT ns.nspname AS schema_name,
