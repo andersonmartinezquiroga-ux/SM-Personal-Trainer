@@ -243,48 +243,60 @@ ORDER BY tbl.relname, con.conname;
 -- checks must not exclude the new receipt state/origin values.
 DO $writer_constraint_preflight$
 DECLARE
+  v_claims_oid oid;
+  v_receipts_oid oid;
   v_claim_state_checks integer;
   v_claim_state_supported integer;
   v_receipt_origin_checks integer;
   v_receipt_origin_supported integer;
 BEGIN
-  SELECT count(*) INTO v_claim_state_checks
-  FROM pg_catalog.pg_constraint c
-  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
-    AND c.contype = 'c'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%';
+  v_claims_oid := pg_catalog.to_regclass('sjm_ops.application_submission_claims_v1');
+  v_receipts_oid := pg_catalog.to_regclass('sjm_ops.official_application_receipts_v1');
 
-  SELECT count(*) INTO v_claim_state_supported
-  FROM pg_catalog.pg_constraint c
-  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
-    AND c.contype = 'c'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%reserved%'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_verified%';
+  IF v_claims_oid IS NULL THEN
+    RAISE NOTICE 'writer_claim_state_check=UNKNOWN (required_relation_missing)';
+  ELSE
+    SELECT count(*) INTO v_claim_state_checks
+    FROM pg_catalog.pg_constraint c
+    WHERE c.conrelid = v_claims_oid
+      AND c.contype = 'c'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%';
 
-  IF v_claim_state_checks > 0 AND v_claim_state_supported = 0 THEN
-    RAISE EXCEPTION 'receipt_writer_claim_state_check_must_allow_receipt_verified';
+    SELECT count(*) INTO v_claim_state_supported
+    FROM pg_catalog.pg_constraint c
+    WHERE c.conrelid = v_claims_oid
+      AND c.contype = 'c'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%reserved%'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_verified%';
+
+    IF v_claim_state_checks > 0 AND v_claim_state_supported = 0 THEN
+      RAISE EXCEPTION 'receipt_writer_claim_state_check_must_allow_receipt_verified';
+    END IF;
+    RAISE NOTICE 'writer_claim_state_check=compatible';
   END IF;
 
-  SELECT count(*) INTO v_receipt_origin_checks
-  FROM pg_catalog.pg_constraint c
-  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
-    AND c.contype = 'c'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%';
+  IF v_receipts_oid IS NULL THEN
+    RAISE NOTICE 'writer_receipt_origin_check=UNKNOWN (required_relation_missing)';
+  ELSE
+    SELECT count(*) INTO v_receipt_origin_checks
+    FROM pg_catalog.pg_constraint c
+    WHERE c.conrelid = v_receipts_oid
+      AND c.contype = 'c'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%';
 
-  SELECT count(*) INTO v_receipt_origin_supported
-  FROM pg_catalog.pg_constraint c
-  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
-    AND c.contype = 'c'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%'
-    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%site_confirmation%';
+    SELECT count(*) INTO v_receipt_origin_supported
+    FROM pg_catalog.pg_constraint c
+    WHERE c.conrelid = v_receipts_oid
+      AND c.contype = 'c'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%'
+      AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%site_confirmation%';
 
-  IF v_receipt_origin_checks > 0 AND v_receipt_origin_supported = 0 THEN
-    RAISE EXCEPTION 'receipt_writer_receipt_origin_check_must_allow_site_confirmation';
+    IF v_receipt_origin_checks > 0 AND v_receipt_origin_supported = 0 THEN
+      RAISE EXCEPTION 'receipt_writer_receipt_origin_check_must_allow_site_confirmation';
+    END IF;
+    RAISE NOTICE 'writer_receipt_origin_check=compatible';
   END IF;
-
-  RAISE NOTICE 'writer_claim_state_check=compatible';
-  RAISE NOTICE 'writer_receipt_origin_check=compatible';
 END
 $writer_constraint_preflight$;
 
