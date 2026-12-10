@@ -40,7 +40,7 @@ python -m unittest -v test_speech_receipt_sqlite_lab.py
 python -m py_compile speech_receipt_sqlite_lab.py test_speech_receipt_sqlite_lab.py
 ```
 
-Eleven new local tests passed:
+Twelve new local tests passed:
 - pinned shared fixture file matches the published SHA-256 and offline-only flags;
 - atomic receipt + audit + state transition and exact readback;
 - identical retry idempotency without duplicate audit;
@@ -48,6 +48,7 @@ Eleven new local tests passed:
 - contradictory reference rejected;
 - forged/tampered evidence rejected;
 - receipt timestamp before attempt rejected;
+- wrong fixture digest cannot reserve this fixture;
 - wrong UUID cannot reserve this fixture;
 - wrong URL cannot select its reservation;
 - changed reference after a successful write conflicts without overwriting;
