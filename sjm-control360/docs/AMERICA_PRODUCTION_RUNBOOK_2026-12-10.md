@@ -101,7 +101,7 @@ The candidate must not write to `control_continuity_checkpoints_v1`, modify `q.p
 
 ## 5. Gate C — post-application verification
 
-Run `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql` as `postgres` in a read-only transaction and preserve its output. The query reports selector metadata, table/RLS/trigger state, API-role privileges, route counts and cron job definitions. Also compare the Cierre/Europa-MENA/Asia-África counts with the Gate A baseline.
+Run `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql` as `postgres` in a read-only transaction and preserve its output. The query reports selector metadata, table/RLS/trigger state, API-role privileges and route counts. Inspect cron 13 and 27 separately in `cron.job` and `cron.job_run_details`, then compare the Cierre/Europa-MENA/Asia-África counts with the Gate A baseline.
 
 Required results:
 
