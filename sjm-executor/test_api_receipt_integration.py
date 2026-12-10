@@ -54,7 +54,7 @@ class ApiReceiptIntegrationTests(unittest.TestCase):
         self.assertTrue(body["ready_for_followup"])
         self.assertNotIn("_verified_receipt_payload", body)
 
-    @patch.dict(os.environ, {"SUBMISSION_TOKEN": "s" * 40}, clear=True)
+    @patch.dict(os.environ, {"SUBMISSION_TOKEN": "s" * 40, "C360_MOTION_LIVE_ROUTE_ENABLED": "1"}, clear=True)
     def test_no_verified_receipt_payload_cannot_enable_followup(self):
         handler = self.make_handler()
         result = {
