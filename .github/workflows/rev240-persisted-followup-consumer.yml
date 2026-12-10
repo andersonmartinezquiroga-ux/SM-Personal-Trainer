@@ -14,6 +14,7 @@ on:
       - 'sjm-executor/diagnostics/fixtures/REV240_DEPLOYED_RECEIPT_FOLLOWUP_SYNTHETIC.json'
       - 'sjm-executor/diagnostics/requirements-gmail-verifier.txt'
       - 'sjm-executor/diagnostics/REV240_DEPLOYED_RECEIPT_FOLLOWUP.md'
+      - 'sjm-executor/diagnostics/REV240_READONLY_RECEIPT_FOLLOWUP_READBACK.sql'
       - '.github/workflows/rev240-persisted-followup-consumer.yml'
 
 permissions:
