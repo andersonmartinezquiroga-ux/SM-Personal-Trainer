@@ -120,6 +120,13 @@ def _google_auth_results(message: Any) -> str:
         raise EmailReceiptBlocked("google_dkim_result_not_pass")
     if not re.search(r"\bheader\.i=@ypai\.ai\b", lowered):
         raise EmailReceiptBlocked("google_dkim_identity_not_aligned")
+    if not re.search(r"\bspf=pass\b", lowered):
+        raise EmailReceiptBlocked("google_spf_result_not_pass")
+    if not re.search(
+        r"\bsmtp\.mailfrom=(?:[^@;\\s]+@)?(?:[a-z0-9-]+\\.)*ypai\\.ai\\b",
+        lowered,
+    ):
+        raise EmailReceiptBlocked("google_spf_mailfrom_not_aligned")
     if not re.search(r"\bdmarc=pass\b", lowered):
         raise EmailReceiptBlocked("google_dmarc_result_not_pass")
     if not re.search(r"\bheader\.from=ypai\.ai\b", lowered):
