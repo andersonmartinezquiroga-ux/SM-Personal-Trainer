@@ -11,8 +11,10 @@ from speech_receipt_sqlite_lab import (
 )
 
 # Exact shared synthetic Speech identity from the Chat 8 adapter and Speech candidate test.
-CLAIM = "abfd1dce-8e76-4389-8e78-9c42d8582a6f"
-CASE = "radar3:employment:ypai-conversational-speech-contributor-co-20261125"
+FIXTURE_ID = "SJM-REV240-YPAI-SPEECH-001"
+FIXTURE_SHA256 = "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639"
+CLAIM = "c4c1b396-2d9b-58ca-9215-31871995bec6"
+CASE = "radar240:synthetic:ypai-speech:shared-001"
 URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
 ROLE = "Conversational Speech Contributor"
 CLAIMED = "2026-12-09T22:00:00+00:00"
@@ -43,6 +45,7 @@ def verify(payload, signature):
 def make_evidence(**overrides):
     body = RECEIPT_TEXT
     unsigned = {
+        "fixture_id": FIXTURE_ID, "fixture_sha256": FIXTURE_SHA256,
         "claim_id": CLAIM, "case_key": CASE, "application_url": URL,
         "role_label": ROLE, "receipt_origin": "synthetic_fixture",
         "attempt_started_at": ATTEMPTED, "received_at": RECEIVED,
@@ -63,7 +66,8 @@ class FailingAfterReceiptInsert(SpeechReceiptSQLiteLab):
 class SpeechReceiptSQLiteLabTests(unittest.TestCase):
     def make_lab(self, cls=SpeechReceiptSQLiteLab):
         lab = cls(evidence_verifier=verify)
-        lab.reserve(claim_id=CLAIM, case_key=CASE, application_url=URL,
+        lab.reserve(fixture_id=FIXTURE_ID, fixture_sha256=FIXTURE_SHA256,
+                    claim_id=CLAIM, case_key=CASE, application_url=URL,
                     role_label=ROLE, claimed_at=CLAIMED)
         return lab
 
@@ -159,7 +163,8 @@ class SpeechReceiptSQLiteLabTests(unittest.TestCase):
         lab = SpeechReceiptSQLiteLab(evidence_verifier=verify)
         try:
             with self.assertRaisesRegex(Exception, "only_exact_synthetic_speech_fixture_allowed"):
-                lab.reserve(claim_id="00000000-0000-4000-8000-000000000009",
+                lab.reserve(fixture_id=FIXTURE_ID, fixture_sha256=FIXTURE_SHA256,
+                            claim_id="00000000-0000-4000-8000-000000000009",
                             case_key=CASE, application_url=URL,
                             role_label=ROLE, claimed_at=CLAIMED)
             self.assertEqual(lab.counts(), {
