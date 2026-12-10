@@ -41,6 +41,14 @@ BEGIN
         ('negative_or_list_comma', 'No registration fee, or application fee.', 'fee_not_established'),
         ('negative_nor_list', 'No registration fee, nor application fee.', 'fee_not_established'),
         ('negative_ni_list', 'Sin cuota de inscripción, ni tarifa de postulación.', 'fee_not_established'),
+        ('no_application_or_registration_fee', 'No application or registration fee is required.', 'fee_not_established'),
+        ('no_application_registration_or_processing_fee', 'No application, registration, or processing fee is charged.', 'fee_not_established'),
+        ('no_registration_or_application_fees', 'No registration fees or application fees apply.', 'fee_not_established'),
+        ('no_registration_fee_comma_processing_positive', 'No registration fee, processing fee applies.', 'fee_mentioned_review_required'),
+        ('no_application_or_registration_but_membership_positive', 'No application or registration fee, but a membership fee applies.', 'fee_mentioned_review_required'),
+        ('positive_plural_application_fees', 'Application fees are required.', 'fee_mentioned_review_required'),
+        ('positive_plural_registration_fees', 'Registration fees apply.', 'fee_mentioned_review_required'),
+        ('plural_registration_fees_negated', 'Registration fees are not required.', 'fee_not_established'),
         ('suffix_not_required', 'The registration fee is not required.', 'fee_not_established'),
         ('suffix_waived', 'The application fee is waived.', 'fee_not_established'),
         ('not_required_to_pay', 'You are not required to pay the registration fee.', 'fee_not_established'),
@@ -115,6 +123,6 @@ BEGIN
         RAISE EXCEPTION 'function owner lost execution privilege';
     END IF;
 
-    RAISE NOTICE 'PASS: 26 fee cases, 3 signal-contract checks, original Rev240 QA case, and 4 ACL checks';
+    RAISE NOTICE 'PASS: 34 fee cases, 3 signal-contract checks, original Rev240 QA case, and 4 ACL checks';
 END
 $fee_negation_tests$;
