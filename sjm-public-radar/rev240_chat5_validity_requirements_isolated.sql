@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 522; deployed DB migration base: 20261210135951.
+-- Base checkpoint: latest shared revision 522; deployed DB migration base: 20261210143000 (radar_preparation_owner_read_rpc_rev240).
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
@@ -16,8 +16,19 @@ DECLARE
   v_authorizes boolean;
   v_browser_job_id bigint;
   v_original_browser_summary jsonb;
+  v_owner_rpc_before text;
+  v_owner_rpc_anon_before boolean;
+  v_owner_rpc_authenticated_before boolean;
+  v_owner_rpc_service_before boolean;
   v_fn text;
 BEGIN
+  v_owner_rpc_before := pg_get_functiondef('public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure);
+  v_owner_rpc_anon_before := has_function_privilege('anon','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE');
+  v_owner_rpc_authenticated_before := has_function_privilege('authenticated','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE');
+  v_owner_rpc_service_before := has_function_privilege('service_role','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE');
+  IF v_owner_rpc_anon_before OR v_owner_rpc_authenticated_before OR NOT v_owner_rpc_service_before THEN
+    RAISE EXCEPTION 'owner_rpc_privilege_baseline_unexpected';
+  END IF;
   BEGIN
     EXECUTE $preflight_ddl$CREATE OR REPLACE VIEW sjm_ops.radar_mundial_source_preflight_v1
 WITH (security_invoker=true) AS
@@ -363,7 +374,42 @@ BEGIN
  AND p.stage IN ('needs_eligibility','needs_adapter','identified');
  GET DIAGNOSTICS x=ROW_COUNT;
  RETURN jsonb_build_object('status','ok','updated_actions',n,'triage_handoffs',f,'portal_handoffs',w,'stale_evidence_marked',x,'external_submissions',0,'stage_changes',0);
-END $function$$function_ddl$;
+END $function$function_ddl$;
+
+    -- The latest deployed migration added a service-role-only SECURITY DEFINER read RPC.
+    -- Verify the proposed view replacement preserves every view column and exact type.
+    IF to_regprocedure('public.sjm_radar_preparation_owner_page_v1(integer,integer)') IS NULL THEN
+      RAISE EXCEPTION 'owner_page_rpc_missing';
+    END IF;
+    IF pg_get_functiondef('public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure)
+       IS DISTINCT FROM v_owner_rpc_before THEN RAISE EXCEPTION 'owner_page_rpc_definition_changed'; END IF;
+    IF (SELECT prosecdef FROM pg_proc WHERE oid='public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure) IS DISTINCT FROM true
+       OR (SELECT provolatile FROM pg_proc WHERE oid='public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure) IS DISTINCT FROM 's' THEN
+      RAISE EXCEPTION 'owner_page_rpc_security_contract_changed';
+    END IF;
+    IF has_function_privilege('anon','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_anon_before
+       OR has_function_privilege('authenticated','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_authenticated_before
+       OR has_function_privilege('service_role','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_service_before THEN
+      RAISE EXCEPTION 'owner_page_rpc_acl_changed';
+    END IF;
+    IF EXISTS (
+      WITH fn AS (
+        SELECT p.proargnames,p.proargmodes,p.proallargtypes
+        FROM pg_proc p
+        WHERE p.oid='public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure
+      ), outputs AS (
+        SELECT f.proargnames[i] AS name,format_type(f.proallargtypes[i],NULL) AS type_name
+        FROM fn f,generate_subscripts(f.proargnames,1) i
+        WHERE f.proargmodes[i]='t'
+      ), view_cols AS (
+        SELECT column_name,CASE data_type WHEN 'ARRAY' THEN 'text[]' ELSE data_type END AS type_name
+        FROM information_schema.columns
+        WHERE table_schema='sjm_ops' AND table_name='radar_mundial_preparation_packet_v1'
+      )
+      SELECT 1 FROM view_cols v
+      LEFT JOIN outputs o ON o.name=v.column_name
+      WHERE o.name IS NULL OR lower(v.type_name)<>lower(o.type_name)
+    ) THEN RAISE EXCEPTION 'owner_page_rpc_view_column_contract_mismatch'; END IF;
 
     SELECT c.evidence,c.due_at,p.stage,h.form_for_preparation,h.case_approval,
            r.browser_job_id,j.response_summary
@@ -450,5 +496,12 @@ END $function$$function_ddl$;
     RAISE SQLSTATE 'ZX001';
   EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
   END;
+  IF pg_get_functiondef('public.sjm_radar_preparation_owner_page_v1(integer,integer)'::regprocedure)
+     IS DISTINCT FROM v_owner_rpc_before THEN RAISE EXCEPTION 'owner_page_rpc_not_restored_after_rollback'; END IF;
+  IF has_function_privilege('anon','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_anon_before
+     OR has_function_privilege('authenticated','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_authenticated_before
+     OR has_function_privilege('service_role','public.sjm_radar_preparation_owner_page_v1(integer,integer)','EXECUTE') IS DISTINCT FROM v_owner_rpc_service_before THEN
+    RAISE EXCEPTION 'owner_page_rpc_acl_not_restored_after_rollback';
+  END IF;
 END
 $rev240_chat5_regression$;
