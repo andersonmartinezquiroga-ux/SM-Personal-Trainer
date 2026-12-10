@@ -302,3 +302,17 @@ Latest CI:
 - Python compilation passed.
 
 The branch remains isolated; no PR, merge, live DB, deployment, or application submission.
+
+
+## Evidence timestamps and reservation ordering — 2026-12-10
+Closed another schema-contract gap. The writer omits recorded_at on BOTH the receipt summary and append-only evidence insert, so both columns must be NOT NULL and have database defaults. The claim's claimed_at must be NOT NULL; otherwise the attempt-after-reservation comparison could evaluate UNKNOWN. The migration now fails closed on all three conditions, and the read-only preflight reports them. PostgreSQL regressions remove each default/nullability guarantee in the disposable fixture and prove the migration rejects the incompatible schema before it can be used.
+
+Latest CI:
+- Commit: 6ef5bd9bb3dc8d0226a5dd7da4a877be0a709a1f
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613871206
+- 32 offline adapter/API/submit-guard/bridge-config tests passed.
+- 20 PostgreSQL 16 tests passed.
+- 1 metadata-only read-only compatibility preflight test passed.
+- Python compilation passed.
+
+Production schema remains uninspected and unchanged.
