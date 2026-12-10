@@ -22,6 +22,8 @@ BEGIN
         ('language_written_spoken', 'global_remote', 'Remote coach', 'Excellent written and spoken English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_proficient_in_english', 'global_remote', 'Remote coach', 'Proficient in English at a professional level.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_upper_intermediate', 'global_remote', 'Remote coach', 'Upper-intermediate English required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_communication_duty', 'global_remote', 'Spanish linguist', 'Native-level fluency in Spanish is required. Communicate effectively and respond promptly in English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('language_working_language', 'global_remote', 'Remote coach', 'English is the working language for this project.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_spanish_not_english_required', 'global_remote', 'Spanish trainer', 'English is not required; Spanish is preferred.', 'global_remote', 'spanish_role_mentioned_work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('consent_voice_recording', 'global_remote', 'Research participant', 'Consent to voice recording is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
         ('consent_personal_data', 'global_remote', 'Research participant', 'Consent to process personal data is required.', 'global_remote', 'work_language_unconfirmed', 'special_consent_mentioned', 'profile_unconfirmed'),
@@ -71,6 +73,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 27 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 29 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
