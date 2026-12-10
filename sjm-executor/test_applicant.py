@@ -594,8 +594,9 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
                 page.locator("#application").locator("input[name=email]").evaluate(
                     "(el) => { el.name='phone'; el.type='tel'; }"
                 )
-                self.assertEqual(validate_ypai_speech_form(page.locator("#application")),
-                                 ("required_field_schema_changed", ["name", "consent", "phone"]))
+                status, changed_fields = validate_ypai_speech_form(page.locator("#application"))
+                self.assertEqual(status, "required_field_schema_changed")
+                self.assertEqual(set(changed_fields), {"name", "consent", "phone"})
             finally:
                 context.close()
                 browser.close()
