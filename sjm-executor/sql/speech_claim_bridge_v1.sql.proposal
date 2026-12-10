@@ -76,6 +76,16 @@ BEGIN
     );
   END IF;
 
+  IF v_core->>'safe_to_submit' IS DISTINCT FROM 'true' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'case_key',v_case_key,'official_url',v_official_url,
+      'reason','speech_claim_core_reserved_without_safe_readiness'
+    );
+  END IF;
+
   BEGIN
     v_claim_id := (v_core->>'claim_id')::uuid;
   EXCEPTION WHEN others THEN
@@ -86,6 +96,15 @@ BEGIN
       'reason','speech_claim_core_returned_invalid_uuid'
     );
   END;
+
+  IF v_core->>'claim_id' IS DISTINCT FROM v_claim_id::text THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
+      'authorized',true,'reserved',false,'reservation_performed',false,
+      'external_submission',false,'submit_allowed',false,
+      'reason','speech_claim_core_returned_noncanonical_uuid'
+    );
+  END IF;
 
   RETURN pg_catalog.jsonb_build_object(
     'contract','SJM-REV240-SPEECH-CLAIM-BRIDGE/1',
