@@ -108,6 +108,37 @@ WHERE ns.nspname = 'sjm_ops'
   )
 ORDER BY tbl.relname, idx.relname;
 
+-- Aggregate-only duplicate checks for the unique indexes this migration needs.
+-- Output contains counts only; no case keys, URLs, references, or applicant data.
+SELECT 'application_submission_claims_v1_receipt_identity_uq' AS index_precondition,
+       count(*)::bigint AS duplicate_groups
+FROM (
+  SELECT claim_id, case_key, application_url
+  FROM sjm_ops.application_submission_claims_v1
+  GROUP BY claim_id, case_key, application_url
+  HAVING count(*) > 1
+) duplicates
+UNION ALL
+SELECT 'official_application_receipts_v1_case_url_uq',
+       count(*)::bigint
+FROM (
+  SELECT case_key, application_url
+  FROM sjm_ops.official_application_receipts_v1
+  GROUP BY case_key, application_url
+  HAVING count(*) > 1
+) duplicates
+UNION ALL
+SELECT 'official_application_receipts_v1_site_reference_uq',
+       count(*)::bigint
+FROM (
+  SELECT employer_reference
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE receipt_origin = 'site_confirmation'
+    AND employer_reference IS NOT NULL
+  GROUP BY employer_reference
+  HAVING count(*) > 1
+) duplicates;
+
 -- Constraints and foreign-key targets.
 SELECT ns.nspname AS schema_name,
        tbl.relname AS table_name,
@@ -184,6 +215,12 @@ WHERE ns.nspname = 'sjm_ops'
   )
 ORDER BY tbl.relname, trg.tgname;
 
+-- Required role identities and RLS bypass attributes (metadata only).
+SELECT rolname, rolsuper, rolbypassrls, rolcanlogin
+FROM pg_catalog.pg_roles
+WHERE rolname IN ('anon', 'authenticated', 'service_role')
+ORDER BY rolname;
+
 -- Function identity and execute grants, if the RPC already exists.
 SELECT p.oid::regprocedure AS function_identity,
        pg_catalog.pg_get_userbyid(p.proowner) AS owner,
@@ -200,6 +237,26 @@ LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
 WHERE ns.nspname = 'public'
   AND p.proname = 'sjm_c360_official_receipt_writer_v1'
 ORDER BY function_identity, grantee;
+
+-- SECURITY DEFINER owner capability check. Every value is a boolean.
+SELECT p.oid::regprocedure AS function_identity,
+       pg_catalog.pg_get_userbyid(p.proowner) AS function_owner,
+       r.rolsuper AS owner_is_superuser,
+       r.rolbypassrls AS owner_bypasses_rls,
+       pg_catalog.has_schema_privilege(p.proowner, 'sjm_ops', 'USAGE') AS owner_sjm_ops_usage,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.cases', 'SELECT') AS owner_cases_select,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'SELECT') AS owner_claims_select,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'UPDATE') AS owner_claims_update,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'SELECT') AS owner_receipts_select,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'INSERT') AS owner_receipts_insert,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'SELECT') AS owner_evidence_select,
+       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'INSERT') AS owner_evidence_insert,
+       pg_catalog.has_table_privilege(p.proowner, 'vault.decrypted_secrets', 'SELECT') AS owner_vault_select
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace ns ON ns.oid = p.pronamespace
+JOIN pg_catalog.pg_roles r ON r.oid = p.proowner
+WHERE ns.nspname = 'public'
+  AND p.proname = 'sjm_c360_official_receipt_writer_v1';
 
 -- Presence-only Vault check. The secret value is never selected or printed.
 DO $preflight$
