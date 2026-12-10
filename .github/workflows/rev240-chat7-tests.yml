@@ -1,0 +1,18 @@
+name: REV240 Chat 7 offline form tests
+
+on:
+  push:
+    branches:
+      - rev240-chat7-draft-form-integration
+
+jobs:
+  offline-form-regression:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.58.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run existing form workflow regression suite
+        run: |
+          cd sjm-executor
+          python -m unittest test_workflow_engine
