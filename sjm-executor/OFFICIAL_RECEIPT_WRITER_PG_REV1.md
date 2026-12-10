@@ -116,3 +116,17 @@ Acceptance results:
 A read-only compatibility preflight was added at sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql. It reports required objects, column/type matches, indexes, constraints, RLS policies, schema/table/function ACLs and only a boolean presence check for the expected Vault token. It begins a READ ONLY transaction and never selects secret contents or applicant rows. It has not been run against production.
 
 No live Supabase, portal, submissions, deployment, permissions, main branch or active schema were touched. The preflight is a prepared inspection artifact only.
+
+
+## Read-only compatibility preflight — CI verified
+
+The new preflight SQL was executed against the disposable PostgreSQL fixture, not production. It starts a READ ONLY transaction, inventories the required objects and column types, indexes, constraints, RLS policies, schema/table/function ACLs, and emits only a boolean Vault-secret-presence notice. A test confirms the preflight leaves the fixture's row counts unchanged.
+
+- Preflight: sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql
+- Test: sjm-executor/test_official_receipt_preflight.py
+- Workflow includes a dedicated preflight step after the PostgreSQL writer tests.
+- Latest run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48576018233
+- Commit tested: 3b71157ce089413e2b022f2dae33ce94e5f94c19
+- Result: 15 offline adapter/API tests, 17 PostgreSQL 16 writer tests, preflight test, and compile step all passed.
+
+This only validates the preflight's syntax and behavior against the disposable CI schema. It does not establish production schema compatibility or prove that the Vault secret exists in the active project.
