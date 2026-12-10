@@ -238,3 +238,17 @@ Latest CI:
 - Python compilation passed.
 
 This remains disposable PostgreSQL verification only. No live Supabase schema/data, production Vault secret, RPC owner, or real executor environment was inspected or changed.
+
+
+## Supabase gateway-auth configuration — 2026-12-10
+Added supabase/config.toml with verify_jwt=false scoped ONLY to sjm_c360_official_receipt_writer_v1. This is necessary because the private Edge Function authenticates the existing SUBMISSION_TOKEN itself and passes it to the SECURITY DEFINER RPC; the Supabase gateway must not reject that custom bearer as a missing Supabase JWT. No other function has JWT verification disabled. Added static tests for this exact config, POST-only handling, bounded bearer length, no redirects, private RPC routing, and absence of token logging.
+
+Latest CI:
+- Commit: 39bb03f0496ad0a7d4bcd8b25ad03246ee96e384
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48611972979
+- 31 offline adapter/API/submit-guard/Edge-bridge configuration tests passed.
+- 20 PostgreSQL 16 tests passed.
+- 1 read-only compatibility preflight test passed.
+- Python compilation passed.
+
+The function config and bridge are committed only to the isolated branch; no Supabase deployment or production configuration change was performed.
