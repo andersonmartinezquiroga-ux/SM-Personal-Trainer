@@ -1,0 +1,5 @@
+# The writer bridge authenticates the existing SJM executor token itself.
+# Supabase's gateway JWT check must be disabled for this one function only.
+# Do not disable JWT verification globally or for other functions.
+[functions.sjm_c360_official_receipt_writer_v1]
+verify_jwt = false
