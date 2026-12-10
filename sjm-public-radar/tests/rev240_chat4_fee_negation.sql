@@ -114,6 +114,36 @@ BEGIN
         RAISE EXCEPTION 'original Rev240 QA regression failed: %', row_to_json(r);
     END IF;
 
+    SELECT * INTO STRICT r
+    FROM sjm_ops.radar_mundial_filter_signals_v2(
+        'unverified_country_scope',
+        'Remote coach',
+        'The notice does not specify country eligibility, working language, fees, consent terms, or required qualifications.'
+    );
+    IF r.location_signal <> 'other_or_unspecified'
+       OR r.work_language_signal <> 'work_language_unconfirmed'
+       OR r.fee_signal <> 'fee_not_established'
+       OR r.special_consent_signal <> 'consent_requirements_unconfirmed'
+       OR r.profile_signal <> 'profile_unconfirmed'
+       OR r.review_state <> 'location_review_required' THEN
+        RAISE EXCEPTION 'unknown country and unknown requirements must remain in review: %', row_to_json(r);
+    END IF;
+
+    SELECT * INTO STRICT r
+    FROM sjm_ops.radar_mundial_filter_signals_v2(
+        'global_remote',
+        'Remote coach',
+        'The official notice does not specify work language, fees, consent terms, or qualifications.'
+    );
+    IF r.location_signal <> 'global_remote'
+       OR r.work_language_signal <> 'work_language_unconfirmed'
+       OR r.fee_signal <> 'fee_not_established'
+       OR r.special_consent_signal <> 'consent_requirements_unconfirmed'
+       OR r.profile_signal <> 'profile_unconfirmed'
+       OR r.review_state <> 'eligibility_review_required' THEN
+        RAISE EXCEPTION 'unknown non-location requirements must remain in review: %', row_to_json(r);
+    END IF;
+
     IF has_function_privilege('anon', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE')
        OR has_function_privilege('service_role', 'sjm_ops.radar_mundial_filter_signals_v2(text,text,text)', 'EXECUTE') THEN
@@ -123,6 +153,6 @@ BEGIN
         RAISE EXCEPTION 'function owner lost execution privilege';
     END IF;
 
-    RAISE NOTICE 'PASS: 34 fee cases, 3 signal-contract checks, original Rev240 QA case, and 4 ACL checks';
+    RAISE NOTICE 'PASS: 34 fee cases, 5 signal-contract checks including unknown-to-review, original Rev240 QA case, and 4 ACL checks';
 END
 $fee_negation_tests$;
