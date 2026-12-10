@@ -15,6 +15,8 @@ BEGIN
         ('country_spanish_residents', 'global_remote', 'Entrenador remoto', 'Solo personas residentes en España.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_global_anywhere', 'global_remote', 'Remote coach', 'No country restrictions; candidates may work remotely from anywhere.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_unknown', 'unverified_country_scope', 'Remote coach', 'The notice does not specify where applicants must reside.', 'other_or_unspecified', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_worldwide_remote', 'other_or_unspecified', 'Sports Specialist', 'Applicants may contribute worldwide. Workplace type: Remote.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_worldwide_but_us_only', 'other_or_unspecified', 'Remote Sports Specialist', 'Applicants may contribute worldwide. Workplace type: Remote. US residents only.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_us_based_applicants', 'global_remote', 'Remote coach', 'US-based applicants only.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_must_be_located_singapore', 'global_remote', 'Remote coach', 'Must be located in Singapore.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_professional_proficiency', 'global_remote', 'Remote coach', 'Professional working proficiency in English is required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
@@ -75,6 +77,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 31 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 33 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
