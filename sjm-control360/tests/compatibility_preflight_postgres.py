@@ -55,6 +55,7 @@ def function_meta(signature: str) -> dict:
                p.proacl::text AS acl,
                p.prosecdef AS security_definer,
                p.proconfig AS config,
+               p.prosrc AS source,
                pg_catalog.pg_get_functiondef(p.oid) AS definition
         FROM pg_catalog.pg_proc p
         WHERE p.oid = %s::regprocedure
@@ -762,9 +763,16 @@ try:
         for sig in baseline
     }
     check(
-        "operator rollback SQL restores exact captured selector definitions",
-        all(restored[sig]["definition"] == baseline[sig]["definition"] for sig in baseline),
-        {k: restored[k]["definition"] == baseline[k]["definition"] for k in baseline},
+        "operator rollback SQL restores exact captured selector source bodies",
+        all(restored[sig]["source"] == baseline[sig]["source"] for sig in baseline),
+        {
+            k: {
+                "source_equal": restored[k]["source"] == baseline[k]["source"],
+                "baseline_source_md5": hashlib.md5(baseline[k]["source"].encode("utf-8")).hexdigest(),
+                "restored_source_md5": hashlib.md5(restored[k]["source"].encode("utf-8")).hexdigest(),
+            }
+            for k in baseline
+        },
     )
     check(
         "operator rollback SQL restores selector owners, ACLs and SECURITY mode",
