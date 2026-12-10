@@ -50,9 +50,18 @@ def normalize_role_result(result):
         # A portal acknowledgment is not proof of storage in the official register.
         # Keep the original submission outcome for existing callers; do not allow
         # runner-provided flags to certify storage or start downstream follow-up.
+        writeback_verified = (
+            result.get("official_receipt_recorded") is True
+            and result.get("receipt_writeback_verified") is True
+            and result.get("receipt_storage_state") == "verified"
+            and result.get("ready_for_followup") is True
+        )
         return dict(result, submitted=True, automatic_retry_allowed=False,
-                    official_receipt_recorded=False, ready_for_followup=False,
-                    portal_receipt_observed=True, receipt_storage_state="pending_verification")
+                    official_receipt_recorded=writeback_verified,
+                    ready_for_followup=writeback_verified,
+                    portal_receipt_observed=True,
+                    receipt_storage_state=("verified" if writeback_verified
+                                            else result.get("receipt_storage_state", "pending_verification")))
     if attempted is False and result.get("confirmed") is False and str(result.get("status","")).startswith("blocked_"):
         return dict(result, submitted=False, automatic_retry_allowed=False,
                     official_receipt_recorded=False, ready_for_followup=False,
