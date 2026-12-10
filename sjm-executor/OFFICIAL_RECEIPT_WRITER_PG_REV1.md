@@ -316,3 +316,19 @@ Latest CI:
 - Python compilation passed.
 
 Production schema remains uninspected and unchanged.
+
+
+## Payload digest verification and resilient preflight — 2026-12-10
+The database writer now recomputes payload_sha256 over the 19 canonical pre-digest fields using sorted keys, compact UTF-8 JSON and SHA-256, matching the adapter's canonical serializer. A stale digest after changing a portal field is rejected before any receipt, evidence or claim-state write. Separate tests prove valid-digest changes reach the replay conflict check and cannot overwrite an existing receipt. Offline adapter tests independently assert receipt_evidence_sha256 against the normalized visible receipt text and payload_sha256 against the canonical payload. The visible text itself remains transient and is not persisted.
+
+The read-only compatibility preflight now handles missing required tables without aborting: it uses to_regclass, emits explicit UNKNOWN/MISSING results, and skips duplicate queries when required relations or privileges are absent. A regression renames the claim table in disposable PostgreSQL, runs the preflight, verifies the missing-relation notice, and restores the fixture.
+
+Latest CI:
+- Commit: adb116d794ce9a017b48c7b2080e6b1542bcb398
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48623552617
+- 33 offline adapter/API/submit-guard/bridge-config tests passed.
+- 21 PostgreSQL 16 tests passed.
+- 1 metadata-only read-only preflight test passed, including missing-relation handling.
+- Python compilation passed.
+
+The SHA-256 digest proves payload consistency, not independent portal authenticity. Portal authenticity still depends on the sealed in-process Playwright adapter, exact response/DOM checks, and the existing executor token. No production schema, credentials, deployment, or application submission was touched.
