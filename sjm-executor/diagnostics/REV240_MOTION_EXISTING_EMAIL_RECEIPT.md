@@ -67,10 +67,10 @@ The new email-receipt adapter is read-only and consumes the existing receipt ori
 The latest workflow checks out the exact Chat 10 PostgreSQL writer commit \`464316338e5436c22fb58ea7a1813b3dda152ab3\`, starts an ephemeral PostgreSQL 16 service, and runs both independent banks:
 
 - Site-writer PostgreSQL → Chat 8 consumer: **27 tests passed**.
-- Existing employer-email receipt adapter: **20 tests passed** (including Gmail profile binding, multipart quoted-printable MIME parsing, authenticated Google Gmail API service seam, and required DKIM coverage of From/To/Subject/Date/Message-ID).
-- Total: **47 tests passed**.
+- Existing employer-email receipt adapter and local OAuth verifier: **23 tests passed** (including Gmail profile binding, multipart quoted-printable MIME parsing, Google Gmail API service seam, DKIM identity-header coverage, SPF pass/alignment, and sanitized local verifier output).
+- Total: **50 tests passed**.
 
-Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48615510849
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48632361631
 
 The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
 
