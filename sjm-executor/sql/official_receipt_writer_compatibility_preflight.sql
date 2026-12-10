@@ -1,0 +1,181 @@
+-- READ-ONLY compatibility preflight for the proposed REV240 writer migration.
+-- No row data, applicant PII, token values, DDL, DML, or permission changes.
+-- Run only with an explicitly authorized read-only connection:
+-- psql "$READ_ONLY_DSN" -X -v ON_ERROR_STOP=1 -f sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql
+
+BEGIN READ ONLY;
+
+SELECT current_database() AS database_name,
+       current_user AS inspected_as,
+       current_setting('transaction_read_only') AS transaction_read_only;
+
+-- Required relations and their ownership / RLS state.
+WITH required(schema_name, relation_name) AS (
+  VALUES
+    ('sjm_ops', 'cases'),
+    ('sjm_ops', 'application_submission_claims_v1'),
+    ('sjm_ops', 'official_application_receipts_v1'),
+    ('sjm_ops', 'official_application_receipt_evidence_v1'),
+    ('vault', 'decrypted_secrets')
+)
+SELECT r.schema_name, r.relation_name,
+       c.relkind,
+       pg_catalog.pg_get_userbyid(c.relowner) AS owner,
+       c.relrowsecurity AS rls_enabled,
+       c.relforcerowsecurity AS rls_forced,
+       (c.oid IS NOT NULL) AS exists
+FROM required r
+LEFT JOIN pg_catalog.pg_namespace n ON n.nspname = r.schema_name
+LEFT JOIN pg_catalog.pg_class c
+  ON c.relnamespace = n.oid AND c.relname = r.relation_name
+ORDER BY r.schema_name, r.relation_name;
+
+-- Column contract. Missing rows mean a required column is absent.
+WITH expected(schema_name, relation_name, column_name, expected_type) AS (
+  VALUES
+    ('sjm_ops','cases','case_key','text'),
+    ('sjm_ops','cases','source_url','text'),
+    ('sjm_ops','cases','status','text'),
+    ('sjm_ops','application_submission_claims_v1','claim_id','uuid'),
+    ('sjm_ops','application_submission_claims_v1','case_key','text'),
+    ('sjm_ops','application_submission_claims_v1','application_url','text'),
+    ('sjm_ops','application_submission_claims_v1','claimed_at','timestamp with time zone'),
+    ('sjm_ops','application_submission_claims_v1','state','text'),
+    ('sjm_ops','official_application_receipts_v1','application_url','text'),
+    ('sjm_ops','official_application_receipts_v1','case_key','text'),
+    ('sjm_ops','official_application_receipts_v1','role_label','text'),
+    ('sjm_ops','official_application_receipts_v1','receipt_origin','text'),
+    ('sjm_ops','official_application_receipts_v1','gmail_message_id','text'),
+    ('sjm_ops','official_application_receipts_v1','employer_reference','text'),
+    ('sjm_ops','official_application_receipts_v1','received_at','timestamp with time zone'),
+    ('vault','decrypted_secrets','name','text'),
+    ('vault','decrypted_secrets','decrypted_secret','text')
+)
+SELECT e.schema_name, e.relation_name, e.column_name, e.expected_type,
+       format_type(a.atttypid, a.atttypmod) AS actual_type,
+       a.attnotnull AS not_null,
+       (a.attnum IS NOT NULL) AS exists,
+       CASE WHEN a.attnum IS NULL THEN 'MISSING'
+            WHEN format_type(a.atttypid, a.atttypmod) = e.expected_type THEN 'TYPE_MATCH'
+            ELSE 'TYPE_MISMATCH' END AS result
+FROM expected e
+LEFT JOIN pg_catalog.pg_namespace n ON n.nspname = e.schema_name
+LEFT JOIN pg_catalog.pg_class c
+  ON c.relnamespace = n.oid AND c.relname = e.relation_name
+LEFT JOIN pg_catalog.pg_attribute a
+  ON a.attrelid = c.oid AND a.attname = e.column_name
+ AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY e.schema_name, e.relation_name, e.column_name;
+
+-- Existing indexes, uniqueness and exact definitions on the three operational tables.
+SELECT ns.nspname AS schema_name,
+       tbl.relname AS table_name,
+       idx.relname AS index_name,
+       i.indisunique AS is_unique,
+       i.indisprimary AS is_primary,
+       i.indisvalid AS is_valid,
+       pg_catalog.pg_get_indexdef(idx.oid) AS index_definition
+FROM pg_catalog.pg_index i
+JOIN pg_catalog.pg_class tbl ON tbl.oid = i.indrelid
+JOIN pg_catalog.pg_namespace ns ON ns.oid = tbl.relnamespace
+JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+WHERE ns.nspname = 'sjm_ops'
+  AND tbl.relname IN (
+    'cases', 'application_submission_claims_v1',
+    'official_application_receipts_v1',
+    'official_application_receipt_evidence_v1'
+  )
+ORDER BY tbl.relname, idx.relname;
+
+-- Constraints and foreign-key targets.
+SELECT ns.nspname AS schema_name,
+       tbl.relname AS table_name,
+       con.conname AS constraint_name,
+       con.contype AS constraint_type,
+       con.convalidated AS validated,
+       pg_catalog.pg_get_constraintdef(con.oid, true) AS definition
+FROM pg_catalog.pg_constraint con
+JOIN pg_catalog.pg_class tbl ON tbl.oid = con.conrelid
+JOIN pg_catalog.pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname = 'sjm_ops'
+  AND tbl.relname IN (
+    'cases', 'application_submission_claims_v1',
+    'official_application_receipts_v1',
+    'official_application_receipt_evidence_v1'
+  )
+ORDER BY tbl.relname, con.conname;
+
+-- RLS policies (definitions only; no table rows).
+SELECT schemaname, tablename, policyname, permissive, roles,
+       cmd, qual, with_check
+FROM pg_catalog.pg_policies
+WHERE schemaname = 'sjm_ops'
+  AND tablename IN (
+    'cases', 'application_submission_claims_v1',
+    'official_application_receipts_v1',
+    'official_application_receipt_evidence_v1'
+  )
+ORDER BY tablename, policyname;
+
+-- Effective relation ACLs for the relevant tables, including inherited/default ACL entries.
+SELECT ns.nspname AS schema_name, tbl.relname AS table_name,
+       COALESCE(grantee.rolname, 'PUBLIC') AS grantee,
+       acl.privilege_type, acl.is_grantable
+FROM pg_catalog.pg_class tbl
+JOIN pg_catalog.pg_namespace ns ON ns.oid = tbl.relnamespace
+CROSS JOIN LATERAL pg_catalog.aclexplode(
+  COALESCE(tbl.relacl, pg_catalog.acldefault('r', tbl.relowner))
+) AS acl
+LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
+WHERE ns.nspname = 'sjm_ops'
+  AND tbl.relname IN (
+    'cases', 'application_submission_claims_v1',
+    'official_application_receipts_v1',
+    'official_application_receipt_evidence_v1'
+  )
+ORDER BY tbl.relname, grantee, acl.privilege_type;
+
+-- Function identity and execute grants, if the RPC already exists.
+SELECT p.oid::regprocedure AS function_identity,
+       pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       COALESCE(grantee.rolname, 'PUBLIC') AS grantee,
+       acl.privilege_type, acl.is_grantable
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace ns ON ns.oid = p.pronamespace
+LEFT JOIN LATERAL pg_catalog.aclexplode(
+  COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+) AS acl ON true
+LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
+WHERE ns.nspname = 'public'
+  AND p.proname = 'sjm_c360_official_receipt_writer_v1'
+ORDER BY function_identity, grantee;
+
+-- Presence-only Vault check. The secret value is never selected or printed.
+DO $preflight$
+DECLARE
+  v_present boolean;
+BEGIN
+  IF pg_catalog.to_regclass('vault.decrypted_secrets') IS NULL THEN
+    RAISE NOTICE 'expected_writer_secret_present=UNKNOWN (vault view missing)';
+    RETURN;
+  END IF;
+  BEGIN
+    EXECUTE
+      'SELECT EXISTS (
+         SELECT 1 FROM vault.decrypted_secrets
+         WHERE name = $1 AND decrypted_secret IS NOT NULL
+           AND length(decrypted_secret) >= 25
+       )'
+      INTO v_present
+      USING 'sjm_ypai_submit_token_20261017';
+    RAISE NOTICE 'expected_writer_secret_present=%', v_present;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      RAISE NOTICE 'expected_writer_secret_present=UNKNOWN (insufficient privilege)';
+    WHEN undefined_column THEN
+      RAISE NOTICE 'expected_writer_secret_present=UNKNOWN (vault view contract mismatch)';
+  END;
+END
+$preflight$;
+
+COMMIT;
