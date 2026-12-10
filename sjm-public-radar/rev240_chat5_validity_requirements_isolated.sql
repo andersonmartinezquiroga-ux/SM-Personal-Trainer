@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 522.
+-- Base checkpoint: latest shared revision 522; deployed DB migration base: 20261210135951.
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
@@ -355,6 +355,14 @@ END $function$$function_ddl$;
     SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
     IF v_gate IS DISTINCT FROM 'SOURCE_READY_FOR_FILTER_ONLY' THEN RAISE EXCEPTION 'current_source_not_filter_ready: %',v_gate; END IF;
     IF NOT EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'current_source_not_prepared'; END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1
+      WHERE case_key=v_case
+        AND document_draft_ready IS FALSE
+        AND document_draft_authorizes_submission IS FALSE
+        AND full_form_verified IS FALSE
+        AND authorized_to_submit IS FALSE
+    ) THEN RAISE EXCEPTION 'latest_document_packet_must_not_authorize_submission'; END IF;
     SELECT dispatch,authorizes_submission INTO v_dispatch,v_authorizes FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
     IF v_dispatch IS DISTINCT FROM 'REVIEW_COLLECTED_REQUIREMENTS' OR v_authorizes IS DISTINCT FROM false THEN RAISE EXCEPTION 'current_source_not_filter_only: %, %',v_dispatch,v_authorizes; END IF;
     IF v_stage IS DISTINCT FROM 'needs_eligibility' OR v_form_for_preparation IS DISTINCT FROM false OR v_case_approval IS DISTINCT FROM false THEN RAISE EXCEPTION 'stage_or_approval_changed'; END IF;
