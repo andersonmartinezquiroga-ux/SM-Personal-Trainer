@@ -88,6 +88,17 @@ LEFT JOIN pg_catalog.pg_attribute a
  AND a.attnum > 0 AND NOT a.attisdropped
 ORDER BY e.schema_name, e.relation_name, e.column_name;
 
+-- Reservation timestamp must be NOT NULL for attempt-after-claim ordering.
+SELECT a.attname AS column_name,
+       a.attnotnull AS not_null,
+       CASE WHEN a.attnum IS NULL THEN 'MISSING'
+            WHEN a.attnotnull IS TRUE THEN 'OK'
+            ELSE 'INCOMPATIBLE_CLAIMED_AT_MUST_BE_NOT_NULL' END AS writer_compatibility
+FROM pg_catalog.pg_attribute a
+WHERE a.attrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+  AND a.attname = 'claimed_at'
+  AND a.attnum > 0 AND NOT a.attisdropped;
+
 -- Writer-critical summary/evidence nullability/default assumptions.
 -- The site writer inserts gmail_message_id=NULL and omits both recorded_at columns.
 SELECT tbl.relname AS table_name,
