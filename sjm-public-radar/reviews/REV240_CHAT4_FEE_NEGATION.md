@@ -43,7 +43,7 @@ The candidate deliberately does not replay the original migration's table altera
 ## Verification
 
 Production PostgreSQL version was read as `17.11`. The final isolated GitHub Actions run therefore uses the matching `postgres:17.11` service image:
-- Run: `48575607439` (cleanup phase completing after all test steps passed).
+- Run: `48575607439` — final conclusion: `success` (PostgreSQL 17.11, Debian `17.11-1.pgdg13+2`).
 - Candidate migration applied successfully on PostgreSQL 17.11.
 - 26 fee-negation cases passed.
 - 3 unchanged-signal contract checks passed.
