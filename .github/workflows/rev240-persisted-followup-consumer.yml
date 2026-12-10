@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      REV240_CHAT10_WRITER_SOURCE: \${{ github.workspace }}/writer-source
+      REV240_CHAT10_WRITER_SOURCE: ${{ github.workspace }}/writer-source
     steps:
       - uses: actions/checkout@v4
       - name: Check out the existing Chat 10 writer at its pinned commit
