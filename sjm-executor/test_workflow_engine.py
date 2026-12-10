@@ -834,3 +834,69 @@ class OptionalDraftBlockerTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+
+class Rev240RequiredDocumentTests(unittest.TestCase):
+    def evaluate(self, **overrides):
+        meta = [{"name":"email","type":"email","required":True}]
+        data = dict(fields=meta, required_fields=[{"name":"email"}],
+                    unidentified_required_count=0, draft_offline=True,
+                    filled_field_names=["email"], consent_or_captcha_present=False,
+                    adapter_summary={"required_approval_scopes":[]},
+                    document_requirements=[])
+        data.update(overrides)
+        with patch("workflow_engine.inspect", return_value=source(**data)):
+            return prepare_workflow(WELLONIS, {"email":"qa@example.invalid"})
+
+    def test_required_document_absent_blocks_even_when_text_complete(self):
+        r = self.evaluate(document_requirements=[{"field_name":"resume","required":True,"attachment_state":"not_attached"}])
+        self.assertEqual(r["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(r["full_form_readiness"]["required_document_names_missing"], ["resume"])
+        self.assertEqual(r["next_action"], "resolve_remaining_required_fields")
+        self.assertFalse(r["submitted"])
+
+    def test_untrusted_file_metadata_cannot_claim_attachment(self):
+        r = self.evaluate(document_requirements=[{"field_name":"resume","required":True,"attachment_state":"attached","verified":True}])
+        self.assertEqual(r["full_form_readiness"]["required_document_names_missing"], ["resume"])
+        self.assertFalse(r["full_form_readiness"]["full_form_verified"])
+
+    def test_unknown_custom_upload_blocks_metadata_readiness(self):
+        r = self.evaluate(required_file_upload=True)
+        self.assertFalse(r["full_form_readiness"]["metadata_complete"])
+        self.assertTrue(r["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertEqual(r["next_action"], "inspect_complete_form_metadata")
+
+    def test_optional_attachment_does_not_block_completed_text_draft(self):
+        r = self.evaluate(document_requirements=[{"field_name":"resume","required":False,"attachment_state":"not_attached"}])
+        self.assertEqual(r["workflow_stage"], "draft_filled_not_submitted")
+        self.assertEqual(r["full_form_readiness"]["required_document_names_missing"], [])
+        self.assertFalse(r["submitted"])
+
+    def test_mismatched_attachment_flags_block_readiness(self):
+        r = self.evaluate(fields=[{"name":"email","type":"email","required":True},
+                                 {"name":"resume","type":"file","required":True}],
+                          required_fields=[{"name":"email"},{"name":"resume"}],
+                          document_requirements=[{"field_name":"resume","required":False}])
+        self.assertTrue(r["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertEqual(r["full_form_readiness"]["required_document_names_missing"], ["resume"])
+        self.assertFalse(r["submitted"])
+
+    def test_file_name_in_text_readback_is_not_attachment(self):
+        data=source(fields=[{"name":"resume","type":"file","required":True}],
+                    required_fields=[{"name":"resume"}], unidentified_required_count=0,
+                    draft_offline=True, filled_field_names=["resume"],
+                    consent_or_captcha_present=False, adapter_summary={},
+                    document_requirements=[{"field_name":"resume","required":True}])
+        with patch("workflow_engine.inspect", return_value=data):
+            r=prepare_workflow(WELLONIS, {"resume":"dummy.pdf"})
+        self.assertEqual(r["draft_verification"]["verified_field_names"], [])
+        self.assertEqual(r["full_form_readiness"]["required_document_names_missing"], ["resume"])
+        self.assertFalse(r["submitted"])
+
+    def test_malformed_document_metadata_fails_closed(self):
+        for doc in ({}, [None], [{"field_name":"resume","required":"true"}],
+                    [{"field_name":"resume","required":False},{"field_name":"resume","required":False}]):
+            with self.subTest(doc=doc):
+                r=self.evaluate(document_requirements=doc)
+                self.assertFalse(r["full_form_readiness"]["metadata_complete"])
+                self.assertFalse(r["submitted"])
