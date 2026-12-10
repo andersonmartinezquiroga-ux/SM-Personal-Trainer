@@ -1,7 +1,7 @@
 # REV240 — Existing Motion employer-email receipt
 
 **Working branch:** \`rev240-chat8-persisted-followup-consumer\`  
-**Adapter:** \`sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py\`  
+**Adapter:** \`sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py\` (includes \`GoogleGmailApiServiceReader\` for an already OAuth-authorized Gmail API service)  
 **Tests:** \`sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py\`  
 **CI run:** https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862  
 **Disposition:** EXISTING_EMAIL_RECEIPT_BOUND / SYNTHETIC_DKIM_TESTS_PASS / NO_EMPLOYER_REPLY_FOUND / NO_PRODUCTION_WRITES
@@ -67,16 +67,16 @@ The new email-receipt adapter is read-only and consumes the existing receipt ori
 The latest workflow checks out the exact Chat 10 PostgreSQL writer commit \`464316338e5436c22fb58ea7a1813b3dda152ab3\`, starts an ephemeral PostgreSQL 16 service, and runs both independent banks:
 
 - Site-writer PostgreSQL → Chat 8 consumer: **27 tests passed**.
-- Existing employer-email receipt adapter: **17 tests passed** (including Gmail profile binding and multipart quoted-printable MIME parsing).
-- Total: **44 tests passed**.
+- Existing employer-email receipt adapter: **19 tests passed** (including Gmail profile binding, multipart quoted-printable MIME parsing, and the authenticated Google Gmail API service seam).
+- Total: **46 tests passed**.
 
-Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48614541101
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48615186005
 
 The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
 
 ## Production boundary / next requirement
 
-The adapter is not deployed or connected to a production Gmail OAuth reader. Its injected \`read_message\` function must be backed by the authenticated Gmail API and must retrieve the exact message ID with \`include_raw_mime=true\`. It must not use a cached search result or an untrusted caller-supplied identity.
+The adapter is not deployed or connected to a production Gmail OAuth reader. The new \`GoogleGmailApiServiceReader\` wraps an already OAuth-authorized Google API service and calls \`users.getProfile(userId='me')\` plus \`users.messages.get(userId='me', id=exact_id, format='raw')\`. It does not create or refresh OAuth credentials, store tokens, or grant Gmail scopes. The service must be injected from an existing authenticated OAuth session; it must not use a cached search result or an untrusted caller-supplied identity.
 
 Before production follow-up:
 1. Wire the authenticated Gmail API reader into the existing worker without exposing OAuth tokens.
