@@ -1,0 +1,63 @@
+name: America relay assignment — PostgreSQL 16 isolated validation
+
+on:
+  push:
+    branches:
+      - "control360/america-relay-assignment-isolated-20261210"
+    paths:
+      - "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
+      - "sjm-control360/tests/postgres_validation.py"
+      - ".github/workflows/america-relay-postgres-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: america-relay-postgres-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout isolated branch and full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal PostgreSQL driver
+        run: python -m pip install "psycopg[binary]==3.2.3"
+      - name: Apply exact committed migration and run PostgreSQL integration tests
+        run: python sjm-control360/tests/postgres_validation.py
+      - name: Preserve execution and rollback evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: america-relay-postgresql-validation
+          path: sjm-control360/evidence/america-postgres-validation.json
+          retention-days: 30
+          if-no-files-found: error
