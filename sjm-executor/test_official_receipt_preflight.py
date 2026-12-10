@@ -172,10 +172,30 @@ class CompatibilityPreflightTests(unittest.TestCase):
             self.assertTrue(all(index_by_name[name][0] and index_by_name[name][1]
                                 for name in REQUIRED_INDEXES),
                             "all required indexes must be unique and valid")
+            expected_index_columns = {
+                "application_submission_claims_v1_receipt_identity_uq":
+                    ("claim_id", "case_key", "application_url"),
+                "official_application_receipts_v1_case_url_uq":
+                    ("case_key", "application_url"),
+                "official_application_receipts_v1_site_reference_uq":
+                    ("employer_reference",),
+                "official_application_receipt_evidence_v1_pkey":
+                    ("claim_id",),
+                "official_application_receipt_evidence_case_url_uq":
+                    ("case_key", "application_url"),
+            }
+            for index_name, columns in expected_index_columns.items():
+                definition = index_by_name[index_name][3].lower()
+                for column in columns:
+                    self.assertIn(column, definition,
+                                  index_name + " has an unexpected key definition")
+
             site_ref_index = index_by_name["official_application_receipts_v1_site_reference_uq"]
             self.assertTrue(site_ref_index[2], "site reference index must be partial")
             self.assertIn("receipt_origin", site_ref_index[3])
+            self.assertIn("site_confirmation", site_ref_index[3])
             self.assertIn("employer_reference", site_ref_index[3])
+            self.assertIn("is not null", site_ref_index[3].lower())
 
             constraint_rows = conn.execute("""
                 SELECT conname, convalidated FROM pg_catalog.pg_constraint con
