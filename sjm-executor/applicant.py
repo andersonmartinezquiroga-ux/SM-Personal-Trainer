@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright,TimeoutError as PlaywrightTimeoutError
-from form_adapter import classify_application_form
+from form_adapter import classify_application_form, application_surface
 
 ALLOWED={
  # Four exact registered Greenhouse listings; public inspection only.
@@ -197,7 +197,10 @@ def is_safe_public_ashby_query(request):
 def is_security_challenge_title(title):
     """Classification only: NEVER bypass or solve a browser challenge."""
     value=(title or "").strip().lower()
-    return value in ("just a moment...","just a moment","attention required!","verify you are human") or "cloudflare challenge" in value
+    return (value in ("just a moment...","just a moment","attention required!","verify you are human",
+                      "it needs a human touch") or "cloudflare challenge" in value
+            or value.startswith(("checking your browser","please wait while we verify",
+                                 "verify you are human","verifica que eres humano")))
 
 def is_source_access_blocked_title(title):
     """Distinguish a site access-denial page from an actual job listing."""
@@ -239,6 +242,240 @@ def checked_url(url):
         raise ValueError("Workana job is not an expressly registered case URL")
     return url
 
+def same_case_location(final_url, requested_url):
+    """Allow the same registered case and only its known public application suffix."""
+    checked_url(final_url)
+    checked_url(requested_url)
+    actual, expected = urlparse(final_url), urlparse(requested_url)
+    if (actual.scheme, actual.hostname, actual.port or 443, actual.query) != (
+            expected.scheme, expected.hostname, expected.port or 443, expected.query):
+        raise ValueError("application_case_mismatch")
+    path = expected.path.rstrip("/") or "/"
+    allowed = {path}
+    suffix = {"jobs.lever.co":"/apply","jobs.ashbyhq.com":"/application"}.get(expected.hostname)
+    if suffix and not path.endswith(suffix):
+        allowed.add(path + suffix)
+    if (actual.path.rstrip("/") or "/") not in allowed:
+        raise ValueError("application_case_mismatch")
+    return final_url
+
+
+def page_personal_access(page):
+    """Classify visible credentials or verification without reading or entering values."""
+    title = (page.title() or "").strip().lower()
+    if re.match(r"^(sign in|log in|login|inicia sesi[oó]n|iniciar sesi[oó]n|acceso a tu cuenta)(?:$|[\s:|–-])", title):
+        return True
+    controls = page.locator('input[type="password"],input[autocomplete="current-password"],'
+                            'input[autocomplete="new-password"],input[autocomplete="one-time-code"],'
+                            'input[name="otp"],input[name="verification_code"],input[name="verificationCode"]')
+    return any(node.is_visible() and node.is_enabled() for node in controls.all()[:30])
+
+
+
+def page_challenge_detected(page):
+    """Detect a human/security challenge without interacting with it."""
+    if is_security_challenge_title(page.title()):
+        return True
+    markers = page.locator(
+        "iframe[src*='turnstile'], iframe[src*='recaptcha'], "
+        ".cf-challenge-running, #challenge-running, [data-sitekey]"
+    )
+    if any(node.is_visible() for node in markers.all()[:12]):
+        return True
+    try:
+        body = page.locator("body").inner_text(timeout=1200).lower()[:2500]
+    except Exception:
+        body = ""
+    return any(marker in body for marker in (
+        "verify you are human", "checking your browser",
+        "complete the security check", "unusual traffic",
+        "verifica que eres humano", "confirma que eres humano",
+    ))
+
+
+def application_form_signature(form):
+    """Stable public schema fingerprint; deliberately excludes entered values."""
+    nodes = form.locator("input, select, textarea").all()
+    if len(nodes) > 45:
+        raise ValueError("form_field_limit_exceeded")
+    signature = []
+    for node in nodes:
+        meta = public_field_metadata(node)
+        signature.append((
+            meta["name"], meta["type"], meta["label"], meta["required"],
+            meta["visible"], meta["enabled"],
+            (node.get_attribute("accept") or "")[:160],
+            node.get_attribute("multiple") is not None,
+        ))
+    return tuple(signature)
+
+
+def verify_ypai_speech_form_state(page, url, expected_signature=None, observed_url=None):
+    """Fail closed on URL/session/challenge/form changes during offline inspection."""
+    expected = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
+    if url != expected:
+        return "wrong_registered_form_url", None, None
+    try:
+        if checked_browser_location(observed_url or page.url, url) != url:
+            return "case_url_changed", None, None
+    except ValueError:
+        return "case_url_changed", None, None
+    if page_challenge_detected(page):
+        return "human_challenge_required", None, None
+    if page_personal_access(page):
+        return "personal_session_required", None, None
+    visible_forms = [form for form in page.locator("form").all() if form.is_visible()]
+    if len(visible_forms) != 1:
+        return "visible_form_not_unique", None, None
+    form = visible_forms[0]
+    try:
+        signature = application_form_signature(form)
+    except (ValueError, PlaywrightTimeoutError):
+        return "form_schema_unreadable", None, None
+    if expected_signature is not None and signature != expected_signature:
+        return "form_fields_changed", None, signature
+    return "ok", form, signature
+
+
+def validate_ypai_speech_form(form):
+    """Match the exact reviewed public form schema; country is not required."""
+    nodes = form.locator("input, select, textarea").all()
+    metadata = [public_field_metadata(node) for node in nodes]
+    required = [item for item in metadata if item["required"] and item["visible"]]
+    required_names = [item["name"] for item in required]
+    if len(required_names) != len(set(required_names)):
+        return "required_field_schema_changed", []
+    if set(required_names) != {"name", "email", "consent"}:
+        return "required_field_schema_changed", required_names
+    required_types = {item["name"]: item["type"] for item in required}
+    if required_types != {"name": "text", "email": "email", "consent": "checkbox"}:
+        return "required_field_schema_changed", required_names
+    for item in metadata:
+        if item["type"] == "file" and (item["name"] != "cv" or item["required"]):
+            return "document_field_schema_changed", required_names
+    return "expected_form_schema", required_names
+
+
+def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
+    """Simulate the reviewed form locally; never touch consent or click Submit."""
+    probe = {
+        "form_url": url, "offline": False, "apply_control_clicked": False,
+        "verified_fields": [], "required_fields": [],
+        "country_required": False, "cv_optional": False,
+        "consent_touched": False, "submit_clicked": False,
+        "external_submission": False, "requests_blocked": [],
+    }
+
+    def abort_and_record(route):
+        request = route.request
+        parsed = urlparse(request.url)
+        if len(probe["requests_blocked"]) < 12:
+            probe["requests_blocked"].append({
+                "method": request.method, "host": parsed.hostname,
+                "path": parsed.path[:120],
+            })
+        route.abort()
+
+    try:
+        context.set_offline(True)
+        context.route("**/*", abort_and_record)
+        probe["offline"] = True
+        if url != "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co":
+            probe["stop_reason"] = "wrong_registered_form_url"
+            return probe
+        try:
+            if checked_browser_location(observed_url or page.url, url) != url:
+                probe["stop_reason"] = "case_url_changed"
+                return probe
+        except ValueError:
+            probe["stop_reason"] = "case_url_changed"
+            return probe
+        if page_challenge_detected(page):
+            probe["stop_reason"] = "human_challenge_required"
+            return probe
+        if page_personal_access(page):
+            probe["stop_reason"] = "personal_session_required"
+            return probe
+        forms = page.locator("form").all()
+        if len(forms) != 1:
+            probe["stop_reason"] = "form_not_unique"
+            return probe
+        form = forms[0]
+        if not form.locator('[name="name"]').is_visible():
+            controls = page.get_by_role(
+                "button", name=re.compile(r"^apply(?: now| for this role| for this job)?$", re.I)
+            )
+            links = page.get_by_role(
+                "link", name=re.compile(r"^apply(?: now| for this role| for this job)?$", re.I)
+            )
+            visible = [
+                item for item in controls.all() + links.all()
+                if item.is_visible() and item.get_attribute("type") != "submit"
+            ]
+            if len(visible) != 1:
+                probe["stop_reason"] = "public_apply_control_not_unique"
+                return probe
+            visible[0].click(timeout=2500, no_wait_after=True)
+            probe["apply_control_clicked"] = True
+
+        state, form, signature = verify_ypai_speech_form_state(
+            page, url, observed_url=observed_url
+        )
+        if state != "ok":
+            probe["stop_reason"] = state
+            return probe
+        schema, required_names = validate_ypai_speech_form(form)
+        probe["required_fields"] = required_names
+        if schema != "expected_form_schema":
+            probe["stop_reason"] = schema
+            return probe
+        probe["cv_optional"] = any(
+            node.get_attribute("name") == "cv"
+            and (node.get_attribute("type") or "").lower() == "file"
+            and node.get_attribute("required") is None
+            for node in form.locator('input[type="file"]').all()
+        )
+
+        for name, value in (("name", "Offline Test"), ("email", "offline-test@example.invalid")):
+            state, current_form, current_signature = verify_ypai_speech_form_state(
+                page, url, signature, observed_url=observed_url
+            )
+            if state != "ok":
+                probe["stop_reason"] = state
+                return probe
+            target = current_form.locator(f'input[name="{name}"]')
+            expected_type = "email" if name == "email" else "text"
+            if target.count() != 1 or not target.is_visible() or not target.is_enabled():
+                probe["stop_reason"] = "required_field_unavailable"
+                return probe
+            if (target.get_attribute("type") or "text").lower() != expected_type:
+                probe["stop_reason"] = "required_field_type_changed"
+                return probe
+            target.fill(value, timeout=2500)
+            if target.input_value(timeout=1500) != value:
+                probe["stop_reason"] = "synthetic_readback_mismatch"
+                return probe
+            state, _, _ = verify_ypai_speech_form_state(
+                page, url, signature, observed_url=observed_url
+            )
+            if state != "ok":
+                probe["stop_reason"] = state
+                return probe
+            probe["verified_fields"].append(name)
+
+        probe["stop_reason"] = "owner_consent_required"
+        probe["ready_to_submit"] = False
+    except Exception as exc:
+        probe["stop_reason"] = "diagnostic_error"
+        probe["diagnostic_error"] = type(exc).__name__
+    finally:
+        # No click, request, or consent is permitted after this point.
+        probe["submit_clicked"] = False
+        probe["consent_touched"] = False
+        probe["external_submission"] = False
+    return probe
+
+
 def checked_browser_location(final_url, requested_url):
     """Validate Workana's post-load address without broadening permitted requests.
 
@@ -249,7 +486,7 @@ def checked_browser_location(final_url, requested_url):
     """
     checked_url(requested_url)
     try:
-        return checked_url(final_url)
+        return same_case_location(final_url, requested_url)
     except ValueError:
         expected = urlparse(requested_url)
         actual = urlparse(final_url) if isinstance(final_url, str) and len(final_url) <= 1000 else None
@@ -272,8 +509,7 @@ def checked_browser_location(final_url, requested_url):
         if any(name.lower() in forbidden for name, _ in parse_qsl(actual.query, keep_blank_values=True)):
             raise
         canonical = actual._replace(query="").geturl()
-        checked_url(canonical)
-        return canonical
+        return same_case_location(canonical, requested_url)
 
 def navigate_public_page(page, url):
     """Bounded read-only navigation; tolerate slow nonessential resources.
@@ -678,7 +914,7 @@ def inspect(url, fields=None):
                 if route.request.is_navigation_request():
                     if route.request.method != "GET":
                         return route.abort()
-                    checked_url(route.request.url)
+                    same_case_location(route.request.url, url)
                     return route.continue_()
                 if is_safe_readonly_asset(route.request.url,route.request.method):
                     return route.continue_()
@@ -717,7 +953,11 @@ def inspect(url, fields=None):
         # FOLLOW PUBLIC GET ONLY: never click Submit and never transmit applicant data.
         result["followed_application_page"]=False
         apply_suffix={"jobs.ashbyhq.com":"/application","jobs.lever.co":"/apply"}.get(source)
-        if apply_suffix and page.locator("input,select,textarea").count()==0:
+        initial_challenge = is_security_challenge_title(page.title()) or page.locator(
+            "iframe[src*='turnstile'], iframe[src*='recaptcha'], .cf-challenge-running, #challenge-running").count()>0
+        if (apply_suffix and not initial_challenge and not page_personal_access(page)
+                and not is_source_access_blocked_title(page.title())
+                and page.locator("input,select,textarea").count()==0):
             if not urlparse(page.url).path.rstrip("/").endswith(apply_suffix):
                 application_url=url.rstrip("/")+apply_suffix
                 checked_url(application_url)
@@ -740,6 +980,7 @@ def inspect(url, fields=None):
         result["challenge_detected"]=is_security_challenge_title(result["title"]) or (
             page.locator("iframe[src*='turnstile'], iframe[src*='recaptcha'], .cf-challenge-running, #challenge-running").count()>0)
         result["source_access_blocked"]=is_source_access_blocked_title(result["title"])
+        result["personal_access_required"]=page_personal_access(page)
         result["form_count"]=page.locator("form").count()
         # Only public form destination metadata for the new exact YPAI case.
         # No form values, cookies, POST requests or credentials are collected.
@@ -803,8 +1044,23 @@ def inspect(url, fields=None):
             # This is a public initial-step snapshot, not full-form evidence.
             result["fields"]=visible_tusclases_wizard_fields(page)
         else:
-            for node in page.locator("input, select, textarea").all()[:45]:
-                result["fields"].append(public_field_metadata(node))
+            forms = page.locator("form").all()
+            groups = [[public_field_metadata(node) for node in form.locator("input, select, textarea").all()[:45]]
+                      for form in forms[:20]]
+            # Ashby can render the exact application without an HTML form element.
+            if not groups and source=="jobs.ashbyhq.com" and urlparse(page.url).path.endswith("/application"):
+                groups = [[public_field_metadata(node) for node in page.locator("input, select, textarea").all()[:45]]]
+            login_link = any(link.is_visible() for link in page.locator(
+                'a[href*="/login"],a[href*="/signup"],a[href*="/auth/"]').all()[:40])
+            surface, index = application_surface(
+                groups, login_link=login_link, personal_access=result["personal_access_required"],
+                challenge=result["challenge_detected"], allow_hidden=source=="freelancer.ypai.ai")
+            if len(forms)>20 and surface=="exact_application_surface":
+                surface, index = "ambiguous_application_surface", None
+            result["application_surface_status"]=surface
+            result["personal_access_required"] = surface=="personal_access_required"
+            if index is not None:
+                result["fields"]=groups[index]
         # Only public field names/labels are collected. Never return or persist entered values.
         # This lets Control 360 stop BEFORE requesting forbidden personal details.
         result["required_fields"]=[
@@ -859,9 +1115,10 @@ def inspect(url, fields=None):
         result["form_inspection_status"]="complete" if result["fields"] else "incomplete_dynamic_or_no_form"
         # Public preflight evidence; absence of fields is NEVER evidence of an application.
         result["listing_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and bool(result["title"]) and bool(page.locator("h1,h2").count())
-        result["application_form_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and bool(
-            result["form_fields_total"] and (result["form_count"] or
-              (source=="jobs.ashbyhq.com" and urlparse(page.url).path.endswith("/application"))))
+        result["application_form_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and (not result["personal_access_required"]) and bool(
+            result["form_fields_total"] and (
+              result.get("application_surface_status")=="exact_application_surface"
+              or url=="https://www.tusclases.co/anunciarse/profesor-particular"))
         result["login_link_visible"]=page.locator('a[href*="/login"],a[href*="/signup"],a[href*="/auth/"]').count()>0
         result["apply_link_visible"]=page.locator('a[href*="/apply"], a[href*="/application"], a[href*="/signup"]').count()>0
         result["blocked_resource_metadata"]=blocked_resources[:12] if not result["fields"] else []
@@ -870,6 +1127,7 @@ def inspect(url, fields=None):
             url, result["fields"], challenge=result["challenge_detected"],
             source_blocked=result["source_access_blocked"],
             form_visible=result["application_form_visible"],
+            personal_access=result["personal_access_required"],
             required_cv_hint=result["required_cv"] if source=="jobs.lever.co" else False
         )
         if (url=="https://www.tusclases.co/anunciarse/profesor-particular"
@@ -911,8 +1169,9 @@ def inspect(url, fields=None):
             result["reviewed_public_choices"]["specialty_observation_status"]="requires_verified_profession"
         if fields:
             # Draft data stays in the local browser: no network activity after public inspection.
-            if result['challenge_detected'] or result['source_access_blocked']:
-                raise ValueError('Draft blocked by source or human challenge')
+            if (result['challenge_detected'] or result['source_access_blocked']
+                    or result['personal_access_required'] or not result['application_form_visible']):
+                raise ValueError('Draft blocked: personal access, challenge or no exact application surface')
             ctx.set_offline(True)
             ctx.route('**/*', lambda route: route.abort())
             filled=[]
@@ -1028,7 +1287,13 @@ def inspect(url, fields=None):
             result['draft_field_failure_reasons']=reasons
             result["filled_field_names"]=filled
             result["no_user_values_returned"]=True
-        if (motion_role or speech_role) and not fields and result["application_form_visible"] and not result["challenge_detected"]:
+        if (speech_role and not fields and result["application_form_visible"]
+                and not result["challenge_detected"] and not result["source_access_blocked"]
+                and not result["personal_access_required"]):
+            result["speech_offline_diagnostic"] = run_ypai_speech_offline_diagnostic(
+                page, ctx, url
+            )
+        if motion_role and not fields and result["application_form_visible"] and not result["challenge_detected"]:
             # Strictly local diagnostic. All requests are aborted and Chromium is
             # offline BEFORE any synthetic value or form interaction. The result
             # contains request method/path only, never values, cookies or bodies.
