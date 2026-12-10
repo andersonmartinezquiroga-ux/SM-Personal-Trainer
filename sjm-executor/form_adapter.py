@@ -49,7 +49,16 @@ def application_surface(groups, *, login_link=False, personal_access=False, chal
                                  'applicantname','candidatefullname','candidatename'})
         resume = any(f.get('type') == 'file' and CV.search(str(f.get('name',''))+' '+str(f.get('label','')))
                      for f in usable)
-        if email and (identity or resume):
+        # A newsletter/contact form may also have name and email. Require
+        # job-specific evidence: CV, explicit application consent, or ATS
+        # question/identity fields (as observed on YPAI and Greenhouse).
+        application_signal = resume or any(
+            re.search(r'\b(application|applying|postulaci[oó]n|candidatura)\b',
+                      str(f.get('label','')), re.I)
+            or str(f.get('name','')).startswith('question_')
+            for f in usable
+        )
+        if email and (identity or resume) and application_signal:
             candidates.append(index)
     if len(candidates) == 1:
         return 'exact_application_surface', candidates[0]
