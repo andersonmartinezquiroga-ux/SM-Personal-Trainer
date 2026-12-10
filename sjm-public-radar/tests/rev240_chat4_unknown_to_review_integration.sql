@@ -106,6 +106,16 @@ CREATE TABLE sjm_ops.public_job_site_allowlist (
     url text,
     enabled boolean
 );
+CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1()
+ RETURNS jsonb
+ LANGUAGE sql
+ SET search_path TO ''
+AS $function$
+ SELECT jsonb_build_object('status','stub');
+$function$;
+REVOKE EXECUTE ON FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_eligibility_triage_tick_v1() TO postgres;
+
 \ir ../migrations/20261210_rev240_chat4_triage_declared_location_candidate.sql
 
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_sync_preparation_action_v1()
@@ -335,6 +345,17 @@ DECLARE
     alias_pipeline_row record;
     us_pipeline_row record;
 BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM pg_proc p
+        CROSS JOIN LATERAL aclexplode(p.proacl) a
+        WHERE p.oid='sjm_ops.radar_mundial_eligibility_triage_tick_v1()'::regprocedure
+          AND a.grantee=0
+          AND a.privilege_type='EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'candidate triage replacement broadened PUBLIC execute access';
+    END IF;
+
     triage_result := sjm_ops.radar_mundial_eligibility_triage_tick_v1();
 
     IF triage_result->>'status' <> 'ok'
@@ -436,6 +457,6 @@ BEGIN
         RAISE EXCEPTION 'unexpected submission receipt or claim created';
     END IF;
 
-    RAISE NOTICE 'PASS: candidate triage reads declared location; Greenhouse EU alias normalized; US location heading flagged from declared_location; no eligibility confirmation, stage change, receipt, claim, or external submission';
+    RAISE NOTICE 'PASS: candidate triage reads declared location; preserves restricted ACL; Greenhouse EU alias normalized; US location heading flagged; no eligibility confirmation, stage change, receipt, claim, or external submission';
 END
 $unknown_to_review_integration$;
