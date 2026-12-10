@@ -87,6 +87,57 @@ def _reviewed_radio_group(url, metadata, required):
     return True
 
 
+def _document_blockers(public, metadata):
+    """Check upload requirements independently of text-field readback.
+    This workflow has no attachment payload or authenticated local file proof.
+    Never treat a file input's name, text value or untrusted metadata as an annex.
+    """
+    file_names = set()
+    required_files = set()
+    malformed = False
+    if isinstance(metadata, list):
+        for row in metadata:
+            if isinstance(row, dict) and row.get("type") == "file":
+                name = row.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    malformed = True
+                    continue
+                file_names.add(name)
+                if row.get("required") is True:
+                    required_files.add(name)
+    documents = public.get("document_requirements")
+    if documents is None:
+        malformed = malformed or bool(file_names)
+        documents = []
+    elif not isinstance(documents, list):
+        malformed = True
+        documents = []
+    seen = set()
+    explicit_required = set()
+    for row in documents:
+        if not isinstance(row, dict):
+            malformed = True
+            continue
+        name = row.get("field_name")
+        if (not isinstance(name, str) or not name.strip()
+                or type(row.get("required")) is not bool or name in seen):
+            malformed = True
+            continue
+        seen.add(name)
+        file_names.add(name)
+        if row["required"]:
+            explicit_required.add(name)
+    if required_files - explicit_required:
+        malformed = True
+    required_files.update(explicit_required)
+    # Custom upload widgets (e.g. Lever) may lack a named HTML file input.
+    if public.get("required_file_upload") is True and not required_files:
+        malformed = True
+    if public.get("required_cv") is True and not required_files:
+        malformed = True
+    return file_names, sorted(required_files), malformed
+
+
 def prepare_workflow(url, requested_fields=None):
     """Return public evidence + staged instructions without false submission."""
     checked_url(url)  # strict allowlisted HTTPS origin/path before any browser call
@@ -105,6 +156,8 @@ def prepare_workflow(url, requested_fields=None):
         raise ValueError("invalid_draft_evidence")
     # Only explicitly requested fields read back in a network-isolated draft count.
     filled = list(dict.fromkeys(x for x in filled if isinstance(x,str) and x in fields)) if public.get("draft_offline") is True else []
+    file_names, required_documents, document_metadata_incomplete = _document_blockers(public, public.get("fields"))
+    filled = [x for x in filled if x not in file_names]
     missing = [x for x in fields if x not in filled]
     public["draft_verification"] = {"requested_field_names":list(fields),
         "verified_field_names":filled,"missing_field_names":missing,
@@ -114,7 +167,7 @@ def prepare_workflow(url, requested_fields=None):
     required = public.get("required_fields")
     unknown = public.get("unidentified_required_count")
     required_names = sorted(set(x["name"] for x in required if isinstance(x,dict) and isinstance(x.get("name"),str) and x["name"])) if isinstance(required,list) else []
-    pending_required = [x for x in required_names if x not in filled]
+    pending_required = sorted(set(x for x in required_names if x not in filled) | set(required_documents))
     # Only explicitly optional fields with complete public metadata may be
     # deferred. Unknown field identities are not silently treated as optional.
     metadata = public.get("fields")
@@ -136,6 +189,7 @@ def prepare_workflow(url, requested_fields=None):
     reviewed_radio_duplicate = _reviewed_radio_group(url, metadata, required)
     metadata_complete = (
         not partial_wizard
+        and not document_metadata_incomplete
         and isinstance(metadata, list) and bool(metadata)
         and len(valid_fields) == len(metadata)
         and (len(set(field_names)) == len(field_names) or reviewed_radio_duplicate)
@@ -156,6 +210,8 @@ def prepare_workflow(url, requested_fields=None):
     public["draft_verification"]["unresolved_missing_field_names"] = unresolved_missing
     public["full_form_readiness"] = {
         "required_field_names_missing":pending_required,
+        "required_document_names_missing":required_documents,
+        "document_metadata_incomplete":document_metadata_incomplete,
         "unidentified_required_count":unknown if isinstance(unknown,int) and unknown>=0 else None,
         "metadata_complete":metadata_complete,
         "full_form_verified":False
