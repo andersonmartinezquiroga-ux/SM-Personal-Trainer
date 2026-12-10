@@ -52,7 +52,7 @@ The receipt email also contains a one-time sign-in link and code. Neither was op
 
 ## Reply search
 
-A read-only Gmail search for messages from \`ypai.ai\` after the receipt date returned only the original application-received email. The separate support follow-up thread asking about paid hours, retakes, home recording, equipment and consent contains one sent message and no reply.
+A read-only Gmail search for messages from \`ypai.ai\` after the receipt date returned only the original application-received email. A second search for the exact reference across Gmail returned exactly two messages: the original receipt and the user's sent clarification to YPAI. The separate support follow-up thread asking about paid hours, retakes, home recording, equipment and consent contains one sent message and no reply.
 
 Therefore the current state remains **application received; awaiting employer response**. Receipt is not selection or a paid-work offer.
 
@@ -67,10 +67,10 @@ The new email-receipt adapter is read-only and consumes the existing receipt ori
 The latest workflow checks out the exact Chat 10 PostgreSQL writer commit \`464316338e5436c22fb58ea7a1813b3dda152ab3\`, starts an ephemeral PostgreSQL 16 service, and runs both independent banks:
 
 - Site-writer PostgreSQL → Chat 8 consumer: **27 tests passed**.
-- Existing employer-email receipt adapter: **19 tests passed** (including Gmail profile binding, multipart quoted-printable MIME parsing, and the authenticated Google Gmail API service seam).
-- Total: **46 tests passed**.
+- Existing employer-email receipt adapter: **20 tests passed** (including Gmail profile binding, multipart quoted-printable MIME parsing, authenticated Google Gmail API service seam, and required DKIM coverage of From/To/Subject/Date/Message-ID).
+- Total: **47 tests passed**.
 
-Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48615186005
+Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48615510849
 
 The email adapter tests cover valid cryptographic DKIM verification, tampering, wrong keys, forged/duplicate Authentication-Results, wrong sender/subject/date/selector, message/thread/timestamp binding, missing raw MIME, base64url mismatch, ambiguous reference, mismatched receipt row, and prevention of body/OTP leakage.
 
