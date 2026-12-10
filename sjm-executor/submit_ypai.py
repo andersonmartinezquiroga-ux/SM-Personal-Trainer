@@ -210,13 +210,14 @@ def motion_readiness_before_browser(name, email):
     return True
 
 
-def authorize_and_click_motion_once(name, email, click_once):
-    """Recheck owner authorization, consume one durable claim, then click once.
+def authorize_and_click_motion_once(name, email, record_claim, click_once):
+    """Recheck owner authorization, persist the claim id, then click once.
 
     The readiness check is read-only. The claim bridge re-runs the database
     submission gate (including zero-cost evidence, fresh case-specific consent,
     and receipt/claim deduplication) immediately before the only possible click.
-    A denial or uncertain claim is terminal: the click is never reached.
+    The claim id is recorded BEFORE the click so an ambiguous click remains
+    fenced from retries. A denial or uncertain claim never reaches the click.
     """
     try:
         motion_readiness_before_browser(name, email)
@@ -226,6 +227,7 @@ def authorize_and_click_motion_once(name, email, click_once):
         claim_id = reserve_motion_once()
     except ValueError as exc:
         raise MotionSubmissionGuardRejected("claim", str(exc)) from None
+    record_claim(claim_id)
     click_once()
     return claim_id
 
@@ -470,13 +472,16 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # after browser preparation, before consuming the durable claim.
             # Couple the last authorization recheck, one-time DB claim and click.
             # No browser submit is reachable when either gate rejects or is uncertain.
+            def record_claim(claim_id):
+                out["submission_claim_id"] = claim_id
+
             def click_once():
                 out["attempted_submit"] = True
                 buttons.first.click(timeout=10000, no_wait_after=True)
 
             try:
-                out["submission_claim_id"] = authorize_and_click_motion_once(
-                    name, email, click_once
+                authorize_and_click_motion_once(
+                    name, email, record_claim, click_once
                 )
             except MotionSubmissionGuardRejected as exc:
                 out["status"] = (
