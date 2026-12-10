@@ -881,3 +881,88 @@ class OptionalDraftBlockerTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+
+class YPAISpeechSharedSyntheticFixtureWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        from form_adapter import YPAI_SPEECH_SYNTHETIC_CASE_ID, YPAI_SPEECH_SYNTHETIC_URL
+        self.case_id = YPAI_SPEECH_SYNTHETIC_CASE_ID
+        self.url = YPAI_SPEECH_SYNTHETIC_URL
+
+    def test_chat7_validator_uses_adapter_fixture_and_missing_required_fields_block(self):
+        from workflow_engine import prepare_ypai_speech_synthetic_fixture
+        with patch("workflow_engine.inspect") as portal_inspector:
+            result = prepare_ypai_speech_synthetic_fixture(self.case_id, self.url)
+            portal_inspector.assert_not_called()
+        self.assertEqual(result["fixture_identity"], {
+            "case_id": self.case_id, "url": self.url, "synthetic": True
+        })
+        self.assertFalse(result["portal_contacted"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"],
+            ["consent", "email", "name"],
+        )
+        self.assertEqual(
+            result["full_form_readiness"]["required_document_names_missing"], []
+        )
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertTrue(result["full_form_readiness"]["metadata_complete"])
+        self.assertEqual(result["workflow_stage"], "required_fields_unfilled")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
+        self.assertEqual(
+            result["workflow_steps"][-2]["status"], "blocked_by_required_fields"
+        )
+        self.assertEqual(
+            result["adapter_summary"]["required_approval_scopes"],
+            ["terms_or_privacy"],
+        )
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+        self.assertFalse(result["completion_verified"])
+
+    def test_synthetic_name_and_email_readback_still_blocks_on_untouched_consent(self):
+        from form_adapter import build_ypai_speech_synthetic_fixture
+        public = build_ypai_speech_synthetic_fixture(self.case_id, self.url)
+        public["draft_offline"] = True
+        public["filled_field_names"] = ["name", "email"]
+        with patch("workflow_engine.inspect", return_value=public):
+            result = prepare_workflow(
+                self.url,
+                {"name": "Synthetic Example", "email": "example@example.invalid"},
+            )
+        self.assertEqual(result["draft_verification"]["verified_field_names"], ["name", "email"])
+        self.assertEqual(
+            result["full_form_readiness"]["required_field_names_missing"], ["consent"]
+        )
+        self.assertEqual(result["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+        self.assertNotIn("consent", result["draft_verification"]["verified_field_names"])
+
+    def test_optional_cv_absence_does_not_block_speech_fixture(self):
+        from workflow_engine import prepare_ypai_speech_synthetic_fixture
+        result = prepare_ypai_speech_synthetic_fixture(self.case_id, self.url)
+        self.assertEqual(result["full_form_readiness"]["required_document_names_missing"], [])
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertFalse(next(x for x in result["fields"] if x["name"] == "cv")["required"])
+        self.assertNotIn("cv", result["full_form_readiness"]["required_field_names_missing"])
+
+    def test_fixture_case_or_url_mismatch_fails_without_inspection(self):
+        from workflow_engine import prepare_ypai_speech_synthetic_fixture
+        with patch("workflow_engine.inspect") as portal_inspector:
+            with self.assertRaisesRegex(ValueError, "ypai_speech_synthetic_fixture_identity_mismatch"):
+                prepare_ypai_speech_synthetic_fixture("synthetic:wrong-case", self.url)
+            with self.assertRaisesRegex(ValueError, "ypai_speech_synthetic_fixture_identity_mismatch"):
+                prepare_ypai_speech_synthetic_fixture(
+                    self.case_id,
+                    "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co",
+                )
+            portal_inspector.assert_not_called()
+
+    def test_speech_fixture_does_not_import_video_fields(self):
+        from workflow_engine import prepare_ypai_speech_synthetic_fixture
+        result = prepare_ypai_speech_synthetic_fixture(self.case_id, self.url)
+        names = {x["name"] for x in result["fields"]}
+        self.assertEqual(names, {"name", "email", "consent", "cv"})
+        self.assertTrue(names.isdisjoint({"l1", "education_level", "years_experience"}))
