@@ -128,3 +128,17 @@ Passing run:
 - 15 offline adapter/API tests, 18 PostgreSQL 16 tests, one restricted/read-only preflight test, and Python compile all passed.
 
 This remains a rehearsal on disposable PostgreSQL. Production Supabase schema and data have not been inspected. No production DB, portal, submission, deployment, permissions or main branch was touched.
+
+
+## Fail-closed migration guard — 2026-12-10
+
+The migration itself now validates the exact postconditions before defining the writer RPC. It refuses to proceed if an IF NOT EXISTS operation encounters a same-named but incorrectly keyed index, if the site-reference index is not partial with the expected predicate, if the evidence table has missing/wrong-type/not-null columns, if required evidence constraints are absent/unvalidated, or if evidence RLS is not enabled.
+
+A regression test replaces the site-reference index with a same-named but wrong unique index and confirms the migration stops with receipt_writer_incompatible_site_reference_index. It then repairs the synthetic fixture and reruns the migration successfully. Legacy verified-employer-email reapply test also remains green.
+
+Latest CI:
+- Commit: 5d78a71d09e0c8f6c65c9538cc38ecd6365ef177
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48595211159
+- 15 offline adapter/API tests, 19 PostgreSQL 16 tests, one read-only preflight test and Python compile all passed.
+
+Still only a disposable PostgreSQL rehearsal. Production Supabase schema/data have not been inspected; no production DB, portal, submission, deployment, permissions or main branch was touched.
