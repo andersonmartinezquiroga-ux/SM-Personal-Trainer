@@ -404,6 +404,43 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
                 ALTER COLUMN recorded_at SET DEFAULT clock_timestamp()
             """)
             conn.execute(MIGRATION.read_text(encoding="utf-8"))
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN recorded_at DROP NOT NULL
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_incompatible_summary_table_nullability_or_default",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipts_v1
+                ALTER COLUMN recorded_at SET NOT NULL
+            """)
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                ALTER COLUMN claimed_at DROP NOT NULL
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_claimed_at_must_be_not_null",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                ALTER COLUMN claimed_at SET NOT NULL
+            """)
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
 
     def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
         received = datetime.now(timezone.utc) - timedelta(days=2)
