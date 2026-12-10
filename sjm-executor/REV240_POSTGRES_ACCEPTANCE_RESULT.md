@@ -116,3 +116,15 @@ Passing CI:
 - 15 offline adapter/API tests, 17 PostgreSQL 16 tests, one read-only preflight test, and Python compile all passed.
 
 Production remains deliberately uninspected. The preflight has not been run against active Supabase, so actual production columns, duplicate counts, role ownership, RLS and Vault-secret presence are still unknown. No production DB, portal, submission, deployment, permissions or main branch was touched.
+
+
+## Migration replay and exact index shape — 2026-12-10
+
+Added a PostgreSQL regression that reruns the proposed migration when a synthetic legacy verified_employer_email receipt already exists. The migration reapply preserved the original Gmail message ID, reference and timestamp, and the email receipt remained updateable. The compatibility test also verifies each unique index's key columns and the site-reference partial predicate, not just index names.
+
+Passing run:
+- Commit: bb34a1047e8debd0f2f28b337a881491f7e93a8e
+- CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48594570412
+- 15 offline adapter/API tests, 18 PostgreSQL 16 tests, one restricted/read-only preflight test, and Python compile all passed.
+
+This remains a rehearsal on disposable PostgreSQL. Production Supabase schema and data have not been inspected. No production DB, portal, submission, deployment, permissions or main branch was touched.
