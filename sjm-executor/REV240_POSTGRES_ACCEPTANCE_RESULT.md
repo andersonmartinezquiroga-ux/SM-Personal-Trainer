@@ -38,3 +38,18 @@ The second expediente and its reference are synthetic fixtures. fixture_referenc
 ## Scope boundary
 
 This is a reproducible acceptance test of the bank schema and PostgreSQL transaction constraints. It is NOT a test of sjm_c360_official_receipt_writer_v1, a real receipt, a real consent/authorization, or a production integration. The test probes are inline acceptance-test SQL, not a reusable writer module. No main branch, production schema, permission, deployment, portal, or global continuity checkpoint was changed.
+
+
+## Correction and integration status — 2026-12-10
+
+Important scope clarification: the base Python contract at 6283cbd defines the Motion and Gesture Performer case, URL and role. The initial six-test bank above used the separate synthetic fixture SJM-REV240-YPAI-SPEECH-001. Those six tests proved generic PostgreSQL bank constraints only; they did not invoke the official writer and must not be described as direct validation of the Motion contract.
+
+The workshop's actual isolated Motion writer was subsequently found on branch radar-official-receipt-pg-cc6220bf. It contains the sealed Playwright adapter, the existing PostgreSQL RPC migration, and the private Edge Function bridge. Chat 10 extended that existing writer's PostgreSQL test suite rather than creating another writer.
+
+- Writer branch verification commit: 464316338e5436c22fb58ea7a1813b3dda152ab3
+- PostgreSQL workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48562653961
+- Result: 11 PostgreSQL tests passed, including concurrent attempts, rollback on injected audit/evidence failure, exact readback from a new connection, cross-expediente UUID rejection, and cross-expediente site-reference rejection.
+- The first extended run exposed that the writer accepted a site reference already stored for another case. The isolated migration was amended with a partial unique index on non-null site-confirmation references and an explicit cross-case rejection. The next run passed.
+- The successful test still uses synthetic fixtures and an ephemeral PostgreSQL 16 database. It does not prove that the migration or Edge Function is deployed, nor that production has been changed.
+
+The original six-test Speech bank remains a separate schema-only contract harness. For the Motion writer acceptance decision, use the successful PostgreSQL workflow above and the workshop branch's updated migration/test files. No deployment, production database mutation, main change, portal action, or submission was performed.
