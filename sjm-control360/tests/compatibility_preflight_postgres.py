@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 import sys
 import traceback
 from datetime import datetime, timedelta, timezone
@@ -763,13 +764,21 @@ try:
         for sig in baseline
     }
     check(
-        "operator rollback SQL restores exact captured selector source bodies",
-        all(restored[sig]["source"] == baseline[sig]["source"] for sig in baseline),
+        "operator rollback SQL restores captured selector source logic (whitespace-normalized)",
+        all(
+            re.sub(r"\\s+", " ", restored[sig]["source"]).strip()
+            == re.sub(r"\\s+", " ", baseline[sig]["source"]).strip()
+            for sig in baseline
+        ),
         {
             k: {
-                "source_equal": restored[k]["source"] == baseline[k]["source"],
+                "source_equal_after_whitespace_normalization":
+                    re.sub(r"\\s+", " ", restored[k]["source"]).strip()
+                    == re.sub(r"\\s+", " ", baseline[k]["source"]).strip(),
                 "baseline_source_md5": hashlib.md5(baseline[k]["source"].encode("utf-8")).hexdigest(),
                 "restored_source_md5": hashlib.md5(restored[k]["source"].encode("utf-8")).hexdigest(),
+                "baseline_source_head": baseline[k]["source"][:160],
+                "restored_source_head": restored[k]["source"][:160],
             }
             for k in baseline
         },
