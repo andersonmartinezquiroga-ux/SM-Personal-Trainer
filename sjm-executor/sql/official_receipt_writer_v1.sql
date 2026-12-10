@@ -269,6 +269,7 @@ BEGIN
        OR v_receipt.case_key IS DISTINCT FROM v_case_key
        OR v_receipt.application_url IS DISTINCT FROM v_application_url
        OR v_receipt.role_label IS DISTINCT FROM v_role_label
+       OR v_receipt.gmail_message_id IS NOT NULL
        OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
        OR v_receipt.employer_reference IS DISTINCT FROM v_reference
        OR v_receipt.received_at IS DISTINCT FROM v_received_at
@@ -343,6 +344,10 @@ BEGIN
     WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
 
     IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.role_label IS DISTINCT FROM v_role_label
+       OR v_receipt.gmail_message_id IS NOT NULL
        OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
        OR v_receipt.employer_reference IS DISTINCT FROM v_reference
        OR v_receipt.received_at IS DISTINCT FROM v_received_at
