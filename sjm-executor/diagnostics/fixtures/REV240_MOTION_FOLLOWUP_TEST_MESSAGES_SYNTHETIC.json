@@ -1,0 +1,16 @@
+{
+  "fixture_mode": "synthetic_test_only",
+  "network_access": false,
+  "not_a_real_employer_message": true,
+  "messages": {
+    "positive": {
+      "id": "00112233445566778899aabbccddeeff",
+      "thread_id": "ffeeddccbbaa00998877665544332211",
+      "from": "YPAI Recruiting (synthetic) <recruiting@ypai.ai>",
+      "to": ["applicant@example.invalid"],
+      "subject": "Synthetic application update",
+      "body": "We received your application for Motion and Gesture Performer.\nApplication ID: YPAI-CI-SYNTH-1234",
+      "email_ts": "2026-12-10T14:00:00+00:00"
+    }
+  }
+}
