@@ -178,7 +178,7 @@ class MotionPostgresFollowupConsumerTests(unittest.TestCase):
 
     def test_current_gmail_connector_identity_route_is_blocked(self):
         self.blocked(
-            "gmail_connector_has_no_message_bound_authenticated_identity",
+            "site_writer_gmail_reader_not_injected",
             adapter=GmailConnectorIdentityAdapter(),
         )
 
@@ -200,7 +200,7 @@ class MotionPostgresFollowupConsumerTests(unittest.TestCase):
             "provider_message_id": msg["id"],
         }
         self.blocked(
-            "gmail_connector_has_no_message_bound_authenticated_identity",
+            "site_writer_gmail_reader_not_injected",
             message=msg,
             adapter=GmailConnectorIdentityAdapter(),
         )
