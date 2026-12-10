@@ -178,3 +178,20 @@ Latest passing CI:
 - Python compilation passed.
 
 Production remains unverified. The preflight and migration rehearsal used disposable CI PostgreSQL only; they do not prove the active Supabase schema or actual production data is compatible. No live DB, portal, submission, deployment, permission change or main-branch write was performed.
+
+
+## Fail-closed migration compatibility guard — 2026-12-10
+
+The migration now validates its postconditions before creating the writer RPC. It rejects a same-named but wrong-key or non-partial site-reference index, wrong composite claim/receipt indexes, a malformed evidence primary/unique index, missing or mistyped evidence columns, unvalidated/missing evidence constraints, or disabled evidence RLS. This prevents CREATE INDEX IF NOT EXISTS / CREATE TABLE IF NOT EXISTS from silently accepting a partially created or incompatible object.
+
+A new PostgreSQL regression deliberately replaces the site-reference index with a same-named unique index on the wrong column and no partial predicate. The migration rejects it with receipt_writer_incompatible_site_reference_index. The test then repairs only the synthetic fixture, reruns the migration, and confirms the correct partial index is restored.
+
+Latest passing CI:
+- Commit: 5d78a71d09e0c8f6c65c9538cc38ecd6365ef177
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48595211159
+- 15 offline adapter/API tests passed.
+- 19 PostgreSQL 16 tests passed, including legacy email migration replay and wrong-index fail-closed rejection.
+- 1 restricted/read-only preflight test passed.
+- Python compilation passed.
+
+The guard and tests are still isolated. Production schema and data remain uninspected; no active Supabase, portal, submission, deployment, permission change or main-branch write occurred.
