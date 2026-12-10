@@ -228,7 +228,7 @@ class SpeechOfficialReceiptPostgresTests(unittest.TestCase):
                 (CASE,),
             ).fetchone()[0]
         self.assertEqual(summary[0:4], (CASE, URL, ROLE, REFERENCE))
-        self.assertEqual(evidence[0:4], (CLAIM, CASE, URL, ROLE))
+        self.assertEqual((str(evidence[0]), evidence[1], evidence[2], evidence[3]), (CLAIM, CASE, URL, ROLE))
         self.assertEqual(evidence[4], REFERENCE)
         self.assertEqual(evidence[7], payload["payload_sha256"])
         self.assertEqual(evidence[8], payload["receipt_evidence_sha256"])
