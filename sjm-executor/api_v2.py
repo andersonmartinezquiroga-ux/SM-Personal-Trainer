@@ -303,6 +303,25 @@ class API(BaseHTTPRequestHandler):
             return
 
     def do_GET(self):
+        if self.path in ("/radar-mundial", "/radar-mundial/", "/radar-mundial/app.js"):
+            is_script = self.path == "/radar-mundial/app.js"
+            file_name = "radar_panel.mjs" if is_script else "radar_panel.html"
+            try:
+                with open(os.path.join(os.path.dirname(__file__), file_name), "rb") as src:
+                    payload = src.read()
+            except OSError:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8" if is_script else "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://dfqjwlsgqetyxdrsuviy.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path == "/healthz":
             approvals = approved_case_keys()
             return self.reply(200, {
