@@ -70,7 +70,7 @@ SELECT pg_catalog.jsonb_pretty(
           ) ORDER BY a.grantee, a.privilege_type)
           FROM pg_catalog.aclexplode(COALESCE(
             c.relacl,
-            pg_catalog.acldefault(CASE WHEN c.relkind = 'S' THEN 'S' ELSE 'r' END, c.relowner)
+            pg_catalog.acldefault(CASE WHEN c.relkind = 'S' THEN 'S'::\"char\" ELSE 'r'::\"char\" END, c.relowner)
           )) a
           LEFT JOIN pg_catalog.pg_roles grantee_role ON grantee_role.oid = a.grantee
         ), '[]'::jsonb)
