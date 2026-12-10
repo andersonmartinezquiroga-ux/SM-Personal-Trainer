@@ -3,7 +3,7 @@ name: America compatibility preflight — isolated PostgreSQL rehearsal
 on:
   push:
     branches:
-      - "control360/america-relay-assignment-isolated-20261210"
+      - "control360/**"
     paths:
       - "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
       - "sjm-control360/tests/compatibility_preflight_postgres.py"
