@@ -536,17 +536,19 @@ def _check_existing_events(
 ) -> None:
     if not isinstance(existing_events, list):
         raise FollowupBlocked("existing_followup_readback_missing")
-    seen: set[str] = set()
+    grouped: dict[str, list[dict[str, Any]]] = {}
     for row in existing_events:
         if not isinstance(row, dict):
             raise FollowupBlocked("existing_followup_row_invalid")
         prior_id = row.get("gmail_message_id")
         if not isinstance(prior_id, str) or not prior_id:
             raise FollowupBlocked("existing_followup_message_id_missing")
-        if prior_id in seen:
+        grouped.setdefault(prior_id, []).append(row)
+    for prior_id, rows in grouped.items():
+        if len(rows) != 1:
             raise FollowupBlocked("existing_followup_message_id_ambiguous")
-        seen.add(prior_id)
         if prior_id == message_id:
+            row = rows[0]
             if (
                 row.get("case_key") != case_key
                 or row.get("application_url") != application_url
