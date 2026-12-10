@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 589; latest DB migration: 20261210214152 (sjm_radar_private_panel_sections_v3); relevant preparation-definition base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
+-- Base checkpoint: latest shared revision 589; latest DB migration: 20261210214152 (sjm_radar_private_panel_sections_v3). Original SQL recovered from Supabase migration history: prep view 20261210135951; dispatch view 20261209195848 plus deadline follow-up 20261210024446; sync function 20261210024325; supporting document requirements/handoff 20261210180219.
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
