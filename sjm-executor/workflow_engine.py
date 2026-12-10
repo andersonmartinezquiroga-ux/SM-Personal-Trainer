@@ -236,7 +236,9 @@ def _prepare_workflow_from_public(url, fields, public):
         stage = "owner_authorization_required"
     elif not metadata_complete:
         stage = "incomplete_form_metadata"
-    elif fields and (pending_required or unresolved_missing or len(filled) != len(fields)):
+    elif fields and (pending_required or unresolved_missing or (
+            len(filled) != len(fields)
+            and not (optional_missing and (public.get("consent_or_captcha_present") or required_scopes)))):
         stage = "draft_partial_not_submitted"
     elif pending_required:
         # Required fields block the handoff to legal/owner authorization.
@@ -270,8 +272,9 @@ def _prepare_workflow_from_public(url, fields, public):
         # Consent review is never the NEXT action while a required or
         # incomplete form is still unresolved. Stage can still record that
         # a separate owner authorization will be necessary later.
-        else "resolve_remaining_required_fields" if pending_required or unresolved_missing
+        else "resolve_remaining_required_fields" if fields and (pending_required or unresolved_missing)
         else "inspect_complete_form_metadata" if not metadata_complete
+        else "resolve_remaining_required_fields" if pending_required
         else "review_terms_and_authorize_specific_case" if stage == "owner_authorization_required"
         else "review_optional_fields_before_submission" if optional_missing
         else "review_form_and_authorize_submission"
