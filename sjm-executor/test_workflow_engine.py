@@ -880,9 +880,6 @@ class OptionalDraftBlockerTests(unittest.TestCase):
         self.assertFalse(r["submitted"])
 
 
-if __name__=="__main__": unittest.main()
-
-
 class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
     def setUp(self):
         from authorization_gate import load_shared_speech_fixture
@@ -976,3 +973,5 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
                 )
             portal_inspector.assert_not_called()
 
+if __name__ == "__main__":
+    unittest.main()
