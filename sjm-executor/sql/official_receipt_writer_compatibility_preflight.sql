@@ -48,6 +48,7 @@ WITH expected(schema_name, relation_name, column_name, expected_type) AS (
     ('sjm_ops','official_application_receipts_v1','gmail_message_id','text'),
     ('sjm_ops','official_application_receipts_v1','employer_reference','text'),
     ('sjm_ops','official_application_receipts_v1','received_at','timestamp with time zone'),
+    ('sjm_ops','official_application_receipts_v1','recorded_at','timestamp with time zone'),
     ('sjm_ops','official_application_receipt_evidence_v1','claim_id','uuid'),
     ('sjm_ops','official_application_receipt_evidence_v1','case_key','text'),
     ('sjm_ops','official_application_receipt_evidence_v1','application_url','text'),
@@ -168,9 +169,26 @@ WHERE ns.nspname = 'sjm_ops'
   )
 ORDER BY tbl.relname, grantee, acl.privilege_type;
 
+-- Trigger definitions and enabled state for the append-only guards.
+SELECT ns.nspname AS schema_name, tbl.relname AS table_name,
+       trg.tgname AS trigger_name, trg.tgenabled AS enabled_state,
+       pg_catalog.pg_get_triggerdef(trg.oid, true) AS definition
+FROM pg_catalog.pg_trigger trg
+JOIN pg_catalog.pg_class tbl ON tbl.oid = trg.tgrelid
+JOIN pg_catalog.pg_namespace ns ON ns.oid = tbl.relnamespace
+WHERE ns.nspname = 'sjm_ops'
+  AND NOT trg.tgisinternal
+  AND trg.tgname IN (
+    'official_site_receipt_immutable_v1',
+    'official_receipt_evidence_immutable_v1'
+  )
+ORDER BY tbl.relname, trg.tgname;
+
 -- Function identity and execute grants, if the RPC already exists.
 SELECT p.oid::regprocedure AS function_identity,
        pg_catalog.pg_get_userbyid(p.proowner) AS owner,
+       p.prosecdef AS security_definer,
+       p.proconfig AS function_settings,
        COALESCE(grantee.rolname, 'PUBLIC') AS grantee,
        acl.privilege_type, acl.is_grantable
 FROM pg_catalog.pg_proc p
