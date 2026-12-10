@@ -232,6 +232,13 @@ def _prepare_workflow_from_public(url, fields, public):
         stage = "interactive_form_or_login_required"
     elif partial_wizard:
         stage = "interactive_form_or_login_required"
+    elif strict_required_block and not metadata_complete:
+        # Incomplete required-field or attachment metadata must be resolved
+        # before this fixture can reach owner review or authorization.
+        stage = "incomplete_form_metadata"
+    elif strict_required_block and pending_required:
+        # Required values must be present before owner review; consent remains untouched.
+        stage = "draft_partial_not_submitted" if fields else "required_fields_unfilled"
     elif public.get("consent_or_captcha_present") or required_scopes:
         stage = "owner_authorization_required"
     elif fields and (pending_required or not metadata_complete or unresolved_missing or len(filled) != len(fields)):
@@ -244,10 +251,6 @@ def _prepare_workflow_from_public(url, fields, public):
         stage = "required_fields_unfilled"
     else:
         stage = "form_ready_for_owner_review"
-    if strict_required_block and pending_required and metadata_complete:
-        # For this shared fixture, required values must be present before the
-        # owner-authorization gate can be reached; consent itself stays untouched.
-        stage = "draft_partial_not_submitted" if fields else "required_fields_unfilled"
 
     public["workflow_schema"] = "sjm-own-executor-workflow-v1"
     public["workflow_stage"] = stage
@@ -258,8 +261,11 @@ def _prepare_workflow_from_public(url, fields, public):
         {"step": "fill", "status": ("draft_verified_offline" if fields and not missing else
             "draft_partial_not_submitted" if fields else "not_requested_or_unavailable"),
          "field_names": filled, "missing_field_names": missing},
-        {"step": "authorization", "status": ("blocked_by_required_fields" if strict_required_block and pending_required else "owner_review_required"),
-         "scopes": required_scopes},
+        {"step": "authorization", "status": (
+            "blocked_by_incomplete_metadata" if strict_required_block and not metadata_complete
+            else "blocked_by_required_fields" if strict_required_block and pending_required
+            else "owner_review_required"
+         ), "scopes": required_scopes},
         {"step": "submit", "status": "not_executed"},
         {"step": "receipt", "status": "not_available"}
     ]
@@ -271,6 +277,7 @@ def _prepare_workflow_from_public(url, fields, public):
         # Consent review is never the NEXT action while a required or
         # incomplete form is still unresolved. Stage can still record that
         # a separate owner authorization will be necessary later.
+        else "inspect_complete_form_metadata" if strict_required_block and not metadata_complete
         else "resolve_remaining_required_fields" if fields and (pending_required or unresolved_missing)
         else "inspect_complete_form_metadata" if not metadata_complete
         else "resolve_remaining_required_fields" if strict_required_block and pending_required
@@ -357,7 +364,11 @@ def prepare_ypai_speech_shared_fixture(fixture_id, case_key, application_url):
     result["portal_contacted"] = False
     result["authorization_handoff"] = {
         "attempted": False,
-        "status": "blocked_required_fields" if result["full_form_readiness"]["required_field_names_missing"] else "not_attempted",
+        "status": (
+            "blocked_incomplete_metadata" if not result["full_form_readiness"]["metadata_complete"]
+            else "blocked_required_fields" if result["full_form_readiness"]["required_field_names_missing"]
+            else "not_attempted"
+        ),
         "gate_invoked": False,
         "consent_touched": False,
         "submit_clicked": False,
