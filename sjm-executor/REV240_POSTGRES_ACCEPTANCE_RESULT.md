@@ -142,3 +142,23 @@ Latest CI:
 - 15 offline adapter/API tests, 19 PostgreSQL 16 tests, one read-only preflight test and Python compile all passed.
 
 Still only a disposable PostgreSQL rehearsal. Production Supabase schema/data have not been inspected; no production DB, portal, submission, deployment, permissions or main branch was touched.
+
+
+## Rebased integration with current executor guard — 2026-12-10
+
+Git comparison showed the first writer branch was based on deployed commit cc6220bf, while sjm-executor-render had three later commits adding fresh final authorization, durable claim reservation and claim-ID recording before the only click. Those protections were preserved by creating a new isolated branch from current sjm-executor-render head f9f056320c836c94dc425957d516e47bfae538a5:
+
+radar-official-receipt-pg-current-base
+
+Ported the receipt writer and API/Edge Function integration there. Merged submit_ypai.py so the newer guard still runs readiness -> durable claim -> record claim -> one click, and verified receipt capture occurs only with one POST, one response, a 2xx status and exact visible confirmation. The receipt payload remains internal and is consumed by api_v2; no retry or client-supplied evidence is allowed. CI also runs test_submit_ypai.py so the current claim guard remains covered.
+
+Latest current-base CI:
+- Commit: 0e8de67d57d97f4aed6b9226ebaefac82818fb32
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48596251175
+- 29 offline adapter/API/submit-guard tests passed.
+- 19 PostgreSQL 16 tests passed.
+- 1 restricted/read-only preflight test passed.
+- Python compile passed.
+- Compared with sjm-executor-render: 13 commits ahead, 0 behind; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
+
+Still isolated. No PR, merge, live Supabase inspection, production migration, deployment, portal action, application submission, permissions or main branch changes.
