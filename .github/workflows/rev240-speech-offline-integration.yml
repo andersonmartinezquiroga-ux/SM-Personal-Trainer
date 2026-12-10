@@ -1,0 +1,86 @@
+name: REV240 Speech offline integration (pinned components)
+
+on:
+  push:
+    branches:
+      - rev240-chat8-offline-e2e
+    paths:
+      - sjm-executor/rev240_speech_offline_integration.py
+      - .github/workflows/rev240-speech-offline-integration.yml
+
+permissions:
+  contents: read
+
+jobs:
+  offline-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Checkout repository history for exact pinned commits
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Materialize only the three pinned component snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHAT8="5731fd83ef88640092b4e19cb5c4a2fe13262a6b"
+          CHAT7="cd238e0c3257db6bbc13801fa7b96376d6130b88"
+          CHAT10="399561c1915cefaa2dd8d0aa3d254e51f7be60dd"
+          for commit in "$CHAT8" "$CHAT7" "$CHAT10"; do
+            git cat-file -e "$commit^{commit}"
+          done
+
+          ROOT="$RUNNER_TEMP/rev240-speech-offline"
+          mkdir -p "$ROOT/sjm-executor/fixtures"
+
+          git show "$CHAT8:sjm-executor/fixtures/rev240_ypai_speech_shared.json" \
+            > "$ROOT/sjm-executor/fixtures/rev240_ypai_speech_shared.json"
+          git show "$CHAT8:sjm-executor/authorization_gate.py" \
+            > "$ROOT/sjm-executor/authorization_gate.py"
+
+          git show "$CHAT7:sjm-executor/applicant.py" \
+            > "$ROOT/sjm-executor/applicant.py"
+          git show "$CHAT7:sjm-executor/form_adapter.py" \
+            > "$ROOT/sjm-executor/form_adapter.py"
+          git show "$CHAT7:sjm-executor/workflow_engine.py" \
+            > "$ROOT/sjm-executor/workflow_engine.py"
+
+          git show "$CHAT10:sjm-executor/speech_receipt_sqlite_lab.py" \
+            > "$ROOT/sjm-executor/speech_receipt_sqlite_lab.py"
+          git show "$CHAT10:sjm-executor/test_speech_receipt_sqlite_lab.py" \
+            > "$ROOT/sjm-executor/test_speech_receipt_sqlite_lab.py"
+
+          cp sjm-executor/rev240_speech_offline_integration.py \
+            "$ROOT/sjm-executor/rev240_speech_offline_integration.py"
+
+          cd "$ROOT/sjm-executor"
+          python -m py_compile \
+            applicant.py form_adapter.py authorization_gate.py workflow_engine.py \
+            speech_receipt_sqlite_lab.py test_speech_receipt_sqlite_lab.py \
+            rev240_speech_offline_integration.py
+
+      - name: Run positive chain and rejected confirmation without portal access
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rev240-speech-offline/sjm-executor"
+          python -m unittest -v rev240_speech_offline_integration
+
+      - name: Record offline-only result
+        if: success()
+        run: |
+          {
+            echo "## REV240 Speech offline integration"
+            echo "- Exact Chat 8 / Chat 7 / Chat 10 commit snapshots used."
+            echo "- Positive validator → adapter → test-only authorization → synthetic confirmation → SQLite readback."
+            echo "- Tampered synthetic confirmation rejected; zero receipt and audit rows in the rejection database."
+            echo "- No YPAI contact, owner authorization, consent action, external submission, deployment or permission change."
+            echo "- SQLite database is :memory: only."
+          } >> "$GITHUB_STEP_SUMMARY"
