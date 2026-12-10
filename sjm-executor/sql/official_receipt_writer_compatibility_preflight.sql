@@ -88,6 +88,26 @@ LEFT JOIN pg_catalog.pg_attribute a
  AND a.attnum > 0 AND NOT a.attisdropped
 ORDER BY e.schema_name, e.relation_name, e.column_name;
 
+-- Writer-critical summary-table nullability/default assumptions.
+-- The site writer inserts gmail_message_id=NULL and omits recorded_at.
+SELECT a.attname AS column_name,
+       a.attnotnull AS not_null,
+       pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS default_expression,
+       CASE
+         WHEN a.attname = 'gmail_message_id' AND a.attnotnull IS TRUE
+           THEN 'INCOMPATIBLE_GMAIL_MESSAGE_ID_MUST_ALLOW_NULL'
+         WHEN a.attname = 'recorded_at' AND d.oid IS NULL
+           THEN 'INCOMPATIBLE_RECORDED_AT_DEFAULT_REQUIRED'
+         ELSE 'OK'
+       END AS writer_compatibility
+FROM pg_catalog.pg_attribute a
+LEFT JOIN pg_catalog.pg_attrdef d
+  ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+WHERE a.attrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+  AND a.attnum > 0 AND NOT a.attisdropped
+  AND a.attname IN ('gmail_message_id','recorded_at')
+ORDER BY a.attname;
+
 -- Existing indexes, uniqueness and exact definitions on the three operational tables.
 SELECT ns.nspname AS schema_name,
        tbl.relname AS table_name,
