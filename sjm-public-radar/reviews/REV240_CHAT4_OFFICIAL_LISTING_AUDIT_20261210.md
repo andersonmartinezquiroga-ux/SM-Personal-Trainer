@@ -21,7 +21,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4784908101
 - Familiarity with business operations, management, project management, marketing, entrepreneurship, supply chain and strategy is relevant; a related academic background is preferred, not required.
 - Contract; stated pay range USD 6–65/hour.
 - Form asks country of residence, languages in which the applicant is proficient, and a LinkedIn profile. The page's proficiency definition refers to communicating complex ideas verbally and in writing.
-- Decision: **potential, but not ready to submit**. The public listing does not explicitly state the working language; Spanish appearing as a selectable language does not prove that all tasks can be completed in Spanish. LinkedIn is a required field.
+- Form requires CV, education (degree, discipline and start/end years), country, non-US location selection, languages, skills category, LinkedIn and privacy acknowledgement. The public listing does not explicitly state the working language; a language selector does not prove that all tasks can be completed in Spanish. LinkedIn is a required field. Decision: **potential, but not ready to submit**.
 
 ### 3. Meridial — Small Business Ownership or Manager, Freelance AI Trainer Project
 Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4787634101
@@ -30,7 +30,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4787634101
 - Targets current small-business owners or managers; experience in operations, finances, marketing, staffing or growth strategy is relevant. Healthcare and wellness is among the listed sectors.
 - Contract; stated pay range USD 20–100/hour.
 - Form asks country of residence, languages in which the applicant is proficient, CV, education details and a LinkedIn profile.
-- Decision: **possible profile match, but blocked pending verification**. Independent personal-training work may be relevant to a wellness service business, but the applicant must be able to truthfully document current owner/manager responsibility. LinkedIn is mandatory and the user's real profile URL is not confirmed in the current application record. Do not invent a URL or business status.
+- The form requires CV, degree, discipline, start/end years, country, non-US location selection, language proficiency, skills category, LinkedIn and privacy acknowledgement. The stored form packet indicates Colombia and Spanish are selectable, but its full-form verification flag remains false. Decision: **possible profile match, but blocked pending verification**. Independent personal-training work may be relevant to a wellness service business if the applicant can truthfully document current owner/manager responsibility. LinkedIn is mandatory; do not invent a URL or business status.
 
 ### 4. Meridial — Spanish (Latin America) Language Data Contributor (Multimodal)
 Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4778246101
@@ -39,7 +39,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4778246101
 - Spanish (Latin America) linguistic expertise is central; a degree in Spanish, linguistics or a related field is described as ideal.
 - Contract; stated pay range USD 6–65/hour.
 - Participation requires agreement to terms covering audio, video, image and written inputs, including recordings of the participant's voice and likeness; applicants must be 18 or older.
-- Decision: **do not submit without a separate, informed consent decision** about voice/likeness recording and AI data use. Native Spanish alone does not establish the listed linguistic-specialist fit.
+- Decision: **low fit; do not submit**. The role calls for specialist knowledge of phonetics, morphology, syntax, semantics, pragmatics and sociolinguistics, with a related degree ideal; native Spanish alone is not enough. It also requires a separate, informed consent decision about voice/likeness recording and AI data use.
 
 ### 5. Welo Global — English to Spanish (Latin America) Linguists for Patent
 Official page: https://jobs.lever.co/weloglobal/e23a0405-c622-4ad6-8e86-4b5c4d4c3ef5
@@ -88,7 +88,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4864072101
 - World Wide - Remote; stated pay range USD 25–100/hour.
 - Requires active owner/operator/primary manager status in food, lodging, service or retail, plus a **currently verified and actively managed Google Business Profile** associated with the enterprise.
 - The form asks for the Google Business Profile URL, associated email, operating status, age of the profile and review count.
-- Decision: **hold**. An associated Google Maps place listing is not proof of ownership, verification or management. Do not use it unless those facts are confirmed.
+- Decision: **hold**. The form asks for the Google Business Profile URL, associated email, operational status, age of the profile and review count. An associated Google Maps place listing is not proof of ownership, verification or management. Do not use it unless those facts are confirmed.
 
 ## Engineering outcome
 
