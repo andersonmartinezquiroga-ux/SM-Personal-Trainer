@@ -10,7 +10,7 @@ from official_receipt_writer_contract import (
     build_official_receipt_payload, extract_employer_reference,
     persist_official_receipt, verify_official_receipt_readback,
 )
-from radar_submission_flow import finalize_attempt
+from radar_submission_flow import finalize_attempt, prepare_reserved_attempt
 
 CLAIM = "00000000-0000-4000-8000-000000000496"
 REFERENCE = "YPAI-REV496-ABCD"
@@ -77,6 +77,29 @@ class ReceiptWriterContractTests(unittest.TestCase):
         self.assertNotIn("name", payload)
         self.assertNotIn("email", payload)
         self.assertTrue(verify_official_receipt_readback(payload, success_readback(payload)))
+
+    def test_wrong_case_is_rejected_before_reservation(self):
+        reserve_calls = []
+        with self.assertRaises(ValueError):
+            prepare_reserved_attempt(
+                endpoint="https://freelancer.ypai.ai/api/jobs/apply",
+                opening=ROLE_LABEL,
+                case_key="wrong-case",
+                application_url=APPLICATION_URL,
+                form_verified=True,
+                adapter_verified=True,
+                preexisting_receipt=False,
+                revalidate=lambda: True,
+                reserve=lambda: reserve_calls.append("reserved") or CLAIM,
+            )
+        self.assertEqual(reserve_calls, [])
+
+    def test_readback_mismatch_is_not_accepted(self):
+        payload = sample_payload()
+        wrong = success_readback(payload)
+        wrong["case_key"] = "wrong-case"
+        with self.assertRaises(ReceiptWriteUncertain):
+            verify_official_receipt_readback(payload, wrong)
 
     def test_rejects_wrong_case_url_and_role(self):
         args = dict(
