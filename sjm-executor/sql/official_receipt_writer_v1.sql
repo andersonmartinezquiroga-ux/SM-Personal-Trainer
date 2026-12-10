@@ -268,15 +268,29 @@ BEGIN
     IF v_receipt_count <> 1 OR v_evidence_count <> 1
        OR v_receipt.case_key IS DISTINCT FROM v_case_key
        OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.role_label IS DISTINCT FROM v_role_label
        OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
        OR v_receipt.employer_reference IS DISTINCT FROM v_reference
        OR v_receipt.received_at IS DISTINCT FROM v_received_at
        OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
        OR v_evidence.case_key IS DISTINCT FROM v_case_key
        OR v_evidence.application_url IS DISTINCT FROM v_application_url
-       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_evidence.employer_reference IS DISTINCT FROM v_reference
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
        OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
-       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256 THEN
       RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
     END IF;
     v_replayed := true;
