@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 533; deployed DB migration base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
+-- Base checkpoint: latest shared revision 534; latest DB migration: 20261210180644 (radar_mundial_checkpoint_assignment_preserve_v1); relevant preparation-definition base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
