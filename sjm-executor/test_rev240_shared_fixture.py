@@ -52,7 +52,7 @@ class SharedYPAISpeechAuthorizationHandoffTests(unittest.TestCase):
     def test_wrong_case_or_url_blocks_handoff(self):
         for key, value in (
             ("case_key", "radar240:synthetic:ypai-video:wrong-case"),
-            ("application_url", "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"),
+            ("application_url", "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-us"),
         ):
             with self.subTest(key=key):
                 result = self._handoff(**{key: value})
