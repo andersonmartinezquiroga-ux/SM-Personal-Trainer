@@ -30,15 +30,18 @@ Inspected current function definitions, function volatility/security mode, ACLs,
 
 ## Proposed bridge contract
 
-Request (server-to-server only; no raw name/email):
+Request (server-to-server RPC only; no raw name/email and no client-supplied case URL):
+
+- RPC: `public.sjm_c360_speech_readiness_bridge_v1`
+- Parameters:
 ```json
 {
-  "contract": "SJM-REV240-SPEECH-READINESS/1",
-  "case_key": "radar3:employment:ypai-conversational-speech-contributor-co-20261125",
-  "official_url": "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
-  "identity_digest": "<64 lowercase hexadecimal characters>"
+  "p_secret": "<Vault-backed server-only token>",
+  "p_identity_digest": "<64 lowercase hexadecimal characters from the authenticated owner-review workflow>"
 }
 ```
+
+The SQL proposal accepts exactly these two parameters. The production case key and official URL are constants inside the existing database core; the caller must not be allowed to substitute another case. The identity digest is passed through from the trusted owner-review workflow. The client must not invent a digest algorithm or derive it from raw name/email.
 
 The server wrapper must pin the case key and URL itself, validate the digest shape, call only `sjm_ops.radar_ypai_speech_readiness_core_v1(identity_digest)`, and return the exact envelope consumed by `speech_readiness_contract.py`:
 
@@ -79,10 +82,23 @@ The exact SQL is stored at docs/proposals/REV240-SPEECH-READINESS-BRIDGE.sql.pro
 
 The static tests inspect this proposal's security properties only. They do not execute it against PostgreSQL or prove Vault/function behavior.
 
+## Isolated server-side RPC adapter
+
+sjm-executor/speech_readiness_client.py is a small adapter around an injected one-shot server RPC callable. It:
+- invokes only sjm_c360_speech_readiness_bridge_v1;
+- sends only p_secret and p_identity_digest;
+- validates the exact production Speech envelope;
+- fails closed and never retries an ambiguous call;
+- returns no claim or submission permission.
+
+It does not create a Supabase client, hold API keys, open a socket, add a public HTTP route, or run in a browser/mobile app. The injected callable must be supplied only by a secured backend component using a server-only Supabase client. No live call is enabled by this isolated module.
+
+The digest must be supplied by the authenticated owner-review path. The module intentionally does not compute it from name/email because the exact production digest-generation contract has not been independently verified. This adapter does not satisfy the pending owner-review or metadata-completeness requirements and does not authorize a claim or application.
+
 ## Explicit blockers before production wiring
 
 - A callable, narrowly scoped server-to-server wrapper does not currently exist; only an un-applied SQL proposal exists.
-- The private core's current ACL does not permit `service_role` execution. The proposal avoids granting direct core access but would introduce two narrowly scoped `service_role` grants; those ACL changes require explicit security approval and have not been made.
+- The private core's current ACL does not permit `service_role` execution. The proposal avoids granting direct core access but would introduce two narrowly scoped `service_role` grants; those ACL changes require explicit security approval and have not been made. A read-only catalog check confirms `service_role` already has `USAGE` on `sjm_ops`; no additional schema-level grant is needed.
 - Preserve the Speech-specific consent scope already encoded in the core: `submit_application` plus `accept_application_privacy`; do not substitute `accept_contributor_terms` from the unrelated generic gate.
 - A Speech-specific executor path has not been implemented; the existing Motion runner intentionally rejects the Speech slug.
 - Preserve the exact production case/URL binding, zero-cost check, current form/identity review, hold/pause, duplicate checks, and fail-closed behavior.
@@ -96,6 +112,6 @@ The isolated CI now starts a fresh PostgreSQL 17 service, creates synthetic role
 
 ## Verification scope
 
-`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, read-only envelope assertions, and fail-closed behavior. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI executes the proposal SQL against a disposable PostgreSQL 17 database with a synthetic Vault table and mock readiness core. It does **not** execute the production Supabase core, access production Vault, or prove live-case readiness.
+`test_speech_readiness_contract.py` uses only synthetic JSON responses. It verifies identity pinning, Motion/Speech/fixture cross-wire rejection, required boolean semantics, explicit executor authentication, and explicit false claim/submit permission flags. `test_speech_readiness_client.py` tests the one-shot adapter with a fake RPC callable and no network. `test_submit_ypai.py` verifies that the existing Motion runner rejects the Speech slug at role, URL, and submit-endpoint guards. `test_speech_bridge_proposal.py` statically checks the un-applied SQL proposal for secret validation, role scoping, read-only behavior, and absence of claim/DML calls. CI executes the proposal SQL against a disposable PostgreSQL 17 database with a synthetic Vault table and mock readiness core. It does **not** execute the production Supabase core, access production Vault, or prove live-case readiness.
 
 No Supabase changes, grants, allowlist changes, receipt-writer changes, browser/portal requests, submissions, or deployments are part of this design.

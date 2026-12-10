@@ -61,6 +61,8 @@ def valid_envelope():
         "read_only": True,
         "reservation_performed": False,
         "external_submission": False,
+        "claim_allowed": False,
+        "submit_allowed": False,
         "readiness": valid_core(),
     }
 
@@ -148,6 +150,26 @@ class SpeechReadinessContractTests(unittest.TestCase):
         envelope = valid_envelope()
         envelope["external_submission"] = True
         self.assert_denied(envelope, "external_submission_detected")
+
+    def test_missing_claim_permission_flag_is_denied(self):
+        envelope = valid_envelope()
+        del envelope["claim_allowed"]
+        self.assert_denied(envelope, "claim_permission_not_disabled")
+
+    def test_true_claim_permission_flag_is_denied(self):
+        envelope = valid_envelope()
+        envelope["claim_allowed"] = True
+        self.assert_denied(envelope, "claim_permission_not_disabled")
+
+    def test_missing_submit_permission_flag_is_denied(self):
+        envelope = valid_envelope()
+        del envelope["submit_allowed"]
+        self.assert_denied(envelope, "submit_permission_not_disabled")
+
+    def test_true_submit_permission_flag_is_denied(self):
+        envelope = valid_envelope()
+        envelope["submit_allowed"] = True
+        self.assert_denied(envelope, "submit_permission_not_disabled")
 
     def test_claim_id_is_denied_even_when_other_flags_pass(self):
         envelope = valid_envelope()

@@ -66,6 +66,7 @@ def validate_speech_readiness_envelope(envelope: object) -> dict:
     Required envelope:
       contract, source_function, authorized=True, read_only=True,
       reservation_performed=False, external_submission=False,
+      claim_allowed=False, submit_allowed=False,
       readiness=<exact core result>
 
     A positive result means ONLY that the read-only preflight passed. This
@@ -85,6 +86,10 @@ def validate_speech_readiness_envelope(envelope: object) -> dict:
         return _blocked("reservation_side_effect_detected")
     if envelope.get("external_submission") is not False:
         return _blocked("external_submission_detected")
+    if envelope.get("claim_allowed") is not False:
+        return _blocked("claim_permission_not_disabled")
+    if envelope.get("submit_allowed") is not False:
+        return _blocked("submit_permission_not_disabled")
     if envelope.get("claim_id") not in (None, ""):
         return _blocked("claim_identifier_must_not_exist")
 
