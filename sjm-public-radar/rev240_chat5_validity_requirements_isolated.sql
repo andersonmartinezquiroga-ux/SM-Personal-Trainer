@@ -1,5 +1,5 @@
 -- REVISION 240 / CHAT 5 — ISOLATED INTEGRATION REGRESSION HARNESS
--- Base: shared checkpoint revision 496 only.
+-- Base: shared checkpoint revision 503 only.
 -- TEST ONLY: applies the existing-flow patch inside a PL/pgSQL subtransaction,
 -- verifies expired, contradictory, and current-official-source routing, then
 -- deliberately rolls back all DDL and fixture changes. It does NOT deploy,
@@ -198,7 +198,7 @@ BEGIN
     END IF;
 
     v_result := jsonb_build_object(
-      'revision_base',496,
+      'revision_base',503,
       'patch','radar_mundial_source_preflight_v1 + existing preparation/dispatch/sync integration',
       'expired_source','blocked; packet excluded; RECHECK_EXPIRED_DEADLINE',
       'conflicting_source','blocked; packet excluded; RECHECK_OFFICIAL_DATES_AND_RULES',
