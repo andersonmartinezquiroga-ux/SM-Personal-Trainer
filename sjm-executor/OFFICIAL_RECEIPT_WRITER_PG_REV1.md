@@ -32,7 +32,7 @@ The proposed path is:
 4. RPC locks the existing claim by \`claim_id + case_key + application_url\`, inserts the official receipt and append-only evidence row, transitions only that claim to \`receipt_verified\`, reads all rows back, and returns the exact fields.
 5. Executor enables follow-up only after exact readback. A timeout or lost response is \`write_uncertain\`; neither the employer POST nor writer call is automatically retried.
 
-The SQL migration and Edge Function source in this branch are proposals only. They have not been applied or deployed.
+The SQL migration and Edge Function source in this branch are proposals only. They have not been applied or deployed. Read-only inspection of the active project found this exact Motion case already has a verified employer-email receipt, is marked application_sent/awaiting_response, and currently has no submission-claim row. The writer therefore cannot create a second portal receipt for that already-receipted case; it requires an exact existing reserved claim and fails closed without one.
 
 ## Why the Chat 10 SQLite result is not PostgreSQL proof
 

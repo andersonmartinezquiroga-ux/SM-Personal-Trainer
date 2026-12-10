@@ -112,6 +112,8 @@ DECLARE
   v_claim_found boolean;
   v_receipt_found boolean;
   v_evidence_found boolean;
+  v_receipt_count integer;
+  v_evidence_count integer;
   v_rows integer;
   v_receipt sjm_ops.official_application_receipts_v1%ROWTYPE;
   v_evidence sjm_ops.official_application_receipt_evidence_v1%ROWTYPE;
@@ -193,15 +195,988 @@ BEGIN
 
   IF (p_payload->>'claim_id') IS DISTINCT FROM v_claim_id::text
      OR v_reference IS NULL
-     OR v_reference !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+     OR v_reference !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{3,79}
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT count(*) INTO v_receipt_count
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  SELECT count(*) INTO v_evidence_count
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  IF v_receipt_count > 1 OR v_evidence_count > 1 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'cross_identity_receipt_collision');
+  END IF;
+  v_receipt_found := v_receipt_count = 1;
+  v_evidence_found := v_evidence_count = 1;
+  IF v_receipt_found THEN
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key OR application_url = v_application_url;
+  END IF;
+  IF v_evidence_found THEN
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  END IF;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
      OR v_reference_line IS NULL
-     OR v_reference_line !~* '^(application[[:space:]]+(id|reference|number)|submission[[:space:]]+(id|reference|number)|reference([[:space:]]+(id|number))?)[[:space:]]*[:#][[:space:]]*[A-Za-z0-9][A-Za-z0-9._/-]{3,79}$'
+     OR v_reference_line !~* '^(application[[:space:]]+(id|reference|number)|submission[[:space:]]+(id|reference|number)|reference([[:space:]]+(id|number))?)[[:space:]]*[:#][[:space:]]*[A-Za-z0-9][A-Za-z0-9._/-]{3,79}
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  v_receipt_found := FOUND;
+
+  SELECT * INTO v_evidence
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  v_evidence_found := FOUND;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
      OR pg_catalog.regexp_replace(v_reference_line, '^[^:#]+[:#][[:space:]]*', '') <> v_reference
-     OR v_portal_page_url !~ '^https://freelancer[.]ypai[.]ai/jobs/openings/motion-performer-co/?$'
-     OR v_portal_http_status NOT BETWEEN 200 AND 299
-     OR v_outgoing_post_count <> 1
-     OR v_receipt_evidence_sha256 !~ '^[0-9a-f]{64}$'
-     OR v_payload_sha256 !~ '^[0-9a-f]{64}$'
+     OR v_attempt_started_at IS NULL
+     OR v_received_at IS NULL
+     OR v_portal_page_url IS NULL
+     OR v_portal_page_url !~ '^https://freelancer[.]ypai[.]ai/jobs/openings/motion-performer-co/?
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  v_receipt_found := FOUND;
+
+  SELECT * INTO v_evidence
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  v_evidence_found := FOUND;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
+     OR p_payload->>'portal_http_status' !~ '^2[0-9]{2}
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  v_receipt_found := FOUND;
+
+  SELECT * INTO v_evidence
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  v_evidence_found := FOUND;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
+     OR p_payload->>'outgoing_post_count' IS DISTINCT FROM '1'
+     OR v_portal_http_status IS NULL
+     OR v_outgoing_post_count IS NULL
+     OR v_receipt_evidence_sha256 IS NULL
+     OR v_receipt_evidence_sha256 !~ '^[0-9a-f]{64}
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  v_receipt_found := FOUND;
+
+  SELECT * INTO v_evidence
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  v_evidence_found := FOUND;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
+     OR v_payload_sha256 IS NULL
+     OR v_payload_sha256 !~ '^[0-9a-f]{64}
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');
+  END IF;
+
+  -- Lock the exact existing reservation; no caller can create or retarget a claim here.
+  SELECT claim.claimed_at, claim.state
+    INTO v_claimed_at, v_claim_state
+  FROM sjm_ops.application_submission_claims_v1 AS claim
+  JOIN sjm_ops.cases AS source
+    ON source.case_key = claim.case_key
+   AND source.source_url = claim.application_url
+  WHERE claim.claim_id = v_claim_id
+    AND claim.case_key = v_case_key
+    AND claim.application_url = v_application_url
+  FOR UPDATE OF claim;
+
+  v_claim_found := FOUND;
+  IF NOT v_claim_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'exact_reserved_claim_not_found');
+  END IF;
+  IF v_claimed_at > v_attempt_started_at THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'attempt_predates_reservation');
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM sjm_ops.official_application_receipts_v1
+  WHERE case_key = v_case_key OR application_url = v_application_url;
+  v_receipt_found := FOUND;
+
+  SELECT * INTO v_evidence
+  FROM sjm_ops.official_application_receipt_evidence_v1
+  WHERE claim_id = v_claim_id OR case_key = v_case_key OR application_url = v_application_url;
+  v_evidence_found := FOUND;
+
+  IF v_claim_state = 'receipt_verified' THEN
+    IF NOT v_receipt_found OR NOT v_evidence_found
+       OR v_receipt.case_key IS DISTINCT FROM v_case_key
+       OR v_receipt.application_url IS DISTINCT FROM v_application_url
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line THEN
+      RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'existing_receipt_conflict');
+    END IF;
+    v_replayed := true;
+  ELSIF v_claim_state <> 'reserved' THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'claim_not_reserved');
+  ELSIF v_receipt_found OR v_evidence_found THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+  ELSE
+    INSERT INTO sjm_ops.official_application_receipts_v1 (
+      application_url, case_key, role_label, receipt_origin,
+      gmail_message_id, employer_reference, received_at
+    ) VALUES (
+      v_application_url, v_case_key, v_role_label, 'site_confirmation',
+      NULL, v_reference, v_received_at
+    );
+
+    INSERT INTO sjm_ops.official_application_receipt_evidence_v1 (
+      claim_id, case_key, application_url, role_label, receipt_origin,
+      employer_reference, employer_reference_line, attempt_started_at, received_at,
+      portal_response_url, portal_response_method, portal_page_url, portal_page_origin,
+      portal_http_status, outgoing_post_count, receipt_marker, confirmation_text,
+      receipt_evidence_sha256, payload_sha256
+    ) VALUES (
+      v_claim_id, v_case_key, v_application_url, v_role_label, 'site_confirmation',
+      v_reference, v_reference_line, v_attempt_started_at, v_received_at,
+      v_portal_response_url, v_portal_response_method, v_portal_page_url, v_portal_page_origin,
+      v_portal_http_status, v_outgoing_post_count, v_receipt_marker, v_confirmation_text,
+      v_receipt_evidence_sha256, v_payload_sha256
+    );
+
+    UPDATE sjm_ops.application_submission_claims_v1
+    SET state = 'receipt_verified'
+    WHERE claim_id = v_claim_id
+      AND case_key = v_case_key
+      AND application_url = v_application_url
+      AND state = 'reserved';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'claim_state_transition_not_unique';
+    END IF;
+
+    SELECT * INTO v_receipt
+    FROM sjm_ops.official_application_receipts_v1
+    WHERE case_key = v_case_key AND application_url = v_application_url;
+    SELECT * INTO v_evidence
+    FROM sjm_ops.official_application_receipt_evidence_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+    SELECT state INTO v_claim_state
+    FROM sjm_ops.application_submission_claims_v1
+    WHERE claim_id = v_claim_id AND case_key = v_case_key AND application_url = v_application_url;
+
+    IF v_claim_state IS DISTINCT FROM 'receipt_verified'
+       OR v_receipt.receipt_origin IS DISTINCT FROM 'site_confirmation'
+       OR v_receipt.employer_reference IS DISTINCT FROM v_reference
+       OR v_receipt.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.claim_id IS DISTINCT FROM v_claim_id
+       OR v_evidence.case_key IS DISTINCT FROM v_case_key
+       OR v_evidence.application_url IS DISTINCT FROM v_application_url
+       OR v_evidence.role_label IS DISTINCT FROM v_role_label
+       OR v_evidence.employer_reference_line IS DISTINCT FROM v_reference_line
+       OR v_evidence.attempt_started_at IS DISTINCT FROM v_attempt_started_at
+       OR v_evidence.received_at IS DISTINCT FROM v_received_at
+       OR v_evidence.portal_response_url IS DISTINCT FROM v_portal_response_url
+       OR v_evidence.portal_response_method IS DISTINCT FROM v_portal_response_method
+       OR v_evidence.portal_page_url IS DISTINCT FROM v_portal_page_url
+       OR v_evidence.portal_page_origin IS DISTINCT FROM v_portal_page_origin
+       OR v_evidence.portal_http_status IS DISTINCT FROM v_portal_http_status
+       OR v_evidence.outgoing_post_count IS DISTINCT FROM v_outgoing_post_count
+       OR v_evidence.receipt_marker IS DISTINCT FROM v_receipt_marker
+       OR v_evidence.confirmation_text IS DISTINCT FROM v_confirmation_text
+       OR v_evidence.receipt_evidence_sha256 IS DISTINCT FROM v_receipt_evidence_sha256
+       OR v_evidence.payload_sha256 IS DISTINCT FROM v_payload_sha256
+       OR v_evidence.recorded_at < v_received_at THEN
+      RAISE EXCEPTION 'official_receipt_atomic_readback_mismatch';
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'recorded', true,
+    'readback_verified', true,
+    'claim_state', 'receipt_verified',
+    'replayed', v_replayed,
+    'claim_id', v_claim_id::text,
+    'case_key', v_case_key,
+    'application_url', v_application_url,
+    'role_label', v_role_label,
+    'receipt_origin', 'site_confirmation',
+    'employer_reference', v_reference,
+    'employer_reference_line', v_reference_line,
+    'attempt_started_at', v_attempt_started_at,
+    'received_at', v_received_at,
+    'portal_response_url', v_portal_response_url,
+    'portal_response_method', v_portal_response_method,
+    'portal_page_url', v_portal_page_url,
+    'portal_page_origin', v_portal_page_origin,
+    'portal_http_status', v_portal_http_status,
+    'outgoing_post_count', v_outgoing_post_count,
+    'receipt_marker', v_receipt_marker,
+    'confirmation_text', v_confirmation_text,
+    'receipt_evidence_sha256', v_receipt_evidence_sha256,
+    'payload_sha256', v_payload_sha256,
+    'recorded_at', v_evidence.recorded_at
+  );
+EXCEPTION WHEN unique_violation THEN
+  RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_conflict');
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_c360_official_receipt_writer_v1(text, jsonb)
+  TO service_role;
+
      OR v_received_at <= v_attempt_started_at
      OR v_received_at > pg_catalog.clock_timestamp() THEN
     RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'receipt_evidence_invalid');

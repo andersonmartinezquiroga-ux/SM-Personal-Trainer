@@ -231,6 +231,20 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertEqual(sorted(result["replayed"] for result in results), [False, True])
         self.assertEqual(counts(), (1, 1, 1))
 
+    def test_preexisting_verified_employer_email_receipt_is_not_overwritten(self):
+        with connect() as conn:
+            conn.execute("DELETE FROM sjm_ops.application_submission_claims_v1 WHERE case_key=%s", (CASE,))
+            conn.execute(
+                "INSERT INTO sjm_ops.official_application_receipts_v1(application_url,case_key,role_label,receipt_origin,gmail_message_id,employer_reference,received_at) VALUES (%s,%s,%s,'verified_employer_email',%s,%s,%s)",
+                (URL, CASE, "Motion and Gesture Performer Colombia", "synthetic-gmail-receipt-001",
+                 "YPAI Motion and Gesture Performer — reference in original authenticated email",
+                 datetime.now(timezone.utc) - timedelta(days=1)),
+            )
+        result = call_writer(make_payload())
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "exact_reserved_claim_not_found")
+        self.assertEqual(counts(), (1, 0, 0))
+
     def test_secret_and_function_execute_boundary(self):
         result = call_writer(make_payload(), secret="wrong-synthetic-token")
         self.assertFalse(result["recorded"])
