@@ -1,9 +1,10 @@
 # REV240 — Existing Motion employer-email receipt
 
 **Working branch:** \`rev240-chat8-persisted-followup-consumer\`  
+**Current branch head:** \`980ecadc9091f169465a369dc5fbc02f27106ebb\`  
 **Adapter:** \`sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py\` (includes \`GoogleGmailApiServiceReader\` for an already OAuth-authorized Gmail API service)  
 **Tests:** \`sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py\`  
-**CI run:** https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48613211862  
+**CI run:** https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48632361631  
 **Disposition:** EXISTING_EMAIL_RECEIPT_BOUND / LOCAL_OAUTH_VERIFIER_PREPARED / LIVE_DKIM_PENDING_USER_OAUTH_CONSENT / NO_EMPLOYER_REPLY_FOUND / NO_PRODUCTION_WRITES
 
 ## Corrected finding: Gmail can return raw MIME
