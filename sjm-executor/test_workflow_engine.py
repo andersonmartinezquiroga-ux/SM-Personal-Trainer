@@ -900,3 +900,138 @@ class Rev240RequiredDocumentTests(unittest.TestCase):
                 r=self.evaluate(document_requirements=doc)
                 self.assertFalse(r["full_form_readiness"]["metadata_complete"])
                 self.assertFalse(r["submitted"])
+
+
+class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
+    URL = "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
+    CASE = "radar3:employment:ypai-spanish-conversation-video-co-20261125"
+    FIELDS = {
+        "education_level": "Diploma or two-year degree",
+        "years_experience": "10 years or more",
+    }
+    CONTEXT = {
+        "case_key": CASE,
+        "official_url": URL,
+        "source_revision": 5,
+        "source_inspection_job_id": 2610,
+        "form_inspection_job_id": 4699,
+    }
+    LOCAL_FORM = """<!doctype html><html><head>
+      <title>Spanish Conversation Video Participant, Colombia | YPAI Jobs</title>
+      </head><body><h1>Spanish Conversation Video Participant</h1>
+      <form>
+        <label for="name">Full name</label><input id="name" name="name" type="text" required>
+        <label for="email">Email</label><input id="email" name="email" type="email" required>
+        <fieldset><legend>Is Spanish your first language?</legend>
+          <label><input type="radio" name="l1" value="yes" required>Yes, Spanish is my first language</label>
+          <label><input type="radio" name="l1" value="no" required>No, Spanish is not my first language</label>
+        </fieldset>
+        <label><input type="checkbox" name="consent" required>
+          I consent to YPAI processing my application and CV for this role</label>
+        <label for="education_level">Education level</label>
+        <select id="education_level" name="education_level">
+          <option value="">Select</option><option>Diploma or two-year degree</option>
+        </select>
+        <label for="years_experience">Years of experience</label>
+        <select id="years_experience" name="years_experience">
+          <option value="">Select</option><option>10 years or more</option>
+        </select>
+        <label for="english_level">English level</label>
+        <select id="english_level" name="english_level">
+          <option value="">Select</option><option>Basic</option><option>Conversational</option>
+          <option>Fluent</option><option>Native</option>
+        </select>
+        <label for="cv">CV (optional)</label>
+        <input id="cv" name="cv" type="file" accept=".pdf,.doc,.docx">
+      </form></body></html>"""
+
+    def test_authorized_draft_values_fill_local_form_but_required_fields_still_block(self):
+        from applicant import navigate_public_page, checked_browser_location
+        with patch("applicant.navigate_public_page",
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
+             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+            result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
+
+        self.assertEqual(result["draft_verification"]["verified_field_names"],
+                         ["education_level", "years_experience"])
+        self.assertTrue(result["draft_verification"]["all_requested_fields_verified"])
+        self.assertEqual(result["draft_source"], {
+            "case_key": self.CASE, "official_url": self.URL,
+            "source_revision": 5, "source_inspection_job_id": 2610,
+            "form_inspection_job_id": 4699,
+            "field_names": ["education_level", "years_experience"],
+            "context_match_verified": True,
+        })
+        self.assertEqual(result["full_form_readiness"]["required_field_names_missing"],
+                         ["consent", "email", "l1", "name"])
+        self.assertEqual(result["full_form_readiness"]["required_document_names_missing"], [])
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertEqual(result["workflow_stage"], "owner_authorization_required")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
+        self.assertEqual(result["workflow_steps"][-2]["status"], "not_executed")
+
+    def test_missing_required_field_blocks_progression(self):
+        from applicant import navigate_public_page, checked_browser_location
+        with patch("applicant.navigate_public_page",
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
+             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+            result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
+        self.assertIn("name", result["full_form_readiness"]["required_field_names_missing"])
+        self.assertIn("email", result["full_form_readiness"]["required_field_names_missing"])
+        self.assertNotEqual(result["workflow_stage"], "form_ready_for_owner_review")
+        self.assertFalse(result["full_form_readiness"]["full_form_verified"])
+        self.assertFalse(result["submitted"])
+
+    def test_required_attachment_missing_blocks_even_when_text_field_is_verified(self):
+        metadata = [
+            {"name":"email","type":"email","required":True},
+            {"name":"resume","type":"file","required":True},
+        ]
+        public = source(
+            consent_or_captcha_present=False,
+            adapter_summary={"required_approval_scopes":[]},
+            fields=metadata,
+            required_fields=[{"name":"email"},{"name":"resume"}],
+            unidentified_required_count=0,
+            draft_offline=True,
+            filled_field_names=["email"],
+            document_requirements=[{
+                "field_name":"resume","required":True,
+                "accept":".pdf","multiple":False,"attachment_state":"not_attached"
+            }],
+            required_file_upload=True,
+        )
+        with patch("workflow_engine.inspect", return_value=public):
+            result = prepare_workflow(WELLONIS, {"email":"qa@example.invalid"})
+        self.assertEqual(result["draft_verification"]["verified_field_names"], ["email"])
+        self.assertEqual(result["full_form_readiness"]["required_document_names_missing"], ["resume"])
+        self.assertIn("resume", result["full_form_readiness"]["required_field_names_missing"])
+        self.assertEqual(result["workflow_stage"], "draft_partial_not_submitted")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
+        self.assertFalse(result["submitted"])
+
+    def test_optional_cv_absence_on_verified_ypai_form_is_not_misreported_as_required(self):
+        from applicant import navigate_public_page, checked_browser_location
+        with patch("applicant.navigate_public_page",
+                   side_effect=lambda page, url: page.set_content(self.LOCAL_FORM)), \\
+             patch("applicant.checked_browser_location", side_effect=lambda current, requested: requested):
+            result = prepare_workflow(self.URL, self.FIELDS, self.CONTEXT)
+        self.assertEqual(result["full_form_readiness"]["required_document_names_missing"], [])
+        self.assertFalse(result["full_form_readiness"]["document_metadata_incomplete"])
+        self.assertFalse(result["submitted"])
+
+    def test_draft_context_cannot_be_reused_for_another_case_or_field(self):
+        with patch("workflow_engine.inspect") as browser:
+            with self.assertRaisesRegex(ValueError, "draft_source_case_url_mismatch"):
+                prepare_workflow(
+                    "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co",
+                    self.FIELDS, self.CONTEXT)
+            with self.assertRaisesRegex(ValueError, "draft_fields_not_authorized_for_case"):
+                prepare_workflow(self.URL, {"name":"Not approved"}, self.CONTEXT)
+            browser.assert_not_called()
+
+    def test_consent_is_never_accepted_from_the_draft_payload(self):
+        with self.assertRaisesRegex(ValueError, "owner_consent_or_credentials_required"):
+            prepare_workflow(self.URL, {"consent":"true"}, self.CONTEXT)
