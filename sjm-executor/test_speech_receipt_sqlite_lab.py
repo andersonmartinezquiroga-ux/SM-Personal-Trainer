@@ -78,6 +78,7 @@ class SpeechReceiptSQLiteLabTests(unittest.TestCase):
             self.assertEqual(result.receipt["employer_reference"], REFERENCE)
             self.assertEqual(result.audit["event"], "official_receipt_recorded")
             self.assertEqual(result.audit["payload_sha256"], result.receipt["payload_sha256"])
+            self.assertGreater(result.audit["recorded_at"], RECEIVED)
             self.assertEqual(lab.counts(), {
                 "reservations": 1, "receipts": 1, "audits": 1,
                 "receipt_verified_reservations": 1,
