@@ -44,12 +44,17 @@ fee_clauses AS (
     FROM evidence e
     CROSS JOIN LATERAL regexp_split_to_table(
         regexp_replace(
-            e.description,
-            ',[[:space:]]*(or|nor|ni|o)[[:space:]]*',
-            ' \1 ',
+            regexp_replace(
+                e.description,
+                ',[[:space:]]*(or|nor|ni|o)[[:space:]]*',
+                ' \1 ',
+                'gi'
+            ),
+            '((?:application|registration|upfront|membership|processing)[[:space:]]+fees?)[[:space:]]*,',
+            '\1;',
             'gi'
         ),
-        '[.!?;]+|[[:space:]]+(?:but|however|except|although|pero|sin embargo|aunque|excepto|salvo|sino|and|y|while|whereas)[[:space:]]+|,[[:space:]]*',
+        '[.!?;]+|[[:space:]]+(?:but|however|except|although|pero|sin embargo|aunque|excepto|salvo|sino|and|y|while|whereas)[[:space:]]+',
         'i'
     ) AS parts(clause_text)
 ),
@@ -73,10 +78,10 @@ signals AS (
             WHEN EXISTS (
                 SELECT 1
                 FROM fee_clauses f
-                WHERE f.clause_text ~* '(application fee|registration fee|upfront fee|membership fee|processing fee|fee to apply|cuota de inscripción|pago inicial|tarifa de postulación|coste de inscripción)'
-                  AND f.clause_text !~* '(^|[^[:alnum:]_])(?:no(?:[[:space:]]+(?:hay|se[[:space:]]+cobra|se[[:space:]]+requiere))?|without|sin)[[:space:]]+(?:an?[[:space:]]+|the[[:space:]]+)?(?:application|registration|upfront|membership|processing)?[[:space:]]*(?:fee|charge|cost|coste|costo|cuota|tarifa|pago)'
-                  AND f.clause_text !~* '(application fee|registration fee|upfront fee|membership fee|processing fee|fee to apply|cuota de inscripción|pago inicial|tarifa de postulación|coste de inscripción)[^.!?;]{0,60}(?:is[[:space:]]+)?(?:not required|not necessary|not needed|not applicable|not charged|waived|free of charge|no charge|no se cobra|no es obligatorio|no es obligatoria|no se requiere|no es necesario|no es necesaria|no aplica|no requerido|no requerida)'
-                  AND f.clause_text !~* '(^|[^[:alnum:]_])not[[:space:]]+(?:required|necessary|needed)[[:space:]]+to[[:space:]]+pay[[:space:]]+(?:an?[[:space:]]+|the[[:space:]]+)?(?:application|registration|upfront|membership|processing)?[[:space:]]*(?:fee|charge|cost|coste|costo|cuota|tarifa|pago)'
+                WHERE f.clause_text ~* '(application fees?|registration fees?|upfront fees?|membership fees?|processing fees?|fee to apply|cuota de inscripción|pago inicial|tarifa de postulación|coste de inscripción)'
+                  AND f.clause_text !~* '(^|[^[:alnum:]_])(?:no(?:[[:space:]]+(?:hay|se[[:space:]]+cobra|se[[:space:]]+requiere))?|without|sin)[[:space:]]+(?:(?:(?:an?[[:space:]]+|the[[:space:]]+)?(?:application|registration|upfront|membership|processing)(?:[[:space:]]+fees?)?)(?:[[:space:]]*(?:,[[:space:]]*|or[[:space:]]+|nor[[:space:]]+|and[[:space:]]+|ni[[:space:]]+|o[[:space:]]+)(?:(?:an?[[:space:]]+|the[[:space:]]+)?(?:application|registration|upfront|membership|processing)(?:[[:space:]]+fees?)?))*|fees?|charge|cost|coste|costo|cuota|tarifa|pago)'
+                  AND f.clause_text !~* '(application fees?|registration fees?|upfront fees?|membership fees?|processing fees?|fee to apply|cuota de inscripción|pago inicial|tarifa de postulación|coste de inscripción)[^.!?;]{0,60}(?:(?:is|are)[[:space:]]+)?(?:not required|not necessary|not needed|not applicable|not charged|waived|free of charge|no charge|no se cobra|no es obligatorio|no es obligatoria|no se requiere|no es necesario|no es necesaria|no aplica|no requerido|no requerida)'
+                  AND f.clause_text !~* '(^|[^[:alnum:]_])not[[:space:]]+(?:required|necessary|needed)[[:space:]]+to[[:space:]]+pay[[:space:]]+(?:an?[[:space:]]+|the[[:space:]]+)?(?:application|registration|upfront|membership|processing)?[[:space:]]*(?:fees?|charge|cost|coste|costo|cuota|tarifa|pago)'
             )
                 THEN 'fee_mentioned_review_required'
             ELSE 'fee_not_established'
