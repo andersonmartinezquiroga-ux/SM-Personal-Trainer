@@ -12,7 +12,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4675669101
 - Public description: sports-industry background or strong interest required; contract; stated pay range USD 8–65/hour.
 - Form asks current country of residence and, for people outside the US, offers an “I am not located in the United States” selection.
 - Decision: **geographic review required**. The US location heading conflicts with any automatic assumption that “Remote” means worldwide; the outside-US form option does not, by itself, prove Colombia eligibility.
-- Data quality note: the current evidence record stores `location_scope=other_or_unspecified`, so the heading was lost before triage. The isolated candidate now recognizes explicit country headings when supplied as `location_scope`; the integration regression tests this through triage and preparation sync. The production evidence record was not rewritten.
+- Data quality note: the source collector already preserved the heading in `declared_location=United States of America`, but the triage function passed only the normalized `location_scope=other_or_unspecified` to the filter. The candidate triage function now passes `coalesce(nullif(btrim(declared_location),''),location_scope)`, so the preserved heading reaches the filter. The production evidence row was not rewritten.
 
 ### 2. Meridial — Business and Management Specialist, Freelance AI Trainer Project
 Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4784908101
@@ -92,7 +92,7 @@ Official page: https://job-boards.eu.greenhouse.io/agency/jobs/4864072101
 
 ## Engineering outcome
 
-- The isolated filter now recognizes explicit country names supplied in the location-scope field before inferring worldwide remote.
+- The isolated filter now recognizes explicit country names supplied in the location-scope field before inferring worldwide remote, and normalizes the legacy `colombia_explicit` scope without losing the Colombia signal.
 - It normalizes Colombia, preserves the worldwide-remote signal, and gives explicit country location precedence.
-- A triage integration fixture now verifies that a United States of America location heading becomes a geographic review signal and remains under human intervention.
-- No production evidence, database records, application stages, permissions, schedules, submissions or claims were changed.
+- A triage integration fixture now stores `location_scope=other_or_unspecified` and `declared_location=United States of America`, then verifies the real candidate triage function reads the declared heading, emits a geographic review signal, and leaves the case under human intervention. The test also verifies that the replacement does not broaden PUBLIC execute privileges.
+- The production table constraint permits only `global_remote`, `colombia_explicit` and `other_or_unspecified` in `location_scope`; the raw page heading therefore remains in `declared_location` rather than being forced into that enum-like field. No production evidence, database records, application stages, permissions, schedules, submissions or claims were changed.
