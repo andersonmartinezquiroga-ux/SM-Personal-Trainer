@@ -89,15 +89,17 @@ LEFT JOIN pg_catalog.pg_attribute a
 ORDER BY e.schema_name, e.relation_name, e.column_name;
 
 -- Reservation timestamp must be NOT NULL for attempt-after-claim ordering.
-SELECT a.attname AS column_name,
+-- Use to_regclass so a missing required table is reported, not fatal.
+SELECT 'claimed_at' AS column_name,
        a.attnotnull AS not_null,
-       CASE WHEN a.attnum IS NULL THEN 'MISSING'
+       CASE WHEN target.relation_oid IS NULL OR a.attnum IS NULL THEN 'MISSING'
             WHEN a.attnotnull IS TRUE THEN 'OK'
             ELSE 'INCOMPATIBLE_CLAIMED_AT_MUST_BE_NOT_NULL' END AS writer_compatibility
-FROM pg_catalog.pg_attribute a
-WHERE a.attrelid = 'sjm_ops.application_submission_claims_v1'::regclass
-  AND a.attname = 'claimed_at'
-  AND a.attnum > 0 AND NOT a.attisdropped;
+FROM (SELECT pg_catalog.to_regclass('sjm_ops.application_submission_claims_v1') AS relation_oid) target
+LEFT JOIN pg_catalog.pg_attribute a
+  ON a.attrelid = target.relation_oid
+ AND a.attname = 'claimed_at'
+ AND a.attnum > 0 AND NOT a.attisdropped;
 
 -- Writer-critical summary/evidence nullability/default assumptions.
 -- The site writer inserts gmail_message_id=NULL and omits both recorded_at columns.
@@ -170,6 +172,20 @@ BEGIN
 
   IF COALESCE(v_can_bypass_rls, false) IS NOT TRUE THEN
     RAISE NOTICE 'duplicate_index_preconditions=UNKNOWN (current_role_does_not_bypass_rls)';
+    RETURN;
+  END IF;
+
+  IF pg_catalog.to_regclass('sjm_ops.application_submission_claims_v1') IS NULL
+     OR pg_catalog.to_regclass('sjm_ops.official_application_receipts_v1') IS NULL THEN
+    RAISE NOTICE 'duplicate_index_preconditions=UNKNOWN (required_relation_missing)';
+    RETURN;
+  END IF;
+
+  IF NOT pg_catalog.has_table_privilege(
+       current_user, 'sjm_ops.application_submission_claims_v1', 'SELECT')
+     OR NOT pg_catalog.has_table_privilege(
+       current_user, 'sjm_ops.official_application_receipts_v1', 'SELECT') THEN
+    RAISE NOTICE 'duplicate_index_preconditions=UNKNOWN (insufficient_table_privilege)';
     RETURN;
   END IF;
 
@@ -359,14 +375,22 @@ SELECT p.oid::regprocedure AS function_identity,
        r.rolsuper AS owner_is_superuser,
        r.rolbypassrls AS owner_bypasses_rls,
        pg_catalog.has_schema_privilege(p.proowner, 'sjm_ops', 'USAGE') AS owner_sjm_ops_usage,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.cases', 'SELECT') AS owner_cases_select,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'SELECT') AS owner_claims_select,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'UPDATE') AS owner_claims_update,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'SELECT') AS owner_receipts_select,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'INSERT') AS owner_receipts_insert,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'SELECT') AS owner_evidence_select,
-       pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'INSERT') AS owner_evidence_insert,
-       pg_catalog.has_table_privilege(p.proowner, 'vault.decrypted_secrets', 'SELECT') AS owner_vault_select
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.cases') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.cases', 'SELECT') END AS owner_cases_select,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.application_submission_claims_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'SELECT') END AS owner_claims_select,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.application_submission_claims_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.application_submission_claims_v1', 'UPDATE') END AS owner_claims_update,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.official_application_receipts_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'SELECT') END AS owner_receipts_select,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.official_application_receipts_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipts_v1', 'INSERT') END AS owner_receipts_insert,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.official_application_receipt_evidence_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'SELECT') END AS owner_evidence_select,
+       CASE WHEN pg_catalog.to_regclass('sjm_ops.official_application_receipt_evidence_v1') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'sjm_ops.official_application_receipt_evidence_v1', 'INSERT') END AS owner_evidence_insert,
+       CASE WHEN pg_catalog.to_regclass('vault.decrypted_secrets') IS NULL THEN false
+            ELSE pg_catalog.has_table_privilege(p.proowner, 'vault.decrypted_secrets', 'SELECT') END AS owner_vault_select
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace ns ON ns.oid = p.pronamespace
 JOIN pg_catalog.pg_roles r ON r.oid = p.proowner
