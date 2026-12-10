@@ -9,6 +9,11 @@ on:
       - 'sjm-executor/diagnostics/test_rev240_persisted_followup_consumer.py'
       - 'sjm-executor/diagnostics/fixtures/REV240_CHAT10_PERSISTED_READBACK_SYNTHETIC.json'
       - 'sjm-executor/diagnostics/fixtures/REV240_FOLLOWUP_TEST_MESSAGES_SYNTHETIC.json'
+      - 'sjm-executor/diagnostics/rev240_deployed_receipt_followup.py'
+      - 'sjm-executor/diagnostics/test_rev240_deployed_receipt_followup.py'
+      - 'sjm-executor/diagnostics/fixtures/REV240_DEPLOYED_RECEIPT_FOLLOWUP_SYNTHETIC.json'
+      - 'sjm-executor/diagnostics/requirements-gmail-verifier.txt'
+      - 'sjm-executor/diagnostics/REV240_DEPLOYED_RECEIPT_FOLLOWUP.md'
       - '.github/workflows/rev240-persisted-followup-consumer.yml'
 
 permissions:
@@ -20,6 +25,7 @@ jobs:
     timeout-minutes: 5
     env:
       REV240_CHAT10_WRITER_SOURCE: ${{ github.workspace }}/writer-source
+      REV240_DEPLOYED_WRITER_SOURCE: ${{ github.workspace }}/deployed-writer-source
     steps:
       - uses: actions/checkout@v4
       - name: Check out the existing Chat 10 writer at its pinned commit
@@ -28,11 +34,20 @@ jobs:
           ref: 9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c
           path: writer-source
           persist-credentials: false
+      - name: Check out the deployed official receipt writer from 5e75209
+        uses: actions/checkout@v4
+        with:
+          ref: 5e752099b2dae2824f70202a113a7d61076b1922
+          path: deployed-writer-source
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install pinned DKIM and crypto test dependencies
+        run: python -m pip install -r sjm-executor/diagnostics/requirements-gmail-verifier.txt
       - name: Run isolated consumer-boundary tests only
         working-directory: sjm-executor/diagnostics
         run: |
-          python -m py_compile rev240_persisted_followup_consumer.py test_rev240_persisted_followup_consumer.py
+          python -m py_compile rev240_persisted_followup_consumer.py test_rev240_persisted_followup_consumer.py rev240_deployed_receipt_followup.py test_rev240_deployed_receipt_followup.py
           python -m unittest -v test_rev240_persisted_followup_consumer
+          python -m unittest -v test_rev240_deployed_receipt_followup
