@@ -31,11 +31,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          CHAT8="1a1c30df524b5b1d19e619ef97d6991e0ba62612"
+          CHAT8="e383a5a26a9ffa3085cfc81f9c2b54e4ffd7f114"
           CHAT7="6d9f94480d2b3710a5080cf7dee6a09000e4e014"
-          CHAT9="a8cfbcf5d51077081ae4e42de834e63c29b73f30"
-          CHAT10_RESTART="ecdf549cfc490a85dc5088a343ad2a121df7ff13"
-          CHAT10_WRITER="ecdf549cfc490a85dc5088a343ad2a121df7ff13"
+          CHAT9="3ffabc014c9fb729b8dbaf64ccda9fd16fe2d26c"
+          CHAT10_RESTART="9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c"
+          CHAT10_WRITER="9fa13e08cc4bbd9d7e07f48452ec51ddd0b11e2c"
           for commit in "$CHAT8" "$CHAT7" "$CHAT9" "$CHAT10_RESTART" "$CHAT10_WRITER"; do
             git cat-file -e "$commit^{commit}"
           done
