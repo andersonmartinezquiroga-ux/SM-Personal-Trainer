@@ -181,6 +181,52 @@ def read_vetted_public_source(focus):
                 "error_class": type(exc).__name__, "read_only_executed": False,
                 "employer_submission": False}
 
+_COMMAND_PREVIEW_TARGETS = tuple(f"radar-{i:02d}" for i in range(1, 19)) + (
+    "supercerebro", "iglesia", "ia-360", "marketing", "traductor",
+)
+
+
+def preview_cloud_command(payload):
+    """Resolve a typed plan only; never writes, schedules, or dispatches."""
+    if set(payload) - {"action", "targets", "when"}:
+        raise ValueError("unknown_command_field")
+    action = payload.get("action")
+    if action not in ("report", "pause", "resume"):
+        raise ValueError("unsupported_action")
+    targets = payload.get("targets")
+    if targets == "all":
+        targets = list(_COMMAND_PREVIEW_TARGETS)
+    if not isinstance(targets, list) or not targets or len(targets) > len(_COMMAND_PREVIEW_TARGETS):
+        raise ValueError("invalid_targets")
+    if any(type(t) is not str or t not in _COMMAND_PREVIEW_TARGETS for t in targets):
+        raise ValueError("invalid_targets")
+    if len(set(targets)) != len(targets):
+        raise ValueError("duplicate_target")
+    when = payload.get("when", {"mode": "now"})
+    if not isinstance(when, dict):
+        raise ValueError("invalid_schedule")
+    mode = when.get("mode")
+    if mode == "now":
+        if set(when) != {"mode"}:
+            raise ValueError("invalid_schedule")
+    elif mode == "weekly":
+        if set(when) != {"mode", "day", "time", "timezone"} or when["timezone"] != "America/Bogota":
+            raise ValueError("invalid_schedule")
+        if type(when["day"]) is not int or not 0 <= when["day"] <= 6:
+            raise ValueError("invalid_schedule")
+        time = when["time"]
+        if (type(time) is not str or len(time) != 5 or time[2] != ":" or
+                not time.isascii() or not (time[:2] + time[3:]).isdigit() or
+                int(time[:2]) > 23 or int(time[3:]) > 59):
+            raise ValueError("invalid_schedule")
+    else:
+        raise ValueError("invalid_schedule")
+    return {"status": "preview_only", "execution_performed": False,
+            "schedule_saved": False, "action": action, "targets": targets,
+            "target_count": len(targets), "when": when,
+            "would_require_confirmation": action != "report" or mode != "now"}
+
+
 class API(BaseHTTPRequestHandler):
     def reply(self, status, body):
         # The runtime Git SHA distinguishes a repaired browser adapter from a
@@ -318,6 +364,16 @@ class API(BaseHTTPRequestHandler):
         return self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
+        if self.path == "/commands/preview":
+            if os.environ.get("C360_COMMAND_PREVIEW") != "1":
+                return self.reply(404, {"error": "not_found"})
+            if not self.authorized_executor():
+                return self.reply(401, {"error": "unauthorized"})
+            try:
+                return self.reply(200, preview_cloud_command(self.parse_json(max_bytes=4096)))
+            except (ValueError, json.JSONDecodeError):
+                return self.reply(400, {"error": "invalid_command_plan"})
+
         if self.path == "/signals/pulse":
             if not self.authorized():
                 return self.reply(401, {"error": "unauthorized"})
