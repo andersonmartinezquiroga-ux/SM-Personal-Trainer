@@ -48,6 +48,26 @@ WITH expected(schema_name, relation_name, column_name, expected_type) AS (
     ('sjm_ops','official_application_receipts_v1','gmail_message_id','text'),
     ('sjm_ops','official_application_receipts_v1','employer_reference','text'),
     ('sjm_ops','official_application_receipts_v1','received_at','timestamp with time zone'),
+    ('sjm_ops','official_application_receipt_evidence_v1','claim_id','uuid'),
+    ('sjm_ops','official_application_receipt_evidence_v1','case_key','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','application_url','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','role_label','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','receipt_origin','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','employer_reference','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','employer_reference_line','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','attempt_started_at','timestamp with time zone'),
+    ('sjm_ops','official_application_receipt_evidence_v1','received_at','timestamp with time zone'),
+    ('sjm_ops','official_application_receipt_evidence_v1','portal_response_url','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','portal_response_method','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','portal_page_url','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','portal_page_origin','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','portal_http_status','integer'),
+    ('sjm_ops','official_application_receipt_evidence_v1','outgoing_post_count','integer'),
+    ('sjm_ops','official_application_receipt_evidence_v1','receipt_marker','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','confirmation_text','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','receipt_evidence_sha256','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','payload_sha256','text'),
+    ('sjm_ops','official_application_receipt_evidence_v1','recorded_at','timestamp with time zone'),
     ('vault','decrypted_secrets','name','text'),
     ('vault','decrypted_secrets','decrypted_secret','text')
 )
@@ -116,6 +136,19 @@ WHERE schemaname = 'sjm_ops'
     'official_application_receipt_evidence_v1'
   )
 ORDER BY tablename, policyname;
+
+-- Schema usage/create grants. The migration requires CREATE on sjm_ops for its owner.
+SELECT n.nspname AS schema_name,
+       pg_catalog.pg_get_userbyid(n.nspowner) AS owner,
+       COALESCE(grantee.rolname, 'PUBLIC') AS grantee,
+       acl.privilege_type, acl.is_grantable
+FROM pg_catalog.pg_namespace n
+CROSS JOIN LATERAL pg_catalog.aclexplode(
+  COALESCE(n.nspacl, pg_catalog.acldefault('n', n.nspowner))
+) AS acl
+LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
+WHERE n.nspname IN ('sjm_ops', 'vault')
+ORDER BY n.nspname, grantee, acl.privilege_type;
 
 -- Effective relation ACLs for the relevant tables, including inherited/default ACL entries.
 SELECT ns.nspname AS schema_name, tbl.relname AS table_name,
