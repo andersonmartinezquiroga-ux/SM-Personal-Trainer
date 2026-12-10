@@ -326,6 +326,8 @@ finally:
       "status":"passed" if failure is None and all(x["passed"] for x in checks) else "failed",
       "candidate_path":str(CANDIDATE.relative_to(ROOT)),
       "candidate_sha256":hashlib.sha256(CANDIDATE.read_bytes()).hexdigest() if CANDIDATE.exists() else None,
+      "rollback_path":str(ROLLBACK.relative_to(ROOT)),
+      "rollback_sha256":hashlib.sha256(ROLLBACK.read_bytes()).hexdigest() if ROLLBACK.exists() else None,
       "postgres_major":17,"assertions":checks,
       "passed":sum(x["passed"] for x in checks),"failed":sum(not x["passed"] for x in checks),
       "failure":failure,"ephemeral_database_dropped":database_dropped,"production_changed":False,
