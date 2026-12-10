@@ -11,6 +11,8 @@ import dkim
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from verify_motion_gmail_receipt_local import verify_motion_receipt_service
+
 from rev240_motion_existing_email_receipt import (
     APPLICATION_URL,
     CASE_KEY,
@@ -330,6 +332,69 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
         result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
         self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
         self.assertEqual(result["gmail_message_id"], MESSAGE_ID)
+
+    def test_local_oauth_verifier_returns_sanitized_dkim_proof_only(self):
+        raw = make_multipart_raw_message()
+        api_message = {
+            "id": MESSAGE_ID,
+            "threadId": THREAD_ID,
+            "internalDate": str(
+                int(datetime.fromisoformat(RECEIVED_AT).timestamp() * 1000)
+            ),
+            "raw": base64.urlsafe_b64encode(raw).decode("ascii").rstrip("="),
+        }
+        service = FakeGoogleGmailService(
+            {"emailAddress": "candidate@example.test"},
+            api_message,
+        )
+        result = verify_motion_receipt_service(
+            service,
+            message_id=MESSAGE_ID,
+            expected_received_at=RECEIVED_AT,
+            dnsfunc=dnsfunc,
+        )
+        self.assertEqual(
+            result["status"], "live_gmail_receipt_cryptographically_verified"
+        )
+        self.assertTrue(result["dkim_verified"])
+        self.assertTrue(result["recipient_mailbox_bound"])
+        self.assertTrue(result["employer_reference_present"])
+        self.assertEqual(result["mailbox_search_performed"], False)
+        self.assertEqual(result["mail_sent"], False)
+        self.assertEqual(result["portal_calls"], 0)
+        self.assertEqual(result["database_writes"], 0)
+        forbidden = {
+            "raw_mime", "raw_mime_base64url", "body", "otp",
+            "one_time_code", "access_token", "refresh_token",
+        }
+        self.assertTrue(forbidden.isdisjoint(result))
+        self.assertFalse(result["raw_mime_returned"])
+        self.assertFalse(result["body_returned"])
+        self.assertFalse(result["one_time_signin_material_returned"])
+
+    def test_local_oauth_verifier_rejects_wrong_expected_receipt_time(self):
+        raw = make_multipart_raw_message()
+        api_message = {
+            "id": MESSAGE_ID,
+            "threadId": THREAD_ID,
+            "internalDate": str(
+                int(datetime.fromisoformat(RECEIVED_AT).timestamp() * 1000)
+            ),
+            "raw": base64.urlsafe_b64encode(raw).decode("ascii").rstrip("="),
+        }
+        service = FakeGoogleGmailService(
+            {"emailAddress": "candidate@example.test"},
+            api_message,
+        )
+        with self.assertRaisesRegex(
+            EmailReceiptBlocked, "gmail_received_at_receipt_mismatch"
+        ):
+            verify_motion_receipt_service(
+                service,
+                message_id=MESSAGE_ID,
+                expected_received_at="2026-11-26T21:44:51+00:00",
+                dnsfunc=dnsfunc,
+            )
 
     def test_google_api_service_reader_uses_authenticated_profile_and_raw_format(self):
         raw = make_multipart_raw_message()
