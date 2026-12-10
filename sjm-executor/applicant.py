@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright,TimeoutError as PlaywrightTimeoutError
-from form_adapter import classify_application_form
+from form_adapter import classify_application_form, application_surface
 
 ALLOWED={
  # Four exact registered Greenhouse listings; public inspection only.
@@ -197,7 +197,10 @@ def is_safe_public_ashby_query(request):
 def is_security_challenge_title(title):
     """Classification only: NEVER bypass or solve a browser challenge."""
     value=(title or "").strip().lower()
-    return value in ("just a moment...","just a moment","attention required!","verify you are human") or "cloudflare challenge" in value
+    return (value in ("just a moment...","just a moment","attention required!","verify you are human",
+                      "it needs a human touch") or "cloudflare challenge" in value
+            or value.startswith(("checking your browser","please wait while we verify",
+                                 "verify you are human","verifica que eres humano")))
 
 def is_source_access_blocked_title(title):
     """Distinguish a site access-denial page from an actual job listing."""
@@ -239,6 +242,35 @@ def checked_url(url):
         raise ValueError("Workana job is not an expressly registered case URL")
     return url
 
+def same_case_location(final_url, requested_url):
+    """Allow the same registered case and only its known public application suffix."""
+    checked_url(final_url)
+    checked_url(requested_url)
+    actual, expected = urlparse(final_url), urlparse(requested_url)
+    if (actual.scheme, actual.hostname, actual.port or 443, actual.query) != (
+            expected.scheme, expected.hostname, expected.port or 443, expected.query):
+        raise ValueError("application_case_mismatch")
+    path = expected.path.rstrip("/") or "/"
+    allowed = {path}
+    suffix = {"jobs.lever.co":"/apply","jobs.ashbyhq.com":"/application"}.get(expected.hostname)
+    if suffix and not path.endswith(suffix):
+        allowed.add(path + suffix)
+    if (actual.path.rstrip("/") or "/") not in allowed:
+        raise ValueError("application_case_mismatch")
+    return final_url
+
+
+def page_personal_access(page):
+    """Classify visible credentials or verification without reading or entering values."""
+    title = (page.title() or "").strip().lower()
+    if re.match(r"^(sign in|log in|login|inicia sesi[oó]n|iniciar sesi[oó]n|acceso a tu cuenta)(?:$|[\s:|–-])", title):
+        return True
+    controls = page.locator('input[type="password"],input[autocomplete="current-password"],'
+                            'input[autocomplete="new-password"],input[autocomplete="one-time-code"],'
+                            'input[name="otp"],input[name="verification_code"],input[name="verificationCode"]')
+    return any(node.is_visible() and node.is_enabled() for node in controls.all()[:30])
+
+
 def checked_browser_location(final_url, requested_url):
     """Validate Workana's post-load address without broadening permitted requests.
 
@@ -249,7 +281,7 @@ def checked_browser_location(final_url, requested_url):
     """
     checked_url(requested_url)
     try:
-        return checked_url(final_url)
+        return same_case_location(final_url, requested_url)
     except ValueError:
         expected = urlparse(requested_url)
         actual = urlparse(final_url) if isinstance(final_url, str) and len(final_url) <= 1000 else None
@@ -272,8 +304,7 @@ def checked_browser_location(final_url, requested_url):
         if any(name.lower() in forbidden for name, _ in parse_qsl(actual.query, keep_blank_values=True)):
             raise
         canonical = actual._replace(query="").geturl()
-        checked_url(canonical)
-        return canonical
+        return same_case_location(canonical, requested_url)
 
 def navigate_public_page(page, url):
     """Bounded read-only navigation; tolerate slow nonessential resources.
@@ -678,7 +709,7 @@ def inspect(url, fields=None):
                 if route.request.is_navigation_request():
                     if route.request.method != "GET":
                         return route.abort()
-                    checked_url(route.request.url)
+                    same_case_location(route.request.url, url)
                     return route.continue_()
                 if is_safe_readonly_asset(route.request.url,route.request.method):
                     return route.continue_()
@@ -717,7 +748,11 @@ def inspect(url, fields=None):
         # FOLLOW PUBLIC GET ONLY: never click Submit and never transmit applicant data.
         result["followed_application_page"]=False
         apply_suffix={"jobs.ashbyhq.com":"/application","jobs.lever.co":"/apply"}.get(source)
-        if apply_suffix and page.locator("input,select,textarea").count()==0:
+        initial_challenge = is_security_challenge_title(page.title()) or page.locator(
+            "iframe[src*='turnstile'], iframe[src*='recaptcha'], .cf-challenge-running, #challenge-running").count()>0
+        if (apply_suffix and not initial_challenge and not page_personal_access(page)
+                and not is_source_access_blocked_title(page.title())
+                and page.locator("input,select,textarea").count()==0):
             if not urlparse(page.url).path.rstrip("/").endswith(apply_suffix):
                 application_url=url.rstrip("/")+apply_suffix
                 checked_url(application_url)
@@ -740,6 +775,7 @@ def inspect(url, fields=None):
         result["challenge_detected"]=is_security_challenge_title(result["title"]) or (
             page.locator("iframe[src*='turnstile'], iframe[src*='recaptcha'], .cf-challenge-running, #challenge-running").count()>0)
         result["source_access_blocked"]=is_source_access_blocked_title(result["title"])
+        result["personal_access_required"]=page_personal_access(page)
         result["form_count"]=page.locator("form").count()
         # Only public form destination metadata for the new exact YPAI case.
         # No form values, cookies, POST requests or credentials are collected.
@@ -803,8 +839,20 @@ def inspect(url, fields=None):
             # This is a public initial-step snapshot, not full-form evidence.
             result["fields"]=visible_tusclases_wizard_fields(page)
         else:
-            for node in page.locator("input, select, textarea").all()[:45]:
-                result["fields"].append(public_field_metadata(node))
+            groups = [[public_field_metadata(node) for node in form.locator("input, select, textarea").all()[:45]]
+                      for form in page.locator("form").all()[:20]]
+            # Ashby can render the exact application without an HTML form element.
+            if not groups and source=="jobs.ashbyhq.com" and urlparse(page.url).path.endswith("/application"):
+                groups = [[public_field_metadata(node) for node in page.locator("input, select, textarea").all()[:45]]]
+            login_link = any(link.is_visible() for link in page.locator(
+                'a[href*="/login"],a[href*="/signup"],a[href*="/auth/"]').all()[:40])
+            surface, index = application_surface(
+                groups, login_link=login_link, personal_access=result["personal_access_required"],
+                challenge=result["challenge_detected"], allow_hidden=source=="freelancer.ypai.ai")
+            result["application_surface_status"]=surface
+            result["personal_access_required"] = surface=="personal_access_required"
+            if index is not None:
+                result["fields"]=groups[index]
         # Only public field names/labels are collected. Never return or persist entered values.
         # This lets Control 360 stop BEFORE requesting forbidden personal details.
         result["required_fields"]=[
@@ -859,9 +907,10 @@ def inspect(url, fields=None):
         result["form_inspection_status"]="complete" if result["fields"] else "incomplete_dynamic_or_no_form"
         # Public preflight evidence; absence of fields is NEVER evidence of an application.
         result["listing_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and bool(result["title"]) and bool(page.locator("h1,h2").count())
-        result["application_form_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and bool(
-            result["form_fields_total"] and (result["form_count"] or
-              (source=="jobs.ashbyhq.com" and urlparse(page.url).path.endswith("/application"))))
+        result["application_form_visible"]=(not result["challenge_detected"]) and (not result["source_access_blocked"]) and (not result["personal_access_required"]) and bool(
+            result["form_fields_total"] and (
+              result.get("application_surface_status")=="exact_application_surface"
+              or url=="https://www.tusclases.co/anunciarse/profesor-particular"))
         result["login_link_visible"]=page.locator('a[href*="/login"],a[href*="/signup"],a[href*="/auth/"]').count()>0
         result["apply_link_visible"]=page.locator('a[href*="/apply"], a[href*="/application"], a[href*="/signup"]').count()>0
         result["blocked_resource_metadata"]=blocked_resources[:12] if not result["fields"] else []
@@ -870,6 +919,7 @@ def inspect(url, fields=None):
             url, result["fields"], challenge=result["challenge_detected"],
             source_blocked=result["source_access_blocked"],
             form_visible=result["application_form_visible"],
+            personal_access=result["personal_access_required"],
             required_cv_hint=result["required_cv"] if source=="jobs.lever.co" else False
         )
         if (url=="https://www.tusclases.co/anunciarse/profesor-particular"
@@ -911,8 +961,9 @@ def inspect(url, fields=None):
             result["reviewed_public_choices"]["specialty_observation_status"]="requires_verified_profession"
         if fields:
             # Draft data stays in the local browser: no network activity after public inspection.
-            if result['challenge_detected'] or result['source_access_blocked']:
-                raise ValueError('Draft blocked by source or human challenge')
+            if (result['challenge_detected'] or result['source_access_blocked']
+                    or result['personal_access_required'] or not result['application_form_visible']):
+                raise ValueError('Draft blocked: personal access, challenge or no exact application surface')
             ctx.set_offline(True)
             ctx.route('**/*', lambda route: route.abort())
             filled=[]
