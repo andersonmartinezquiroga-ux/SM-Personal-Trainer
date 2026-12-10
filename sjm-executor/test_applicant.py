@@ -556,8 +556,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
 
     def test_stops_on_login_session(self):
         html = self.BASE_HTML.replace(
-            '<button type="button" id="apply">Apply now</button>',
-            '<input type="password" name="password" autocomplete="current-password">'
+            'document.getElementById("application").hidden = false;',
+            'document.getElementById("application").hidden = false; const password = document.createElement("input"); password.type = "password"; password.autocomplete = "current-password"; document.body.appendChild(password);'
         )
         with sync_playwright() as p:
             browser = self._launch_browser(p)
@@ -573,8 +573,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
 
     def test_stops_on_human_challenge(self):
         html = self.BASE_HTML.replace(
-            "<title>Conversational Speech Contributor, Colombia | YPAI Jobs</title>",
-            "<title>Verify you are human</title>"
+            'document.getElementById("application").hidden = false;',
+            'document.getElementById("application").hidden = false; document.title = "Verify you are human";'
         )
         with sync_playwright() as p:
             browser = self._launch_browser(p)
