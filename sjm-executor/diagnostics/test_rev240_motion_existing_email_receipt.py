@@ -461,6 +461,26 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
             raw_result=provider_result(changed),
         )
 
+    def test_google_auth_results_require_spf_pass_and_aligned_return_path(self):
+        changed = make_raw_message(auth_results=(
+            "mx.google.com; dkim=pass header.i=@ypai.ai header.s=resend; "
+            "spf=fail smtp.mailfrom=mailer@send.ypai.ai; "
+            "dmarc=pass header.from=ypai.ai"
+        ))
+        self.blocked(
+            "google_spf_result_not_pass",
+            raw_result=provider_result(changed),
+        )
+        changed = make_raw_message(auth_results=(
+            "mx.google.com; dkim=pass header.i=@ypai.ai header.s=resend; "
+            "spf=pass smtp.mailfrom=mailer@attacker.invalid; "
+            "dmarc=pass header.from=ypai.ai"
+        ))
+        self.blocked(
+            "google_spf_mailfrom_not_aligned",
+            raw_result=provider_result(changed),
+        )
+
     def test_duplicate_authentication_results_is_rejected(self):
         raw = self.raw.replace(
             b"Authentication-Results: mx.google.com;",
