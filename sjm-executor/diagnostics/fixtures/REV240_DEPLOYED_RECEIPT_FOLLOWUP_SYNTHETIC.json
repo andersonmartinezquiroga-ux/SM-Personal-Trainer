@@ -1,0 +1,80 @@
+{
+  "fixture_id": "SJM-REV240-DEPLOYED-FOLLOWUP-001",
+  "fixture_mode": "synthetic_test_only",
+  "writer_commit": "5e752099b2dae2824f70202a113a7d61076b1922",
+  "network_access": false,
+  "not_a_real_application_receipt": true,
+  "not_a_real_gmail_message": true,
+  "contains_pii": false,
+  "receipt": {
+    "claim_id": "00000000-0000-4000-8000-000000000888",
+    "case_key": "radar:commercial:ingresos-ypai-motion-performer-co-20261124",
+    "application_url": "https://freelancer.ypai.ai/jobs/openings/motion-performer-co",
+    "role_label": "Motion and Gesture Performer",
+    "receipt_origin": "site_confirmation",
+    "employer_reference": "YPAI-CI-SYNTH-REV240-008",
+    "receipt_marker": "Application received",
+    "confirmation_text": "Thank you for applying for Motion and Gesture Performer."
+  },
+  "identity": {
+    "provider": "gmail",
+    "mailbox_address": "applicant@example.invalid",
+    "sender_address": "recruiting@example.invalid",
+    "trusted_sender_domain": "example.invalid",
+    "adapter": "GmailReplyIdentityAdapter",
+    "dkim_selector": "fixture"
+  },
+  "reply_time_offset_seconds_after_receipt": 30,
+  "messages": {
+    "positive": {
+      "id": "d3e4f50617283940a1b2c3d4e5f60718",
+      "thread_id": "18f7e6d5c4b3a291807060504f3e2d1c",
+      "from": "Synthetic Recruiting <recruiting@example.invalid>",
+      "to": [
+        "applicant@example.invalid"
+      ],
+      "subject": "Synthetic application update",
+      "body": "We received your application for Motion and Gesture Performer.\nApplication ID: YPAI-CI-SYNTH-REV240-008\nRegards,\nSynthetic Recruiting"
+    },
+    "ambiguous_reference": {
+      "id": "d3e4f50617283940a1b2c3d4e5f60719",
+      "thread_id": "18f7e6d5c4b3a291807060504f3e2d1c",
+      "from": "Synthetic Recruiting <recruiting@example.invalid>",
+      "to": [
+        "applicant@example.invalid"
+      ],
+      "subject": "Synthetic application update",
+      "body": "We received your application.\nApplication ID: YPAI-CI-SYNTH-REV240-008\nSubmission Reference: YPAI-CI-SYNTH-REV240-009"
+    },
+    "ambiguous_reply_type": {
+      "id": "d3e4f50617283940a1b2c3d4e5f60720",
+      "thread_id": "18f7e6d5c4b3a291807060504f3e2d1c",
+      "from": "Synthetic Recruiting <recruiting@example.invalid>",
+      "to": [
+        "applicant@example.invalid"
+      ],
+      "subject": "Synthetic application update",
+      "body": "We received your application.\nWe are pleased to offer you a role.\nApplication ID: YPAI-CI-SYNTH-REV240-008"
+    },
+    "wrong_reference": {
+      "id": "d3e4f50617283940a1b2c3d4e5f60721",
+      "thread_id": "18f7e6d5c4b3a291807060504f3e2d1c",
+      "from": "Synthetic Recruiting <recruiting@example.invalid>",
+      "to": [
+        "applicant@example.invalid"
+      ],
+      "subject": "Synthetic application update",
+      "body": "We received your application.\nApplication ID: YPAI-CI-SYNTH-REV240-FOREIGN"
+    },
+    "quoted_reference_only": {
+      "id": "d3e4f50617283940a1b2c3d4e5f60722",
+      "thread_id": "18f7e6d5c4b3a291807060504f3e2d1c",
+      "from": "Synthetic Recruiting <recruiting@example.invalid>",
+      "to": [
+        "applicant@example.invalid"
+      ],
+      "subject": "Re: Synthetic application update",
+      "body": "Thanks for the update.\n\nOn Thu, 10 Dec 2026 at 14:00, Recruiting wrote:\n> We received your application.\n> Application ID: YPAI-CI-SYNTH-REV240-008"
+    }
+  }
+}
