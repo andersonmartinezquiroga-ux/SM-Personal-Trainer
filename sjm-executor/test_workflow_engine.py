@@ -897,9 +897,11 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
 
     def test_chat7_validator_blocks_missing_required_fields_before_authorization_handoff(self):
         from workflow_engine import inspect
-        with patch("workflow_engine.inspect") as portal_inspector:
+        with patch("workflow_engine.inspect") as portal_inspector, \\
+             patch("authorization_gate.prepare_ypai_speech_authorization_handoff") as gate:
             result = self._validate()
             portal_inspector.assert_not_called()
+            gate.assert_not_called()
         self.assertEqual(self.fixture["fixture_id"], "SJM-REV240-YPAI-SPEECH-001")
         self.assertEqual(self.fixture["case_key"], "radar240:synthetic:ypai-speech:shared-001")
         self.assertEqual(
@@ -931,6 +933,8 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
             "attempted": False,
             "status": "blocked_required_fields",
             "gate_invoked": False,
+            "consent_touched": False,
+            "submit_clicked": False,
         })
         self.assertFalse(result["submitted"])
         self.assertFalse(result["external_submission"])
