@@ -287,6 +287,90 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
         )
         self.assertEqual(self.gate(), ("OFFICIAL_SITE_NOT_ALLOWLISTED", True, False))
 
+    def test_browser_final_url_mismatch_fails_closed(self):
+        self.conn.execute(
+            """
+            UPDATE sjm_ops.browser_jobs
+            SET response_summary=jsonb_set(
+                response_summary,'{final_url}',
+                to_jsonb('https://job-boards.eu.greenhouse.io/agency/jobs/999002'::text)
+            )
+            WHERE id=4685
+            """
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_browser_submitted_true_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.browser_jobs SET response_summary=jsonb_set(response_summary,'{submitted}','true'::jsonb) WHERE id=4685"
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_browser_challenge_detected_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.browser_jobs SET response_summary=jsonb_set(response_summary,'{challenge_detected}','true'::jsonb) WHERE id=4685"
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_browser_automatic_submission_enabled_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.browser_jobs SET response_summary=jsonb_set(response_summary,'{automatic_submission_enabled}','true'::jsonb) WHERE id=4685"
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_browser_job_not_done_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.browser_jobs SET state='failed' WHERE id=4685"
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_browser_operation_not_inspect_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.browser_jobs SET operation='submit' WHERE id=4685"
+        )
+        self.assertEqual(self.gate(), ("PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE", True, False))
+
+    def test_api_question_count_mismatch_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET question_count=3"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_returned_url_path_mismatch_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET returned_url='https://job-boards.eu.greenhouse.io/agency/jobs/999002'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_malformed_fields_array_fails_closed(self):
+        self.conn.execute(
+            """
+            UPDATE sjm_ops.radar_mundial_api_form_evidence_v1
+            SET public_schema=jsonb_set(
+                public_schema,'{questions,0,fields}','"not-an-array"'::jsonb,true
+            )
+            """
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_stale_evidence_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET observed_at=now()-interval '25 hours'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_missing_digest_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET evidence_digest=''"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_insecure_url_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET api_url='http://boards-api.greenhouse.io/v1/boards/agency/jobs/999001?questions=true'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
     def test_expired_deadline_fails_closed(self):
         self.conn.execute(
             "UPDATE sjm_ops.cases SET due_at=now()-interval '1 day'"
