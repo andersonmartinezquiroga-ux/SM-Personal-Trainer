@@ -188,7 +188,7 @@ $function$;
 
 -- Selection 2/2: Cierre retains its existing checkpoint revision metadata and
 -- checkpoint-presence behavior. America no longer needs a checkpoint row to
--- be eligible; its revision output is the explicit assignment event ID.
+-- be eligible; revision remains checkpoint metadata when present (NULL if absent).
 -- Other route values continue to return no rows, as in the original function.
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(p_route text)
 RETURNS TABLE(
@@ -222,10 +222,7 @@ WITH latest_checkpoint AS MATERIALIZED (
         ELSE false
     END AS allowed
 )
-SELECT CASE
-           WHEN p_route = 'america' THEN aa.assignment_event_id
-           ELSE k.revision
-       END::bigint AS revision,
+SELECT k.revision::bigint AS revision,
        r.order_id::bigint,
        r.radar_id::integer,
        r.tarea::text,

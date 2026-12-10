@@ -55,10 +55,7 @@ RELAY_SELECTOR = ASSIGNMENT_CTES + """
     SELECT revision FROM checkpoint_notes ORDER BY revision DESC LIMIT 1
 )
 SELECT order_id, radar_id, route,
-       CASE WHEN :route = 'america'
-            THEN (SELECT assignment_event_id FROM america_gate)
-            ELSE (SELECT revision FROM latest_checkpoint)
-       END AS revision
+       (SELECT revision FROM latest_checkpoint) AS revision
 FROM routing_orders
 WHERE route = :route
   AND CASE
@@ -158,7 +155,7 @@ class AmericaRelayAssignmentGateTests(unittest.TestCase):
         expected_ids = [1001, 1002, 1003, 1004, 1005, 1006]
         self.assertEqual([r["order_id"] for r in operational], expected_ids)
         self.assertEqual([r["order_id"] for r in relay], expected_ids)
-        self.assertEqual([r["revision"] for r in relay], [event_id] * 6)
+        self.assertEqual([r["revision"] for r in relay], [519] * 6)
 
     def test_progress_note_without_assignment_key_does_not_replace_explicit_assignment(self) -> None:
         self.add_event()
@@ -180,7 +177,9 @@ class AmericaRelayAssignmentGateTests(unittest.TestCase):
         self.db.execute("DELETE FROM checkpoint_notes")
         self.add_event()
         self.assertEqual(len(self.select(OPERATIONAL_SELECTOR, "america")), 6)
-        self.assertEqual(len(self.select(RELAY_SELECTOR, "america")), 6)
+        relay = self.select(RELAY_SELECTOR, "america")
+        self.assertEqual(len(relay), 6)
+        self.assertEqual([r["revision"] for r in relay], [None] * 6)
 
     def test_later_pause_overrides_active_assignment(self) -> None:
         self.add_event()

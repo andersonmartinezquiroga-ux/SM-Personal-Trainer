@@ -26,7 +26,7 @@ The insert guard serializes America assignment writes through transaction commit
 
 A later `paused`, `revoked`, invalid, wrong-worker, or expired event is the newest event and therefore returns no assignment. The helper does not fall back to an older active event. No event means no assignment and zero America rows.
 
-Both selectors use that same helper. The operational selector preserves the prior checkpoint-presence behavior for `cierre`, `europa_mena`, and `asia_africa`; only America changes its gate. The relay selector preserves Cierre's checkpoint-based behavior and keeps other route values empty as before. For America, the existing `revision` output column carries the explicit assignment event ID; for Cierre it remains the checkpoint revision.
+Both selectors use that same helper. The operational selector preserves the prior checkpoint-presence behavior for `cierre`, `europa_mena`, and `asia_africa`; only America changes its gate. The relay selector preserves Cierre's checkpoint-based behavior and keeps other route values empty as before. The existing `revision` output column remains checkpoint metadata when a checkpoint exists (and is NULL if none exists); it is not used to authorize America.
 
 The migration does **not** seed an active assignment, copy the historical JSON key, write a checkpoint, alter permissions, or change the schedules. Applying this migration alone would leave America fail-closed.
 
