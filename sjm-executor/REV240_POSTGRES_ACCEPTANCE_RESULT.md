@@ -70,3 +70,21 @@ Verified on writer branch commit b6227d361f30861a2aa7416abb779dc43329e34a:
 - CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568286630
 
 The writer's production compatibility is still not established. The deployed Render source tree does not contain the operational sjm_ops schema, and no live Supabase inspection was performed. Before any deployment, a read-only schema/privilege snapshot of the three relevant sjm_ops tables, constraints/indexes/RLS/owners, and a boolean Vault-secret presence check are required. Do not expose secrets or applicant PII. The already-receipted Motion case has no reserved claim and must remain rejected by the writer; do not create a duplicate submission.
+
+
+## Follow-on writer hardening — 2026-12-10
+
+Continued review of the actual Motion writer on the separate workshop branch found that the summary receipt row, unlike the evidence row, was not immutable. The proposed migration now blocks UPDATE/DELETE for site_confirmation summary rows while preserving the existing verified_employer_email lifecycle. Exact summary identity is checked on first-write readback and on replay.
+
+Latest passing CI:
+- Writer test commit: 245ee7d07aed901083fb7526f3853e9a0a73e327
+- 17 PostgreSQL 16 tests passed.
+- 15 offline adapter/API tests passed.
+- Python compile passed.
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48575276363
+
+A separate read-only compatibility preflight is prepared on branch radar-official-receipt-pg-cc6220bf:
+sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql
+It reports schema objects, columns/types, indexes, constraints, RLS, grants and Vault-secret presence as a boolean only. It has not been run against production.
+
+The branch is still an isolated proposal. No live Supabase, portal, real submission, deployment, permission, main branch or active schema was touched. No new global checkpoint was created.
