@@ -145,7 +145,7 @@ BEGIN
  )
  SELECT count(*),count(*) FILTER(WHERE review_state='location_review_required'),count(*) FILTER(WHERE review_state='special_consent_review_required') INTO n,location_review,consent_review FROM written;
  RETURN jsonb_build_object('status','ok','new_triage',n,'location_review',location_review,'special_consent_review',consent_review,'rule_version',2,'eligibility_confirmed',false,'external_submissions',0);
-END $function$
+END $function$;
 
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_sync_preparation_action_v1()
  RETURNS jsonb
@@ -261,7 +261,7 @@ BEGIN
  AND p.stage IN ('needs_eligibility','needs_adapter','identified');
  GET DIAGNOSTICS x=ROW_COUNT;
  RETURN jsonb_build_object('status','ok','updated_actions',n,'triage_handoffs',f,'portal_handoffs',w,'stale_evidence_marked',x,'external_submissions',0,'stage_changes',0);
-END $function$
+END $function$;
 
 
 INSERT INTO sjm_ops.cases(case_key,project_key,lane,status,source_url,due_at)
