@@ -24,6 +24,8 @@ The government registry identifies YOUR PERSONAL AI AS, organisation number 933 
 
 YPAI's privacy notice says that before a recording, a project notice should identify what is recorded, purposes and legal basis, whether content is collected for one customer or a licensable dataset, recipients, international access, retention, payment terms and rights. It describes separate consent for materially different purposes and says consent can be withdrawn for future processing. It also describes that some YPAI-controlled research/licensable datasets may be licensed to more than one authorised buyer. That does **not** establish that this specific vacancy's recordings will be licensed: the project-specific notice must answer that before any recording consent.
 
+**Retention clarification needed:** the vacancy form says the application and any CV are deleted no later than two years after applying. The general privacy notice separately says unsuccessful recruitment applications are normally retained for six months after the decision, or up to 12 months in a separate talent pool with permission. These statements may cover different record types or be inconsistent; do not assume which period applies. Ask YPAI to explain in writing how the vacancy-specific two-year statement relates to the general retention table before submitting if this matters to you.
+
 Do not agree to a session until the project notice, recipients, usage, retention, withdrawal method and payment conditions are understood. Do not record other people without their information and authorisation.
 
 ## Existing database case — read-only audit
