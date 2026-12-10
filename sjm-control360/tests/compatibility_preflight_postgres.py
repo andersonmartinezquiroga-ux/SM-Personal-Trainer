@@ -91,7 +91,7 @@ def public_table_access(regclass: str) -> list[str]:
         (regclass,),
     ).fetchall()
 
-def select_rows(function: str) -> list[dict]:
+def select_rows(function: str, route: str = "america") -> list[dict]:
     if function not in (
         "sjm_ops.radar_mundial_operational_batch_v2(text)",
         "sjm_ops.radar_mundial_relevo_lote_v1(text)",
@@ -99,7 +99,7 @@ def select_rows(function: str) -> list[dict]:
         raise ValueError("Unexpected selector")
     return conn.execute(
         f"SELECT * FROM {function.split('(')[0]}(%s) ORDER BY order_id",
-        ("america",),
+        (route,),
     ).fetchall()
 
 def create_fixture():
