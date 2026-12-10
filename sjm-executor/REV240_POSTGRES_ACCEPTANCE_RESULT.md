@@ -100,3 +100,19 @@ Latest CI:
 - Result: 15 offline adapter/API tests, 17 PostgreSQL 16 tests, read-only preflight test and compilation all passed.
 
 This was executed only against disposable CI PostgreSQL. No production Supabase inspection was performed, so production compatibility and actual Vault-secret presence remain unknown. The next production compatibility step still requires separate authorization for a read-only metadata snapshot.
+
+
+## RLS-aware read-only compatibility bank — 2026-12-10
+
+Further strengthened the compatibility preflight on the isolated writer branch. It now reports required roles and the SECURITY DEFINER owner's effective schema/table/Vault capabilities; includes append-only trigger metadata; and performs aggregate-only duplicate-index checks. A role subject to RLS reports duplicate preconditions as UNKNOWN rather than falsely reporting zero. The same SQL was then executed as the disposable CI superuser in a READ ONLY transaction, where the synthetic fixture returned zero duplicate groups.
+
+Acceptance asserts 38 column/type pairs, five unique valid indexes, three validated evidence constraints, RLS on all three receipt/claim tables, two enabled append-only triggers, empty search_path, SECURITY DEFINER, RPC owner capabilities, service_role-only RPC execution, no DML or CREATE for the restricted reader, and unchanged row counts.
+
+The test also corrected a PostgreSQL timestamptz string-formatting false negative by comparing parsed instants rather than equivalent timestamp strings.
+
+Passing CI:
+- Commit: 9be2f4ce1b5f1574eb8aa50b17fbfd629c768021
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48594159445
+- 15 offline adapter/API tests, 17 PostgreSQL 16 tests, one read-only preflight test, and Python compile all passed.
+
+Production remains deliberately uninspected. The preflight has not been run against active Supabase, so actual production columns, duplicate counts, role ownership, RLS and Vault-secret presence are still unknown. No production DB, portal, submission, deployment, permissions or main branch was touched.
