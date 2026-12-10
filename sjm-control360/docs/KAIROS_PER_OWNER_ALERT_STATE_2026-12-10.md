@@ -79,6 +79,10 @@ The CI run exercised both the migration and the exact rollback file. It confirme
 - One allowlist row, one enabled device owner, one existing per-owner receipt row, and one global owner_seen message remain.
 - No live rows, function definitions, permissions, RLS policies, or schedules were changed.
 
+## Multi-user boundary
+
+The separate [KAIRÓS / CONTROL 360 capability model](KAIROS_CONTROL360_CAPABILITY_MODEL_2026-12-10.md) passed 43/43 synthetic PostgreSQL 17 assertions. This is a design prototype only; it does not replace the need to update each production RPC and verify its exact capability before adding another owner. The live allowlist and enabled device owner counts remain one each.
+
 ## Deployment boundary
 
 No SQL was applied to the live Supabase project. No JWT was impersonated against production, no RPC was invoked with a live owner session, no alert was acknowledged, and no production data or permissions were changed.

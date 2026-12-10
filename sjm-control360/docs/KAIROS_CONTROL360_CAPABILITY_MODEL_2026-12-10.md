@@ -70,6 +70,29 @@ The model includes \`workqueue.submit\` as a request-only capability. A radar op
 
 The live \`sjm_kairos_owner_siga_v1\` and existing \`sjm_mando18*\` functions have authenticated-only grants but currently rely on the broad legacy allowlist/mobile-read gate. The table above is a required future integration contract, not a claim that those production functions have already been changed.
 
+## Latest isolated CI evidence
+
+GitHub Actions run: [48670510483](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48670510483)  
+Result: **43/43 assertions passed; 0 failed**, on disposable PostgreSQL 17.12.  
+Artifact: `kairos-capability-boundary` (ID `16466273414`).  
+The run created and dropped its own database and temporary `authenticated`/`anon` roles. The report records `model_only=true` and `production_changed=false`.
+
+The 43 assertions include the legacy `sjm_mando18` and `sjm_mando18_v2` global queue endpoints, the separate `sjm_kairos_owner_siga_v1` endpoint, safe `radar_operator` profile grant/revoke, and proof that a scoped operator request does not dispatch into the global queue.
+
+## Final live production recheck — 2026-12-10 23:16 UTC
+
+Read-only transaction on PostgreSQL 17.11 confirmed:
+
+- `transaction_read_only=on`.
+- One row in the legacy owner allowlist; one confirmed account matches it; one enabled device owner.
+- The proposed `sjm_ops.kairos_principal_capabilities_v1` table does not exist in production.
+- The proposed `sjm_ops.kairos_queue_requests_v1` table does not exist in production.
+- The live global queue currently has 20 open rows; its latest `creado` timestamp is 2026-12-07 22:29:00 UTC.
+- The six inspected public RPCs remain postgres-owned SECURITY DEFINER functions with empty locked search paths and the original `{postgres,authenticated}` EXECUTE ACL. No new function, role, grant, table, policy, or queue request was added.
+- The live `sjm_kairos_ui_alert_v1` still has the original shared `owner_seen` update; the per-owner correction remains an isolated candidate.
+
+The prototype and its synthetic request table exist only in the temporary CI database. The live allowlist remains single-owner.
+
 ## Prototype and acceptance test
 
 Files:
