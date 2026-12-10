@@ -113,11 +113,11 @@ The stale component pins and the branch trigger were corrected on 2026-12-10. Th
 - Chat 9 Speech preattempt harness: `a8cfbcf5d51077081ae4e42de834e63c29b73f30`
 - Chat 10 receipt writer/restart lab: `ecdf549cfc490a85dc5088a343ad2a121df7ff13`
 
-Four-module integration run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48622642940
+Four-module integration run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48623720351
 
 - `py_compile`: PASS
 - `python -m unittest -v rev240_speech_offline_integration`: PASS
-- Exact terminal summary: `Ran 2 tests in 0.087s; OK`
+- Exact terminal summary: `Ran 2 tests in 0.089s; OK`
 - The two tests cover the Chat 7 validator → Chat 8 owner handoff → Chat 9 synthetic preattempt gate → Chat 10 receipt writer/restart path, plus the negative missing-authorization path.
 - The positive receipt is synthetic and temporary; the independent recovery process reads the same temporary SQLite file and rejects a duplicate reservation.
 - No owner authorization, consent action, YPAI request, external submission, deployment, or permission change occurred.
