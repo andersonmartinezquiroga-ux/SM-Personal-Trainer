@@ -410,6 +410,7 @@ DECLARE
   v_confirmation_text text;
   v_receipt_evidence_sha256 text;
   v_payload_sha256 text;
+  v_computed_payload_sha256 text;
   v_claimed_at timestamptz;
   v_claim_state text;
   v_receipt_count integer;
@@ -491,6 +492,27 @@ BEGIN
   v_confirmation_text := p_payload->>'confirmation_text';
   v_receipt_evidence_sha256 := p_payload->>'receipt_evidence_sha256';
   v_payload_sha256 := p_payload->>'payload_sha256';
+
+  -- Match Python's sorted-key, compact, UTF-8 JSON serialization over the
+  -- 19 pre-digest fields. jsonb_each values are scalar strings/integers only.
+  SELECT pg_catalog.encode(
+    pg_catalog.sha256(
+      pg_catalog.convert_to(
+        '{' || pg_catalog.string_agg(
+          pg_catalog.to_json(entry.key)::text || ':' || entry.value::text,
+          ',' ORDER BY entry.key COLLATE "C"
+        ) || '}',
+        'UTF8'
+      )
+    ),
+    'hex'
+  )
+  INTO v_computed_payload_sha256
+  FROM pg_catalog.jsonb_each(p_payload - 'payload_sha256') AS entry(key, value);
+
+  IF v_payload_sha256 IS DISTINCT FROM v_computed_payload_sha256 THEN
+    RETURN pg_catalog.jsonb_build_object('recorded', false, 'reason', 'payload_digest_mismatch');
+  END IF;
 
   IF (p_payload->>'claim_id') IS DISTINCT FROM v_claim_id::text
      OR v_reference IS NULL
