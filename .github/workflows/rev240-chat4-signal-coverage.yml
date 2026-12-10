@@ -12,6 +12,7 @@ on:
       - "sjm-public-radar/tests/rev240_chat4_unknown_to_review_integration.sql"
       - "sjm-public-radar/tests/rev240_chat4_signal_coverage.sql"
       - ".github/workflows/rev240-chat4-fee-negation.yml"
+      - ".github/workflows/rev240-chat4-signal-coverage.yml"
 
 permissions:
   contents: read
