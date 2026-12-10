@@ -39,15 +39,15 @@ class SpeechReceiptBridgeConfigTests(unittest.TestCase):
         source = SQL.read_text(encoding="utf-8")
         self.assertIn("official_application_speech_receipt_evidence_v1", source)
         self.assertIn("sjm_c360_speech_official_receipt_writer_v1", source)
-        self.assertIn("radar_ypai_speech_claim_core_v1", source) is False
-        self.assertIn("INSERT INTO sjm_ops.application_submission_claims_v1", source) is False
-        self.assertIn("official_application_receipt_evidence_v1", source)
+        self.assertNotIn("radar_ypai_speech_claim_core_v1", source)
+        self.assertNotIn("INSERT INTO sjm_ops.application_submission_claims_v1", source)
+        self.assertNotIn("sjm_ops.official_application_receipt_evidence_v1", source)
         self.assertIn("FROM PUBLIC, anon, authenticated, service_role", source)
         self.assertIn("GRANT EXECUTE ON FUNCTION public.sjm_c360_speech_official_receipt_writer_v1", source)
         self.assertIn("SECURITY DEFINER", source)
         self.assertIn("SET search_path TO ''", source)
         self.assertIn("receipt_verified", source)
-        self.assertIn("external_submission", source) is False
+        self.assertNotIn("external_submission", source)
         self.assertIn("DO NOT APPLY", source)
 
 
