@@ -7,6 +7,7 @@ import unittest
 from authorization_gate import (
     load_shared_speech_fixture,
     prepare_ypai_speech_authorization_handoff,
+    shared_speech_fixture_digest,
 )
 
 
@@ -26,8 +27,10 @@ class SharedYPAISpeechAuthorizationHandoffTests(unittest.TestCase):
 
     def test_one_shared_fixture_hands_validated_adapter_form_to_owner_gate(self):
         self.assertEqual(self.fixture["consumers"], [7, 9, 10])
+        self.assertEqual(shared_speech_fixture_digest(), "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639")
         result = self._handoff()
         self.assertEqual(result["status"], "handoff_ready")
+        self.assertEqual(result["fixture_sha256"], "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639")
         self.assertTrue(result["validated_form"])
         self.assertEqual(result["authorization_gate"]["state"], "owner_authorization_required")
         self.assertEqual(result["authorization_gate"]["decision"], "awaiting_owner")
