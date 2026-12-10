@@ -310,13 +310,13 @@ def application_form_signature(form):
     return tuple(signature)
 
 
-def verify_ypai_speech_form_state(page, url, expected_signature=None, observed_url=None):
+def verify_ypai_speech_form_state(page, url, expected_signature=None):
     """Fail closed on URL/session/challenge/form changes during offline inspection."""
     expected = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
     if url != expected:
         return "wrong_registered_form_url", None, None
     try:
-        if checked_browser_location(observed_url or page.url, url) != url:
+        if checked_browser_location(page.url, url) != url:
             return "case_url_changed", None, None
     except ValueError:
         return "case_url_changed", None, None
@@ -356,7 +356,7 @@ def validate_ypai_speech_form(form):
     return "expected_form_schema", required_names
 
 
-def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
+def run_ypai_speech_offline_diagnostic(page, context, url):
     """Simulate the reviewed form locally; never touch consent or click Submit."""
     probe = {
         "form_url": url, "offline": False, "apply_control_clicked": False,
@@ -384,7 +384,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
             probe["stop_reason"] = "wrong_registered_form_url"
             return probe
         try:
-            if checked_browser_location(observed_url or page.url, url) != url:
+            if checked_browser_location(page.url, url) != url:
                 probe["stop_reason"] = "case_url_changed"
                 return probe
         except ValueError:
@@ -419,7 +419,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
             probe["apply_control_clicked"] = True
 
         state, form, signature = verify_ypai_speech_form_state(
-            page, url, observed_url=observed_url
+            page, url, 
         )
         if state != "ok":
             probe["stop_reason"] = state
@@ -438,7 +438,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
 
         for name, value in (("name", "Offline Test"), ("email", "offline-test@example.invalid")):
             state, current_form, current_signature = verify_ypai_speech_form_state(
-                page, url, signature, observed_url=observed_url
+                page, url, signature, 
             )
             if state != "ok":
                 probe["stop_reason"] = state
@@ -456,7 +456,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url, observed_url=None):
                 probe["stop_reason"] = "synthetic_readback_mismatch"
                 return probe
             state, _, _ = verify_ypai_speech_form_state(
-                page, url, signature, observed_url=observed_url
+                page, url, signature, 
             )
             if state != "ok":
                 probe["stop_reason"] = state
