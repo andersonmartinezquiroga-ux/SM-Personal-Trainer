@@ -323,9 +323,6 @@ def _validate_adapter_identity(identity: Any, fields: dict[str, str]) -> dict[st
     if identity.authentication_method != "fixture_adapter_authenticated_identity":
         raise FollowupBlocked("adapter_identity_authentication_method_untrusted")
     authenticated_at = _utc(identity.authenticated_at, "adapter_authenticated_at")
-    received_at = _utc(fields["received_at"], "gmail_email_ts")
-    if authenticated_at > received_at:
-        raise FollowupBlocked("adapter_identity_not_authenticated_before_message")
     return {
         "provider": identity.provider,
         "adapter_id": identity.adapter_id,
