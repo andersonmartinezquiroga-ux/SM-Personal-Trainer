@@ -217,3 +217,24 @@ Latest passing current-base CI:
 - GitHub compare confirms the branch is 0 commits behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
 
 This is still a proposed isolated branch. No PR, merge, production Supabase inspection, migration, deployment, portal action, application submission, permission change or main-branch write was performed.
+
+
+## Summary-table and CHECK-constraint compatibility — 2026-12-10
+The preflight and migration guard now verify two additional writer-critical contracts on the pre-existing summary/claim tables:
+
+- gmail_message_id must allow NULL, because site_confirmation receipts have no Gmail message ID.
+- recorded_at must have a database default, because the atomic writer intentionally omits it and relies on that default.
+- Any existing CHECK constraint on application_submission_claims_v1.state must allow reserved and receipt_verified.
+- Any existing CHECK constraint on official_application_receipts_v1.receipt_origin must allow site_confirmation.
+
+The migration fails closed with explicit errors when these assumptions are not met. The PostgreSQL regression test deliberately makes gmail_message_id NOT NULL, removes the recorded_at default, restricts claim state, and excludes site_confirmation in turn; each incompatible schema is rejected, and the repaired disposable schema passes again.
+
+Latest CI:
+- Commit: c83ab1755226467bf65b77cc3b7948356c363e11
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48611549854
+- 29 offline adapter/API/submit-guard tests passed.
+- 20 PostgreSQL 16 tests passed.
+- 1 read-only compatibility preflight test passed.
+- Python compilation passed.
+
+This remains disposable PostgreSQL verification only. No live Supabase schema/data, production Vault secret, RPC owner, or real executor environment was inspected or changed.
