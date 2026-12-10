@@ -3,13 +3,14 @@ name: SJM official receipt writer - PostgreSQL isolated verification
 on:
   push:
     branches:
-      - radar-official-receipt-pg-cc6220bf
+      - radar-official-receipt-pg-current-base
     paths:
       - sjm-executor/official_receipt_store.py
       - sjm-executor/submit_ypai.py
       - sjm-executor/api_v2.py
       - sjm-executor/sql/official_receipt_writer_v1.sql
       - sjm-executor/test_official_receipt_store.py
+      - sjm-executor/test_submit_ypai.py
       - sjm-executor/test_api_receipt_integration.py
       - sjm-executor/test_official_receipt_writer_postgres.py
       - sjm-executor/test_official_receipt_preflight.py
@@ -51,7 +52,7 @@ jobs:
         run: python -m pip install -r requirements.txt "psycopg[binary]==3.3.10"
       - name: Run offline adapter and API integration tests
         working-directory: sjm-executor
-        run: python -m unittest -v test_official_receipt_store test_api_receipt_integration
+        run: python -m unittest -v test_official_receipt_store test_api_receipt_integration test_submit_ypai
       - name: Run real PostgreSQL atomicity, duplicate and readback tests
         working-directory: sjm-executor
         run: python -m unittest -v test_official_receipt_writer_postgres
