@@ -70,3 +70,10 @@ jobs:
       - name: Compile Speech receipt adapter
         working-directory: sjm-executor
         run: python -m py_compile speech_official_receipt_store.py
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check both Speech Edge Function bridges
+        run: |
+          deno check supabase/functions/sjm_c360_speech_official_receipt_writer_v1/index.ts
+          deno check supabase/functions/sjm_c360_speech_claim_bridge_v1/index.ts
