@@ -546,8 +546,11 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         changed["attempt_started_at"] = (
             datetime.fromisoformat(first["attempt_started_at"]) + timedelta(seconds=1)
         ).isoformat()
-        # Deliberately preserve the original digest to probe the DB replay boundary.
-        changed["payload_sha256"] = first["payload_sha256"]
+        # Recompute a valid digest so this reaches the existing-receipt replay
+        # comparison rather than the earlier payload-integrity gate.
+        changed["payload_sha256"] = hashlib.sha256(
+            canonical({k: v for k, v in changed.items() if k != "payload_sha256"}).encode()
+        ).hexdigest()
         result = call_writer(changed)
         self.assertFalse(result["recorded"])
         self.assertEqual(result["reason"], "existing_receipt_conflict")
@@ -558,7 +561,9 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertTrue(call_writer(first)["recorded"])
         changed = dict(first)
         changed["portal_http_status"] = 201
-        changed["payload_sha256"] = first["payload_sha256"]
+        changed["payload_sha256"] = hashlib.sha256(
+            canonical({k: v for k, v in changed.items() if k != "payload_sha256"}).encode()
+        ).hexdigest()
         result = call_writer(changed)
         self.assertFalse(result["recorded"])
         self.assertEqual(result["reason"], "existing_receipt_conflict")
