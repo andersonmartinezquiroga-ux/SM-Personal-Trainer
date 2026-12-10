@@ -6,6 +6,8 @@ never clicks Submit, accepts conditions, supplies passwords, solves CAPTCHA,
 or claims receipt from the employer. The next action must be explicit.
 """
 import re
+import hashlib
+import json
 from applicant import inspect, checked_url
 
 SAFE_FIELD_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,89}$")
@@ -90,6 +92,7 @@ def _reviewed_radio_group(url, metadata, required):
 YPAI_SPANISH_VIDEO_URL = "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
 YPAI_SPANISH_VIDEO_CASE_KEY = "radar3:employment:ypai-spanish-conversation-video-co-20261125"
 YPAI_SPANISH_VIDEO_DRAFT_FIELDS = frozenset(("education_level", "years_experience"))
+YPAI_SPANISH_VIDEO_DRAFT_FIELDS_SHA256 = "324d9b149e4fdd1977e4b14575b3335527ef2d67ec972b8a22a73fefdb8c3e0e"
 
 def _validate_draft_context(url, fields, context):
     """Bind an offline draft to its exact case, URL and reviewed source revisions."""
@@ -110,6 +113,14 @@ def _validate_draft_context(url, fields, context):
             raise ValueError("invalid_draft_source_revision")
     if not fields or not set(fields).issubset(YPAI_SPANISH_VIDEO_DRAFT_FIELDS):
         raise ValueError("draft_fields_not_authorized_for_case")
+    digest = hashlib.sha256(json.dumps(
+        fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")).hexdigest()
+    if (context["source_revision"] != 5
+            or context["source_inspection_job_id"] != 2610
+            or context["form_inspection_job_id"] != 4699
+            or digest != YPAI_SPANISH_VIDEO_DRAFT_FIELDS_SHA256):
+        raise ValueError("draft_values_or_source_revision_mismatch")
     return {
         "case_key": context["case_key"],
         "official_url": context["official_url"],
@@ -117,6 +128,7 @@ def _validate_draft_context(url, fields, context):
         "source_inspection_job_id": context["source_inspection_job_id"],
         "form_inspection_job_id": context["form_inspection_job_id"],
         "field_names": sorted(fields),
+        "fields_sha256": digest,
         "context_match_verified": True,
     }
 
