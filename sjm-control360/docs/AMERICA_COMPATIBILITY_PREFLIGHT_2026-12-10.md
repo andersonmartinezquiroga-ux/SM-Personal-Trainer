@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Validated code commit:** `4ce6563adf9ccd6b7bcb212f1ee0e1beb4bdd1a3`  
-**Candidate migration SHA-256:** `b48a1ee8d7ce486b593b96acc225dd922195df404bd2ac6885d6a4c1291976f4`  
+**Validated code commit:** `914942fd4463476242b5b67ffaf3e9293a1874e1`  
+**Candidate migration SHA-256:** `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`  
 **Disposition:** live catalog and runtime context inspected read-only; PostgreSQL 17 rehearsal passed; **not deployed / not approved for production application**.
 
 ## Scope and non-actions
@@ -77,10 +77,12 @@ The helper selects the newest event first. A later pause, revocation, invalid ev
 
 ## PostgreSQL 17 rehearsal
 
-- CI run: [48592370184](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48592370184)
-- Result: **34 assertions passed; 0 failed**.
+- CI run: [48624649673](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
+- Result: **38 assertions passed; 0 failed**.
 - CI engine: PostgreSQL 17.12; live snapshot: PostgreSQL 17.11.
-- Artifact: `america-compatibility-preflight` (ID `16426348993`).
+- Candidate SHA-256: `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`.
+- Rollback SHA-256: `6d98d1831ca0a7fe225d202777c26c439682aef1265ed9c735b32607b84a0256`.
+- Artifact: `america-compatibility-preflight` (ID `16444157178`).
 - The disposable database and all synthetic roles were dropped.
 
 The fixture uses the captured live definitions of both selectors and the claim-gate function, with the actual signatures, owner/ACL/security modes and relevant column types. It also models the actual `postgres` cron caller and the `service_role`/authenticated access boundaries.
@@ -91,15 +93,17 @@ Verified:
 - The candidate migration preserves both owner-only SECURITY INVOKER selectors.
 - No assignment means zero America rows.
 - An explicit synthetic active event permits six rows; a later technical note does not cut the assignment.
+- The operational selector retains the live join to `mando18_disponibles`; an orphan routing row is excluded by both selectors.
 - The Cierre path still calls the live `(text,text,smallint) RETURNS text` claim gate.
 - A later pause blocks America without falling back.
 - A PUBLIC-callable INVOKER selector makes the migration abort before creating candidate objects.
-- Synthetic rollback restores the exact captured selector definitions, owners, ACLs and SECURITY modes and removes the candidate objects.
+- The actual operator rollback SQL restores the captured selector source logic, owner, ACL and SECURITY mode; removes the private helper; retains the append-only assignment table and guard; preserves existing events; and appends a final PAUSED event.
+- After rollback, America remains closed and Cierre remains available.
 
-A legacy PostgreSQL 16 workflow run [48591495039](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48591495039) stopped at its stale pinned-blob guard before executing database tests. It expected an earlier migration blob and is not the evidence for the current candidate. The PostgreSQL 17 run above is the current targeted rehearsal.
+The older PostgreSQL 16 workflow was converted to manual-only because it retained a stale pinned-blob guard. Its earlier failure is not a candidate SQL failure. The PostgreSQL 17 run above is the current authoritative rehearsal. The manual rerun workflow also uses the same current PostgreSQL 17 test and rollback artifacts.
 
 ## Decision and remaining gate
 
-**Keep the candidate isolated. Do not apply or deploy it yet.** The live catalog/runtime snapshot and the PostgreSQL 17 compatibility rehearsal are now complete. What remains is explicit production-application approval and an operator-reviewed deployment/rollback window. No active America assignment is seeded by this migration; activating one is a separate action and is not authorized by this test.
+**Keep the candidate isolated. Do not apply or deploy it yet.** The live catalog/runtime snapshot and the PostgreSQL 17 compatibility rehearsal are now complete. The audit-preserving rollback SQL and operator runbook are now included and exercised in CI. What remains is explicit production-application approval and an operator-reviewed deployment/rollback window. No active America assignment is seeded by this migration; activating one is a separate action and is not authorized by this test.
 
 The separate `q.priority` issue remains untouched. No change was made to `main`, production roles, schedules, or global checkpoints.

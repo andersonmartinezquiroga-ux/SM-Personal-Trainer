@@ -43,7 +43,7 @@ The new helper is SECURITY DEFINER only inside the non-API `sjm_ops` schema, use
 
 The live-shaped fixture contains the captured live selector and claim-gate definitions, actual function signatures, owner-only ACLs, SECURITY INVOKER modes, and relevant schema types.
 
-CI run [48592370184](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48592370184): **34 assertions passed; 0 failed** on PostgreSQL 17.12. It verifies:
+CI run [48624649673](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673): **38 assertions passed; 0 failed** on PostgreSQL 17.12. It verifies:
 
 - original America selectors are closed when the latest checkpoint lacks the assignment key;
 - migration preserves the live SECURITY INVOKER modes and owner-only ACLs;
@@ -53,9 +53,14 @@ CI run [48592370184](https://github.com/andersonmartinezquiroga-ux/SM-Personal-T
 - the Cierre path still calls the live smallint/text claim-gate contract;
 - later pause wins without fallback;
 - PUBLIC EXECUTE on an INVOKER selector fails closed before DDL;
-- rollback restores the exact captured selector definitions, owners, ACLs and SECURITY modes and removes candidate objects.
+- the operator rollback SQL restores the captured selector source logic, owners, ACLs and SECURITY INVOKER modes;
+- rollback removes the private helper but preserves the append-only event table, sequence, index and guard triggers;
+- rollback preserves earlier assignment events and appends a final PAUSED event;
+- after rollback, America remains closed and Cierre remains available.
 
-The test used only synthetic rows and temporary NOLOGIN roles in a disposable PostgreSQL database. The live Supabase project was read only; no production DDL/DML was applied.
+The test used only synthetic rows and temporary NOLOGIN roles in a disposable PostgreSQL database. It executed the exact operator rollback artifact, including its pause-event append and history-preservation checks. The live Supabase project was read only; no production DDL/DML was applied.
+
+The production application and rollback sequence is documented in [the operator runbook](AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md).
 
 ## Separate security follow-up
 

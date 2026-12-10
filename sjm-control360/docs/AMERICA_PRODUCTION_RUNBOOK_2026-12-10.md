@@ -23,8 +23,11 @@ Candidate file identity at the latest completed rehearsal:
 
 - Git blob: `06a29e9811efca94ebcc0a2d297984b29a2c9a24`
 - SHA-256: `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`
-- CI run: [48622508555](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48622508555)
-- Result at that run: 35/35 assertions passed on PostgreSQL 17.12. This run preceded the audit-preserving rollback artifact; the current branch must pass the updated workflow before any production consideration.
+- CI run: [48624649673](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
+- Result: **38/38 assertions passed** on PostgreSQL 17.12.
+- Rollback SQL SHA-256: `6d98d1831ca0a7fe225d202777c26c439682aef1265ed9c735b32607b84a0256`.
+- Artifact: `america-compatibility-preflight` (ID `16444157178`).
+- The updated workflow executed the actual audit-preserving rollback SQL, checked selector restoration and verified that the event history remained intact with a final PAUSED event.
 
 ## 2. Hard stop conditions
 

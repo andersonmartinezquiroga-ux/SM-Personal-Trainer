@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Validated code commit:** `4ce6563adf9ccd6b7bcb212f1ee0e1beb4bdd1a3`  
+**Validated code commit:** `914942fd4463476242b5b67ffaf3e9293a1874e1`  
 **Candidate migration SHA-256:** `b48a1ee8d7ce486b593b96acc225dd922195df404bd2ac6885d6a4c1291976f4`
 
 ## Live snapshot
@@ -35,13 +35,21 @@ The test fixture uses the captured live definitions of both selectors and the cl
 6. `service_role` and `authenticated` cannot invoke the owner-only selectors or read the assignment table.
 7. PUBLIC EXECUTE on an INVOKER selector causes the candidate migration to abort before creating objects.
 8. No assignment means zero America rows; an active event permits six synthetic rows; a technical checkpoint note does not cut the assignment; a later pause blocks it without fallback.
-9. Synthetic rollback restores the exact captured selector definitions, owners, ACLs and SECURITY modes, then removes the candidate objects.
+9. The operator rollback SQL restores the captured selector source logic, owners, ACLs and SECURITY INVOKER modes.
+10. Rollback removes the helper but preserves the append-only assignment table, its prior event rows and guard triggers, and appends a final PAUSED event.
+11. After rollback, the legacy selectors remain fail-closed for America while Cierre remains available.
 
 ## Separate security findings
 
 The Supabase inventory flagged RLS disabled on `sjm_ops.mando18`, `mando18_avances`, `mando18_decisiones`, and `mando18_modo`. Direct catalog checks found no `anon`/`authenticated` schema USAGE or table privileges on those objects; this remains a defense-in-depth review, not a proven direct-access path.
 
 The security advisor reports 14 public SECURITY DEFINER RPCs executable by `authenticated`. Seven SJM owner/control RPCs were inspected and contain owner/session/allowlist checks directly or through a checked helper. Seven business/CRM/inventory/notice RPC findings remain outside this America task. No permissions or RLS policies were changed.
+
+## Operator rollback and production runbook
+
+The exact rollback SQL is `sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql`. It was executed in the disposable PostgreSQL 17 rehearsal. It intentionally preserves audit history instead of dropping the new event table, and it appends a PAUSED event to prevent a later re-application from reusing an old ACTIVE event.
+
+The production preflight, application gates, post-application checks and rollback stop conditions are documented in `sjm-control360/docs/AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md`.
 
 ## Remaining production gate
 
