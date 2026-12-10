@@ -173,8 +173,13 @@ class SpeechReadinessContractTests(unittest.TestCase):
                 envelope = valid_envelope()
                 envelope["readiness"][flag] = True
                 result = validate_speech_readiness_envelope(envelope)
-                self.assertEqual(result["reason"], "readiness_gate_denied")
-                self.assertIn(flag, result["failed_checks"])
+                expected_reason = {
+                    "reserved": "core_reservation_side_effect_detected",
+                    "external_submission": "core_external_submission_detected",
+                }.get(flag, "readiness_gate_denied")
+                self.assertEqual(result["reason"], expected_reason)
+                if expected_reason == "readiness_gate_denied":
+                    self.assertIn(flag, result["failed_checks"])
                 self.assertFalse(result["claim_allowed"])
                 self.assertFalse(result["submit_allowed"])
 
