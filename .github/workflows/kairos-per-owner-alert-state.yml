@@ -6,6 +6,7 @@ on:
       - "control360/**"
     paths:
       - "sjm-control360/sql/candidates/20261210_kairos_per_owner_alert_state.sql"
+      - "sjm-control360/sql/rollback/20261210_kairos_per_owner_alert_state_rollback.sql"
       - "sjm-control360/tests/kairos_per_owner_alert_state_postgres.py"
       - "sjm-control360/docs/KAIROS_PER_OWNER_ALERT_STATE_2026-12-10.md"
       - ".github/workflows/kairos-per-owner-alert-state.yml"

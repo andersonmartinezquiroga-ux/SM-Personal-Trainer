@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CANDIDATE = ROOT / "sjm-control360/sql/candidates/20261210_kairos_per_owner_alert_state.sql"
+ROLLBACK = ROOT / "sjm-control360/sql/rollback/20261210_kairos_per_owner_alert_state_rollback.sql"
 REPORT = ROOT / "sjm-control360/evidence/kairos-per-owner-alert-state.json"
 DB, ROLE = "sjm_kairos_owner_alert_preflight", "authenticated"
 USERS = {
@@ -149,6 +150,8 @@ def fixture(c):
 try:
     check("candidate migration file exists",CANDIDATE.is_file(),str(CANDIDATE))
     sql = CANDIDATE.read_text(encoding="utf-8")
+    check("single-owner rollback artifact exists",ROLLBACK.is_file(),str(ROLLBACK))
+    rollback_sql = ROLLBACK.read_text(encoding="utf-8")
     admin = psycopg.connect(dbname="postgres",autocommit=True,row_factory=dict_row)
     role_exists = admin.execute("SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=%s)",(ROLE,)).fetchone()["exists"]
     check("ephemeral authenticated role is not pre-existing",not role_exists,role_exists)
@@ -266,6 +269,40 @@ try:
             {"gmail_id":"aabbcc002","alert_state":"owner_seen"},
             {"gmail_id":"aabbcc004","alert_state":"reported"},
           ],final_states)
+
+    receipts_before_rollback=conn.execute("SELECT count(*) AS n FROM sjm_ops.kairos_ui_seen_v1").fetchone()["n"]
+    multi_owner_rollback_blocked=False
+    try:
+        conn.execute(rollback_sql,prepare=False)
+    except psycopg.Error as exc:
+        multi_owner_rollback_blocked="exactly one authorized KAIRÓS owner" in str(exc)
+        conn.execute("ROLLBACK")
+    check("rollback fails closed while more than one owner is allowlisted",multi_owner_rollback_blocked)
+
+    # Return the disposable fixture to a single authorized owner, then exercise
+    # the exact rollback artifact. The per-owner receipt table must remain intact.
+    email_b="owner-b@example.invalid"
+    hash_b=hashlib.sha256(email_b.strip().lower().encode()).hexdigest()
+    conn.execute("DELETE FROM sjm_ops.kairos_mentor_allowed_v1 WHERE email_sha256=%s",(hash_b,))
+    conn.execute(rollback_sql,prepare=False)
+    restored=conn.execute("""
+      SELECT p.proowner::regrole::text AS owner,p.prosecdef,p.proconfig,p.proacl::text AS acl,
+             p.prosrc,pg_catalog.obj_description(p.oid,'pg_proc') AS comment
+      FROM pg_catalog.pg_proc p
+      WHERE p.oid='public.sjm_kairos_ui_alert_v1(text)'::regprocedure
+    """).fetchone()
+    receipts_after_rollback=conn.execute("SELECT count(*) AS n FROM sjm_ops.kairos_ui_seen_v1").fetchone()["n"]
+    check("single-owner rollback restores the captured original function and preserves receipts",
+          restored["owner"]=="postgres" and restored["prosecdef"] is True
+          and 'search_path=""' in (restored["proconfig"] or [])
+          and "update sjm_ops.c360_news_reviewed_message_v1 set alert_state=" in restored["prosrc"].lower()
+          and "alert_state='owner_seen' or exists" in restored["prosrc"].lower()
+          and restored["comment"] is None
+          and receipts_after_rollback==receipts_before_rollback,
+          {"owner":restored["owner"],"security_definer":restored["prosecdef"],
+           "config":restored["proconfig"],"acl":restored["acl"],
+           "comment":restored["comment"],"receipts_before":receipts_before_rollback,
+           "receipts_after":receipts_after_rollback})
 
 except Exception as exc:
     failure={"type":type(exc).__name__,"message":str(exc),"traceback":traceback.format_exc()}

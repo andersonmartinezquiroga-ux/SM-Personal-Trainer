@@ -12,7 +12,8 @@ Consequently, if a second authorized owner is introduced, one owner's acknowledg
 
 ## Candidate correction
 
-File: sjm-control360/sql/candidates/20261210_kairos_per_owner_alert_state.sql
+Candidate: sjm-control360/sql/candidates/20261210_kairos_per_owner_alert_state.sql  
+Rollback: sjm-control360/sql/rollback/20261210_kairos_per_owner_alert_state_rollback.sql
 
 The candidate changes only the existing RPC:
 
@@ -25,6 +26,8 @@ The candidate changes only the existing RPC:
 - No new table, grant, policy, trigger, role, checkpoint, or production data mutation is introduced.
 
 The migration has fail-closed preflight and postflight guards. It requires the exact reviewed live function signature/body, postgres ownership, authenticated-only RPC execution, private owner-only table ACLs, RLS with no policies, and the (titular, evento) primary key.
+
+The rollback restores the captured original RPC and preserves every row in the per-owner receipt table. Because it intentionally reintroduces the previous global owner_seen behavior, it refuses to run unless the authorized KAIRÓS allowlist contains exactly one owner. If a second owner is enabled, disable that access through a separate approved process before considering rollback.
 
 ## Isolated acceptance tests
 
@@ -45,6 +48,7 @@ Required assertions:
 9. Shared workflow state remains unchanged.
 10. Direct table grants remain closed and RLS remains enabled.
 11. Function owner, ACL, SECURITY DEFINER mode and locked search path remain unchanged.
+12. Rollback refuses to run with multiple allowlisted owners; with one owner it restores the captured function and preserves receipt rows.
 
 ## Live read-only baseline captured before candidate work
 
@@ -61,4 +65,4 @@ This baseline is aggregate-only; no message IDs, email contents, addresses, or a
 
 No SQL was applied to the live Supabase project. No JWT was impersonated against production, no RPC was invoked with a live owner session, no alert was acknowledged, and no production data or permissions were changed.
 
-A successful isolated PostgreSQL test is not production approval. Before deployment, review the candidate diff and CI artifact, capture a fresh read-only live baseline, and obtain separate explicit authorization for the one-function migration. Rollback should restore the captured original function definition while preserving the existing per-owner receipt table and its history.
+A successful isolated PostgreSQL test is not production approval. Before deployment, review the candidate diff and CI artifact, capture a fresh read-only live baseline, and obtain separate explicit authorization for the one-function migration. The tested rollback restores the captured original function definition only after the allowlist is reduced to one owner; it preserves the existing per-owner receipt table and its history.
