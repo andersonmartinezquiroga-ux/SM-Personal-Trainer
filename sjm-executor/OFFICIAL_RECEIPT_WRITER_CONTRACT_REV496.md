@@ -33,7 +33,7 @@ The private writer must authenticate the existing executor identity server-side,
 2. Validate the exact role, portal origin, one successful POST, marker, employer reference and evidence digest.
 3. Insert one row into `official_application_receipts_v1` without `ON CONFLICT DO UPDATE`.
 4. Change only that exact claim to `receipt_verified`.
-5. Read both rows back and return the exact claim/case/URL/reference/timestamp/digest plus `recorded=true`, `readback_verified=true`, and `claim_state=receipt_verified`.
+5. Persist the attempt timestamp, one-POST count, portal HTTP status, receipt marker and evidence digest in an append-only evidence/audit record; read both records back and return every request field unchanged plus `recorded=true`, `readback_verified=true`, and `claim_state=receipt_verified`.
 
 Any mismatch, existing receipt, missing reference, write conflict or failed readback is a closed failure. The executor never repeats the employer POST. If the writer reply is lost, do not repeat the writer POST either; use a separately authorized read-only reconciliation by the exact claim/case/URL, otherwise retain `write_uncertain` and require manual review.
 
