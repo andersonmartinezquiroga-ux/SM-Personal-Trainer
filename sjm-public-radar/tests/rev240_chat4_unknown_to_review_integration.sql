@@ -296,6 +296,40 @@ VALUES (
  now()
 );
 
+-- Greenhouse EU-hosted evidence must normalize to the canonical job-boards host
+-- while keeping the case and pipeline URLs unchanged.
+INSERT INTO sjm_ops.cases(case_key,project_key,lane,status,source_url,due_at)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'commercial',
+ 'radar',
+ 'identified',
+ 'https://job-boards.greenhouse.io/agency/jobs/4675669101',
+ NULL
+);
+
+INSERT INTO sjm_ops.application_pipeline(case_key,official_url,stage,required_action,human_intervention)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'https://job-boards.greenhouse.io/agency/jobs/4675669101',
+ 'needs_eligibility',
+ 'Verify canonical Greenhouse job identity and official requirements',
+ true
+);
+
+INSERT INTO sjm_ops.radar_mundial_official_listing_evidence_v1(
+ case_key,content_digest,location_scope,title,description_excerpt,official_url,last_observed
+)
+VALUES (
+ 'radar4:test:greenhouse-eu-alias-002',
+ 'rev240-greenhouse-eu-alias-002-v1',
+ 'unverified_country_scope',
+ 'Remote AI trainer',
+ 'The official notice does not specify country eligibility, work language, fees, consent terms, or required qualifications.',
+ 'https://job-boards.eu.greenhouse.io/agency/jobs/4675669101',
+ now()
+);
+
 
 DO $unknown_to_review_integration$
 DECLARE
@@ -303,12 +337,13 @@ DECLARE
     sync_result jsonb;
     triage_row record;
     pipeline_row record;
+    alias_pipeline_row record;
 BEGIN
     triage_result := sjm_ops.radar_mundial_eligibility_triage_tick_v1();
 
     IF triage_result->>'status' <> 'ok'
-       OR (triage_result->>'new_triage')::integer <> 1
-       OR (triage_result->>'location_review')::integer <> 1
+       OR (triage_result->>'new_triage')::integer <> 2
+       OR (triage_result->>'location_review')::integer <> 2
        OR (triage_result->>'eligibility_confirmed')::boolean IS DISTINCT FROM false
        OR (triage_result->>'external_submissions')::integer <> 0 THEN
         RAISE EXCEPTION 'triage tick did not fail closed: %', triage_result;
@@ -326,6 +361,20 @@ BEGIN
        OR triage_row.profile_signal <> 'profile_unconfirmed'
        OR triage_row.review_state <> 'location_review_required' THEN
         RAISE EXCEPTION 'unknown requirements were not stored as review signals: %', row_to_json(triage_row);
+    END IF;
+
+    SELECT * INTO STRICT triage_row
+    FROM sjm_ops.radar_mundial_eligibility_triage_v1
+    WHERE case_key='radar4:test:greenhouse-eu-alias-002'
+      AND rule_version=2;
+
+    IF triage_row.location_signal <> 'other_or_unspecified'
+       OR triage_row.work_language_signal <> 'work_language_unconfirmed'
+       OR triage_row.fee_signal <> 'fee_not_established'
+       OR triage_row.special_consent_signal <> 'consent_requirements_unconfirmed'
+       OR triage_row.profile_signal <> 'profile_unconfirmed'
+       OR triage_row.review_state <> 'location_review_required' THEN
+        RAISE EXCEPTION 'Greenhouse EU alias evidence was not accepted into review: %', row_to_json(triage_row);
     END IF;
 
     sync_result := sjm_ops.radar_mundial_sync_preparation_action_v1();
@@ -351,11 +400,24 @@ BEGIN
         RAISE EXCEPTION 'unknown requirements did not remain in human review: %', row_to_json(pipeline_row);
     END IF;
 
+    SELECT * INTO STRICT alias_pipeline_row
+    FROM sjm_ops.application_pipeline
+    WHERE case_key='radar4:test:greenhouse-eu-alias-002';
+
+    IF alias_pipeline_row.stage <> 'needs_eligibility'
+       OR alias_pipeline_row.human_intervention IS DISTINCT FROM true
+       OR strpos(alias_pipeline_row.required_action,'Confirmar admisión desde Colombia')=0
+       OR strpos(alias_pipeline_row.required_action,'El idioma de trabajo no está confirmado')=0
+       OR strpos(alias_pipeline_row.required_action,'Costo de postulación no confirmado')=0
+       OR strpos(alias_pipeline_row.required_action,'No confirma elegibilidad ni autoriza enviar')=0 THEN
+        RAISE EXCEPTION 'Greenhouse EU alias did not remain in human review: %', row_to_json(alias_pipeline_row);
+    END IF;
+
     IF EXISTS (SELECT 1 FROM sjm_ops.official_application_receipts_v1)
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1) THEN
         RAISE EXCEPTION 'unexpected submission receipt or claim created';
     END IF;
 
-    RAISE NOTICE 'PASS: production triage tick and preparation sync route unknown requirements to human review; no eligibility confirmation, stage change, receipt, claim, or external submission';
+    RAISE NOTICE 'PASS: triage and preparation route unknown requirements to review; Greenhouse EU-host alias normalized; no eligibility confirmation, stage change, receipt, claim, or external submission';
 END
 $unknown_to_review_integration$;
