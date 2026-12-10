@@ -137,3 +137,16 @@ The refreshed Chat 8 consumer run above also completed against the latest Chat 1
 - Chat 10 Speech PostgreSQL acceptance bank: CI run https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48554519660; **6 tests passed** on disposable PostgreSQL 16. These are direct SQL acceptance probes for a minimal test schema (concurrency, rollback, new-connection readback, cross-case UUID/reference rejection). They do not call or certify a production receipt writer.
 
 These are separate contract checks, not additional production integrations. The Speech RPC proposal, PostgreSQL bank, SQLite writer lab, and follow-up consumer remain isolated and non-deployed.
+
+
+## Production Speech writer readback boundary — added 2026-12-10
+
+A separate read-only validator was added for the production Speech writer response:
+- `sjm-executor/diagnostics/speech_production_receipt_readback.py`
+- `sjm-executor/diagnostics/test_speech_production_receipt_readback.py`
+
+This does not replace the original synthetic three-row consumer. It validates the exact response contract from the proposed Speech PostgreSQL writer: canonical reservation UUID, exact production Speech case/URL/role, site-confirmation origin, one POST, exact response/page identity, visible receipt marker/confirmation, employer reference and line, digests, and ordered attempt/receipt/recorded timestamps.
+
+A valid writer readback returns `production_receipt_persisted=true`, but **always** returns `production_followup_allowed=false` with blocker `authenticated_gmail_identity_adapter_missing`. It does not read Gmail, infer sender identity, write storage, notify, or contact the portal. Extra fields (including applicant PII) are rejected.
+
+This is a boundary adapter only. Its CI uses a synthetic writer-response fixture, not a live database or receipt. The durable writer itself is proposed and separately tested on branch `radar-speech-official-receipt-pg-proposal`; neither branch is deployed.
