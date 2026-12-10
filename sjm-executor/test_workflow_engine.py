@@ -897,8 +897,7 @@ class Chat7SharedYPAISpeechFixtureValidatorTests(unittest.TestCase):
 
     def test_chat7_validator_blocks_missing_required_fields_before_authorization_handoff(self):
         from workflow_engine import inspect
-        with patch("workflow_engine.inspect") as portal_inspector, \\
-             patch("authorization_gate.prepare_ypai_speech_authorization_handoff") as gate:
+        with patch("workflow_engine.inspect") as portal_inspector, patch("authorization_gate.prepare_ypai_speech_authorization_handoff") as gate:
             result = self._validate()
             portal_inspector.assert_not_called()
             gate.assert_not_called()
