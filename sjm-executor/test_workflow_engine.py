@@ -88,8 +88,8 @@ class WorkflowTests(unittest.TestCase):
             fields=meta, required_fields=[{"name":"email"}],
             unidentified_required_count=0)):
             result = prepare_workflow(WELLONIS)
-        self.assertEqual(result["workflow_stage"], "owner_authorization_required")
-        self.assertEqual(result["next_action"], "prepare_required_fields_for_owner_review")
+        self.assertEqual(result["workflow_stage"], "required_fields_unfilled")
+        self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
         self.assertEqual(result["full_form_readiness"]["required_field_names_missing"], ["email"])
         self.assertFalse(result["submitted"])
 
@@ -183,7 +183,7 @@ class WorkflowTests(unittest.TestCase):
             unidentified_required_count=0)):
             r = prepare_workflow(WELLONIS)
         self.assertEqual(r["workflow_stage"], "required_fields_unfilled")
-        self.assertEqual(r["next_action"], "prepare_required_fields_for_owner_review")
+        self.assertEqual(r["next_action"], "resolve_remaining_required_fields")
         self.assertEqual(r["full_form_readiness"]["required_field_names_missing"],
                          ["email","name"])
         self.assertFalse(r["submitted"])
@@ -907,7 +907,7 @@ class YPAISpeechSharedSyntheticFixtureWorkflowTests(unittest.TestCase):
         self.assertEqual(result["workflow_stage"], "required_fields_unfilled")
         self.assertEqual(result["next_action"], "resolve_remaining_required_fields")
         self.assertEqual(
-            result["workflow_steps"][-2]["status"], "blocked_by_required_fields"
+            result["workflow_steps"][-3]["status"], "blocked_by_required_fields"
         )
         self.assertEqual(
             result["adapter_summary"]["required_approval_scopes"],
