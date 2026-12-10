@@ -174,6 +174,16 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
                 self.assertEqual(result[key], value)
         self.assertEqual(counts(), (1, 1, 1))
 
+    def test_payload_digest_is_recomputed_and_tampering_is_rejected(self):
+        payload = make_payload()
+        payload["portal_http_status"] = 201
+        # Keep the original SHA-256: the database must detect changed content
+        # before reserving a receipt, rather than trusting a 64-char hex string.
+        result = call_writer(payload)
+        self.assertFalse(result["recorded"])
+        self.assertEqual(result["reason"], "payload_digest_mismatch")
+        self.assertEqual(counts(), (0, 0, 0))
+
     def test_same_exact_receipt_is_idempotent_without_duplicate_rows(self):
         payload = make_payload()
         first = call_writer(payload)
