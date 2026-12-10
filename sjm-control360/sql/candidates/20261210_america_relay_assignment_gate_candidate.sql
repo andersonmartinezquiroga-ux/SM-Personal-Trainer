@@ -89,6 +89,11 @@ CREATE TABLE IF NOT EXISTS sjm_ops.c360_route_assignment_events_v1 (
         CHECK (valid_until > valid_from)
 );
 
+-- Defense in depth: the scheduled selector caller is postgres (BYPASSRLS).
+-- API roles receive neither table privileges nor a policy.
+ALTER TABLE sjm_ops.c360_route_assignment_events_v1
+    ENABLE ROW LEVEL SECURITY;
+
 CREATE INDEX IF NOT EXISTS c360_route_assignment_latest_v1
     ON sjm_ops.c360_route_assignment_events_v1
        (route, recorded_at DESC, assignment_event_id DESC);

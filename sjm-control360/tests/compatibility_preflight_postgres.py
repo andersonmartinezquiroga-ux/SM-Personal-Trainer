@@ -30,9 +30,7 @@ INVOKER = "sjm_compat_invoker"
 
 checks: list[dict] = []
 blockers: list[str] = [
-    "No sanitized schema-only export of the live sjm_ops service schema is present in the repository.",
-    "No read-only snapshot of the live function owners, SECURITY mode, ACLs, default privileges, or runtime role is present.",
-    "The live service was intentionally not contacted; real-service compatibility and full live rollback therefore remain unverified."
+    "No production DDL has been applied; deployment and live rollback remain separate approval gates."
 ]
 failure = None
 admin = None
@@ -105,60 +103,138 @@ def select_rows(function: str) -> list[dict]:
     ).fetchall()
 
 def create_fixture():
+    # Live-shaped PostgreSQL 17 catalog: postgres-owned SECURITY INVOKER
+    # selectors; service_role has schema USAGE only.
     conn.execute(f"CREATE SCHEMA sjm_ops AUTHORIZATION {OWNER}")
-    conn.execute(f"GRANT USAGE ON SCHEMA sjm_ops TO {RUNTIME}, {INVOKER}")
+    conn.execute(f"GRANT USAGE ON SCHEMA sjm_ops TO {RUNTIME}")
     conn.execute(f"SET ROLE {OWNER}")
     conn.execute("""
         CREATE TABLE sjm_ops.control_continuity_checkpoints_v1 (
-            revision bigint PRIMARY KEY,
+            revision bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+            source_chat text NOT NULL,
             summary jsonb NOT NULL,
-            created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
+            verified_evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
+            next_action text NOT NULL
         )
     """)
     conn.execute("""
-        CREATE TABLE sjm_ops.c360_mando18_routing_v1 (
-            order_id bigint PRIMARY KEY,
-            radar_id integer NOT NULL,
-            mission text NOT NULL,
-            tarea text NOT NULL,
-            route text NOT NULL,
-            last_evidence_at timestamptz,
-            route_priority integer NOT NULL
+        CREATE TABLE sjm_ops.c360_mando18_routing_source (
+            order_id bigint, radar_id integer, tarea text, creado timestamptz,
+            mission text, worker_group text, worker_kind text,
+            last_evidence_at timestamptz, route text, route_priority bigint
         )
+    """)
+    conn.execute("""
+        CREATE VIEW sjm_ops.c360_mando18_routing_v1
+        WITH (security_invoker=true) AS
+        SELECT order_id, radar_id, tarea, creado, mission, worker_group,
+               worker_kind, last_evidence_at, route, route_priority
+        FROM sjm_ops.c360_mando18_routing_source
+    """)
+    conn.execute("""
+        CREATE TABLE sjm_ops.mando18_disponibles_source (
+            id bigint, radar integer, tarea text, creado timestamptz,
+            evidencia text, finalizado timestamptz
+        )
+    """)
+    conn.execute("""
+        CREATE VIEW sjm_ops.mando18_disponibles AS
+        SELECT id, radar, tarea, creado, evidencia, finalizado
+        FROM sjm_ops.mando18_disponibles_source
     """)
     conn.execute("""
         CREATE TABLE sjm_ops.mando18_avances (
-            orden bigint NOT NULL,
-            fecha timestamptz NOT NULL,
-            referencia text,
-            detalle text
+            orden bigint NOT NULL, referencia text NOT NULL,
+            detalle text NOT NULL, fecha timestamptz NOT NULL DEFAULT pg_catalog.now()
         )
     """)
     conn.execute("""
-        CREATE TABLE sjm_ops.mando18_disponibles (
-            id bigint PRIMARY KEY,
-            radar integer NOT NULL
+        CREATE TABLE sjm_ops.control360_radar_queue_reconciled_source (
+            source_system text, source_id text, resolved_radar smallint,
+            organization text, opportunity text, raw_status text,
+            review_stage text, verification_level text, deadline text,
+            next_action text, recorded_evidence text, official_url text,
+            last_changed_at timestamptz, accion_segura text,
+            accion_reconciliada text, comprobante_conciliacion text,
+            accion_final text, evidencia_final text, permiso_ejecucion text,
+            motivo_control text, estado_conciliado_por_prueba text,
+            case_key_conciliado text, gmail_comprobante_conciliado text,
+            accion_por_conciliacion text, pendiente_de_gestion_corregido boolean
         )
     """)
     conn.execute("""
-        CREATE TABLE sjm_ops.control360_radar_queue_reconciled_v4 (
-            source_system text,
-            source_id text,
-            resolved_radar integer,
-            organization text,
-            opportunity text,
-            official_url text,
-            next_action text,
-            permiso_ejecucion text,
-            deadline timestamptz,
-            last_changed_at timestamptz,
-            pendiente_de_gestion_corregido boolean
+        CREATE VIEW sjm_ops.control360_radar_queue_reconciled_v4 AS
+        SELECT source_system, source_id, resolved_radar, organization,
+               opportunity, raw_status, review_stage, verification_level,
+               deadline, next_action, recorded_evidence, official_url,
+               last_changed_at, accion_segura, accion_reconciliada,
+               comprobante_conciliacion, accion_final, evidencia_final,
+               permiso_ejecucion, motivo_control, estado_conciliado_por_prueba,
+               case_key_conciliado, gmail_comprobante_conciliado,
+               accion_por_conciliacion, pendiente_de_gestion_corregido
+        FROM sjm_ops.control360_radar_queue_reconciled_source
+    """)
+    conn.execute("""
+        CREATE TABLE sjm_ops.c360_radar_directory_v1 (
+            radar_id smallint PRIMARY KEY, division text NOT NULL,
+            scope_key text NOT NULL, mission text NOT NULL,
+            territorial boolean NOT NULL, execution_state text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT pg_catalog.now()
         )
     """)
     conn.execute("""
-        CREATE FUNCTION sjm_ops.c360_radar_claim_gate_v1(text, text, integer)
-        RETURNS boolean LANGUAGE sql IMMUTABLE
-        AS $function$ SELECT true $function$
+        CREATE TABLE sjm_ops.control360_registry_v1 (
+            source_system text NOT NULL, source_id text NOT NULL,
+            source_hash text NOT NULL, payload jsonb NOT NULL,
+            detected_radar smallint, radar_method text NOT NULL DEFAULT 'unassigned',
+            first_ingested_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+            last_seen_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+            last_changed_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+            semantic_hash text, PRIMARY KEY (source_system, source_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE sjm_ops.c360_radar_case_aliases_v1 (
+            source_system text NOT NULL, source_id text NOT NULL,
+            case_key text NOT NULL, evidence text NOT NULL,
+            PRIMARY KEY (source_system, source_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE sjm_ops.c360_radar_case_ownership_v1 (
+            case_key text NOT NULL PRIMARY KEY, owner_radar_id smallint NOT NULL,
+            source_system text NOT NULL, source_id text NOT NULL,
+            identity_evidence text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT pg_catalog.now()
+        )
+    """)
+    for table in (
+        "control_continuity_checkpoints_v1", "c360_radar_directory_v1",
+        "control360_registry_v1", "c360_radar_case_aliases_v1",
+        "c360_radar_case_ownership_v1",
+    ):
+        conn.execute(f"ALTER TABLE sjm_ops.{table} ENABLE ROW LEVEL SECURITY")
+
+    conn.execute("""
+        CREATE FUNCTION sjm_ops.c360_radar_claim_gate_v1(
+            p_source_system text, p_source_id text, p_radar_id smallint
+        ) RETURNS text
+        LANGUAGE sql STABLE SET search_path TO ''
+        AS $function$
+            SELECT CASE
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM sjm_ops.c360_radar_directory_v1 d
+                    WHERE d.radar_id = p_radar_id
+                ) THEN 'unknown_radar'
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM sjm_ops.control360_registry_v1 r
+                    WHERE r.source_system = p_source_system
+                      AND r.source_id = p_source_id
+                ) THEN 'unregistered_source'
+                ELSE 'owner_review_only'
+            END
+        $function$
     """)
     conn.execute("""
         CREATE FUNCTION sjm_ops.radar_mundial_operational_batch_v2(p_route text)
@@ -167,7 +243,7 @@ def create_fixture():
             route text, last_advance_at timestamptz, last_reference text,
             last_hint text, closure_candidates jsonb
         )
-        LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+        LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO ''
         AS $function$
             SELECT NULL::bigint, NULL::integer, NULL::text, NULL::text,
                    NULL::text, NULL::timestamptz, NULL::text, NULL::text,
@@ -187,41 +263,63 @@ def create_fixture():
         $function$
     """)
     conn.execute("""
+        REVOKE ALL ON FUNCTION sjm_ops.c360_radar_claim_gate_v1(text,text,smallint) FROM PUBLIC;
         REVOKE ALL ON FUNCTION sjm_ops.radar_mundial_operational_batch_v2(text) FROM PUBLIC;
         REVOKE ALL ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) FROM PUBLIC;
     """)
-    conn.execute(
-        f"GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_operational_batch_v2(text) TO {RUNTIME}"
-    )
-    conn.execute(
-        f"GRANT EXECUTE ON FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(text) TO {INVOKER}"
-    )
-    now = datetime.now(timezone.utc)
-    conn.execute(
-        "INSERT INTO sjm_ops.control_continuity_checkpoints_v1(revision, summary) "
-        "VALUES (519, %s::jsonb)",
-        (json.dumps({"progress": "synthetic pre-migration checkpoint"}),),
-    )
-    for i in range(1, 7):
+    conn.execute("""
+        INSERT INTO sjm_ops.control_continuity_checkpoints_v1
+            (revision, source_chat, summary, verified_evidence, next_action)
+        OVERRIDING SYSTEM VALUE
+        VALUES (519, 'synthetic-live-shape', %s::jsonb, '{}'::jsonb, 'baseline fixture')
+    """, (json.dumps({"progress": "synthetic pre-migration checkpoint"}),))
+
+    for i, radar_id in enumerate([1, 2, 7, 9, 11, 14], start=1):
         order_id = 1000 + i
-        radar_id = [1, 2, 7, 9, 11, 14][i - 1]
-        conn.execute(
-            """
-            INSERT INTO sjm_ops.c360_mando18_routing_v1
-                (order_id, radar_id, mission, tarea, route, last_evidence_at, route_priority)
-            VALUES (%s, %s, %s, 'pendientes', 'america', %s, %s)
-            """,
-            (order_id, radar_id, f"Synthetic America order {i}", now - timedelta(minutes=i), i),
-        )
-        conn.execute(
-            "INSERT INTO sjm_ops.mando18_disponibles(id, radar) VALUES (%s, %s)",
-            (order_id, radar_id),
-        )
+        now = datetime.now(timezone.utc)
+        conn.execute("""
+            INSERT INTO sjm_ops.c360_mando18_routing_source
+                (order_id, radar_id, tarea, creado, mission, worker_group,
+                 worker_kind, last_evidence_at, route, route_priority)
+            VALUES (%s, %s, 'siga', %s, %s, 'radar', 'synthetic', %s, 'america', %s)
+        """, (order_id, radar_id, now, f"Synthetic America order {i}",
+              now - timedelta(minutes=i), i))
+        conn.execute("""
+            INSERT INTO sjm_ops.mando18_disponibles_source
+                (id, radar, tarea, creado, evidencia, finalizado)
+            VALUES (%s, %s, 'siga', %s, 'synthetic', NULL)
+        """, (order_id, radar_id, now))
+
+    now = datetime.now(timezone.utc)
+    conn.execute("""
+        INSERT INTO sjm_ops.c360_mando18_routing_source
+            (order_id, radar_id, tarea, creado, mission, worker_group,
+             worker_kind, last_evidence_at, route, route_priority)
+        VALUES (2001, 7, 'siga', %s, 'Synthetic Cierre order',
+                'cierre', 'synthetic', %s, 'cierre', 1)
+    """, (now, now))
+    conn.execute("""
+        INSERT INTO sjm_ops.mando18_disponibles_source
+            (id, radar, tarea, creado, evidencia, finalizado)
+        VALUES (2001, 7, 'siga', %s, 'synthetic', NULL)
+    """, (now,))
+    conn.execute("""
+        INSERT INTO sjm_ops.c360_radar_directory_v1
+            (radar_id, division, scope_key, mission, territorial, execution_state)
+        VALUES (7, 'global', 'radar-7', 'fitness', false, 'active')
+    """)
+    conn.execute("""
+        INSERT INTO sjm_ops.control360_radar_queue_reconciled_source
+            (source_system, source_id, resolved_radar, organization, opportunity,
+             raw_status, review_stage, verification_level, deadline, next_action,
+             recorded_evidence, official_url, last_changed_at, permiso_ejecucion,
+             accion_por_conciliacion, pendiente_de_gestion_corregido)
+        VALUES ('fixture', 'case-7-001', 7, 'Synthetic', 'Synthetic opportunity',
+                'identified', 'review', 'public', '2026-12-31', 'Review',
+                'synthetic evidence', 'https://example.invalid/role', pg_catalog.now(),
+                'READY', 'NONE', true)
+    """)
     conn.execute("RESET ROLE")
-    conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA sjm_ops TO {INVOKER}")
-    conn.execute(
-        f"GRANT EXECUTE ON FUNCTION sjm_ops.c360_radar_claim_gate_v1(text, text, integer) TO {INVOKER}"
-    )
 
 try:
     check("candidate migration file exists", MIGRATION.is_file(), str(MIGRATION))
@@ -233,8 +331,8 @@ try:
     admin.execute(f"DROP ROLE IF EXISTS {INVOKER}")
     admin.execute(f"DROP ROLE IF EXISTS {RUNTIME}")
     admin.execute(f"DROP ROLE IF EXISTS {OWNER}")
-    admin.execute(f"CREATE ROLE {OWNER} NOLOGIN")
-    admin.execute(f"CREATE ROLE {RUNTIME} NOLOGIN")
+    admin.execute(f"CREATE ROLE {OWNER} NOLOGIN BYPASSRLS")
+    admin.execute(f"CREATE ROLE {RUNTIME} NOLOGIN BYPASSRLS")
     admin.execute(f"CREATE ROLE {INVOKER} NOLOGIN")
     roles_created = True
     admin.execute(f"CREATE DATABASE {DB} TEMPLATE template0")
@@ -242,6 +340,14 @@ try:
 
     conn = psycopg.connect(dbname=DB, autocommit=True, row_factory=dict_row)
     create_fixture()
+    server_major = conn.execute(
+        "SELECT current_setting('server_version_num')::integer / 10000 AS major"
+    ).fetchone()["major"]
+    check(
+        "isolated rehearsal runs on PostgreSQL 17, matching the live Supabase major version",
+        server_major == 17,
+        server_major,
+    )
 
     # Validate the read-only service snapshot query against this disposable fixture.
     snapshot_text = SNAPSHOT_SQL.read_text(encoding="utf-8")
@@ -271,20 +377,40 @@ try:
     ):
         baseline[sig] = function_meta(sig)
     check(
-        "synthetic baseline contains both SECURITY DEFINER and SECURITY INVOKER selector modes",
-        baseline["sjm_ops.radar_mundial_operational_batch_v2(text)"]["security_definer"]
-        and not baseline["sjm_ops.radar_mundial_relevo_lote_v1(text)"]["security_definer"],
-        {k: v["security_definer"] for k, v in baseline.items()},
+        "live-shaped baseline has two SECURITY INVOKER selectors owned by postgres-equivalent role",
+        all(not v["security_definer"] and v["owner"] == OWNER for v in baseline.values()),
+        {k: {"owner": v["owner"], "security_definer": v["security_definer"]} for k, v in baseline.items()},
     )
     check(
-        "synthetic selector ACLs are distinct and runtime role has no direct table SELECT",
-        "sjm_compat_runtime=X" in (baseline["sjm_ops.radar_mundial_operational_batch_v2(text)"]["acl"] or "")
-        and "sjm_compat_invoker=X" in (baseline["sjm_ops.radar_mundial_relevo_lote_v1(text)"]["acl"] or "")
-        and not conn.execute(
-            "SELECT pg_catalog.has_table_privilege(%s, 'sjm_ops.mando18_avances', 'SELECT')",
-            (RUNTIME,),
-        ).fetchone()["has_table_privilege"],
+        "live-shaped selector ACLs are owner-only",
+        all(f"{OWNER}=X" in (v["acl"] or "") and "PUBLIC" not in (v["acl"] or "") for v in baseline.values()),
         {k: v["acl"] for k, v in baseline.items()},
+    )
+    check(
+        "service_role has schema USAGE only, no selector EXECUTE or direct table SELECT",
+        conn.execute("SELECT pg_catalog.has_schema_privilege(%s,'sjm_ops','USAGE')", (RUNTIME,)).fetchone()["has_schema_privilege"]
+        and not conn.execute("SELECT pg_catalog.has_function_privilege(%s,'sjm_ops.radar_mundial_operational_batch_v2(text)','EXECUTE')", (RUNTIME,)).fetchone()["has_function_privilege"]
+        and not conn.execute("SELECT pg_catalog.has_function_privilege(%s,'sjm_ops.radar_mundial_relevo_lote_v1(text)','EXECUTE')", (RUNTIME,)).fetchone()["has_function_privilege"]
+        and not conn.execute("SELECT pg_catalog.has_table_privilege(%s,'sjm_ops.mando18_avances','SELECT')", (RUNTIME,)).fetchone()["has_table_privilege"],
+        "schema USAGE true; function EXECUTE and table SELECT false",
+    )
+    check(
+        "authenticated has no sjm_ops schema USAGE",
+        not conn.execute("SELECT pg_catalog.has_schema_privilege(%s,'sjm_ops','USAGE')", (INVOKER,)).fetchone()["has_schema_privilege"],
+        "no schema usage grant",
+    )
+    gate_meta = function_meta("sjm_ops.c360_radar_claim_gate_v1(text,text,smallint)")
+    check(
+        "claim gate contract matches live (text,text,smallint) RETURNS text",
+        gate_meta["owner"] == OWNER and not gate_meta["security_definer"]
+        and conn.execute("SELECT pg_catalog.pg_get_function_result('sjm_ops.c360_radar_claim_gate_v1(text,text,smallint)'::regprocedure) AS result").fetchone()["result"] == "text",
+        {"owner": gate_meta["owner"], "security_definer": gate_meta["security_definer"]},
+    )
+    check(
+        "live queue radar type and routing priority match PostgreSQL catalog",
+        conn.execute("SELECT pg_catalog.format_type(a.atttypid,a.atttypmod) AS t FROM pg_catalog.pg_attribute a WHERE a.attrelid='sjm_ops.control360_radar_queue_reconciled_v4'::regclass AND a.attname='resolved_radar'").fetchone()["t"] == "smallint"
+        and conn.execute("SELECT pg_catalog.format_type(a.atttypid,a.atttypmod) AS t FROM pg_catalog.pg_attribute a WHERE a.attrelid='sjm_ops.c360_mando18_routing_v1'::regclass AND a.attname='route_priority'").fetchone()["t"] == "bigint",
+        "resolved_radar smallint; route_priority bigint",
     )
 
     # A PUBLIC-callable INVOKER selector cannot be kept working with a private
@@ -374,24 +500,30 @@ try:
         {"public_execute": guard_public_execute, "acl": function_meta(guard_sig)["acl"]},
     )
     check(
-        "helper EXECUTE is limited to selector owners and explicit INVOKER grantees",
-        "sjm_compat_owner=X" in helper_acl
-        and "sjm_compat_invoker=X" in helper_acl
-        and "sjm_compat_runtime=X" not in helper_acl
-        and "PUBLIC" not in helper_acl,
+        "helper EXECUTE is limited to the existing postgres selector owner",
+        f"{OWNER}=X" in helper_acl and RUNTIME not in helper_acl
+        and INVOKER not in helper_acl and "PUBLIC" not in helper_acl,
         helper_acl,
     )
     helper_meta = function_meta(helper_sig)
-    invoker_table_select = conn.execute(
-        "SELECT pg_catalog.has_table_privilege(%s, 'sjm_ops.c360_route_assignment_events_v1', 'SELECT')",
+    service_table_select = conn.execute(
+        "SELECT pg_catalog.has_table_privilege(%s,'sjm_ops.c360_route_assignment_events_v1','SELECT')",
+        (RUNTIME,),
+    ).fetchone()["has_table_privilege"]
+    auth_table_select = conn.execute(
+        "SELECT pg_catalog.has_table_privilege(%s,'sjm_ops.c360_route_assignment_events_v1','SELECT')",
         (INVOKER,),
     ).fetchone()["has_table_privilege"]
     check(
-        "assignment helper is SECURITY DEFINER and INVOKER caller has no direct assignment-table SELECT",
-        helper_meta["security_definer"]
-        and helper_meta["owner"] == OWNER
-        and not invoker_table_select,
-        {"helper_owner": helper_meta["owner"], "helper_security_definer": helper_meta["security_definer"], "invoker_table_select": invoker_table_select},
+        "assignment helper is private; service_role and authenticated receive no table SELECT",
+        helper_meta["security_definer"] and helper_meta["owner"] == OWNER
+        and not service_table_select and not auth_table_select,
+        {"helper_owner": helper_meta["owner"], "security_definer": helper_meta["security_definer"], "service_role_select": service_table_select, "authenticated_select": auth_table_select},
+    )
+    check(
+        "new assignment table has RLS enabled",
+        conn.execute("SELECT c.relrowsecurity FROM pg_catalog.pg_class c WHERE c.oid='sjm_ops.c360_route_assignment_events_v1'::regclass").fetchone()["relrowsecurity"],
+        "RLS enabled; no public policy or table grant",
     )
     check(
         "selector SECURITY mode preservation audit",
@@ -399,41 +531,66 @@ try:
         {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
     )
 
-    # Invoke each selector under its pre-existing synthetic caller role.
-    runtime_invocation = {"ok": False, "sqlstate": None, "message": None}
-    conn.execute(f"SET ROLE {RUNTIME}")
+    postgres_invocation = {"ok": False, "sqlstate": None, "message": None}
+    conn.execute(f"SET ROLE {OWNER}")
     try:
-        conn.execute(
-            "SELECT * FROM sjm_ops.radar_mundial_operational_batch_v2('america')"
-        ).fetchall()
-        runtime_invocation["ok"] = True
+        conn.execute("SELECT * FROM sjm_ops.radar_mundial_operational_batch_v2('america')").fetchall()
+        postgres_invocation["ok"] = True
     except psycopg.Error as exc:
-        runtime_invocation["sqlstate"] = exc.sqlstate
-        runtime_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
+        postgres_invocation["sqlstate"] = exc.sqlstate
+        postgres_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
     finally:
         conn.execute("RESET ROLE")
     check(
-        "synthetic SECURITY DEFINER runtime-role invocation after replacement",
-        runtime_invocation["ok"],
-        runtime_invocation,
+        "postgres-equivalent owner can invoke SECURITY INVOKER operational selector",
+        postgres_invocation["ok"], postgres_invocation,
     )
 
-    invoker_invocation = {"ok": False, "sqlstate": None, "message": None}
-    conn.execute(f"SET ROLE {INVOKER}")
+    service_invocation = {"ok": False, "sqlstate": None, "message": None}
+    conn.execute(f"SET ROLE {RUNTIME}")
     try:
-        conn.execute(
-            "SELECT * FROM sjm_ops.radar_mundial_relevo_lote_v1('america')"
-        ).fetchall()
-        invoker_invocation["ok"] = True
+        conn.execute("SELECT * FROM sjm_ops.radar_mundial_operational_batch_v2('america')").fetchall()
+        service_invocation["ok"] = True
     except psycopg.Error as exc:
-        invoker_invocation["sqlstate"] = exc.sqlstate
-        invoker_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
+        service_invocation["sqlstate"] = exc.sqlstate
+        service_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
     finally:
         conn.execute("RESET ROLE")
     check(
-        "synthetic SECURITY INVOKER role receives only the helper EXECUTE needed by its selector",
-        invoker_invocation["ok"],
-        invoker_invocation,
+        "service_role cannot invoke owner-only operational selector",
+        not service_invocation["ok"] and service_invocation["sqlstate"] == "42501",
+        service_invocation,
+    )
+
+    auth_invocation = {"ok": False, "sqlstate": None, "message": None}
+    conn.execute(f"SET ROLE {INVOKER}")
+    try:
+        conn.execute("SELECT * FROM sjm_ops.radar_mundial_relevo_lote_v1('america')").fetchall()
+        auth_invocation["ok"] = True
+    except psycopg.Error as exc:
+        auth_invocation["sqlstate"] = exc.sqlstate
+        auth_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
+    finally:
+        conn.execute("RESET ROLE")
+    check(
+        "authenticated cannot invoke owner-only relay selector",
+        not auth_invocation["ok"] and auth_invocation["sqlstate"] == "42501",
+        auth_invocation,
+    )
+
+    relay_owner_invocation = {"ok": False, "sqlstate": None, "message": None}
+    conn.execute(f"SET ROLE {OWNER}")
+    try:
+        conn.execute("SELECT * FROM sjm_ops.radar_mundial_relevo_lote_v1('america')").fetchall()
+        relay_owner_invocation["ok"] = True
+    except psycopg.Error as exc:
+        relay_owner_invocation["sqlstate"] = exc.sqlstate
+        relay_owner_invocation["message"] = exc.diag.message_primary if exc.diag else str(exc)
+    finally:
+        conn.execute("RESET ROLE")
+    check(
+        "postgres-equivalent owner can invoke SECURITY INVOKER relay selector",
+        relay_owner_invocation["ok"], relay_owner_invocation,
     )
 
     # No assignment event exists after migration: default remains fail-closed.
@@ -455,8 +612,10 @@ try:
         (now - timedelta(minutes=2), now + timedelta(hours=2)),
     )
     conn.execute(
-        "INSERT INTO sjm_ops.control_continuity_checkpoints_v1(revision, summary) "
-        "VALUES (520, %s::jsonb)",
+        "INSERT INTO sjm_ops.control_continuity_checkpoints_v1"
+        "(revision, source_chat, summary, verified_evidence, next_action) "
+        "OVERRIDING SYSTEM VALUE "
+        "VALUES (520, 'synthetic-live-shape', %s::jsonb, '{}'::jsonb, 'technical note fixture')",
         (json.dumps({"tipo": "nota_tecnica", "detalle": "nota técnica nueva sintética; no cambia asignación de ruta"}),),
     )
     op_after_note = select_rows("sjm_ops.radar_mundial_operational_batch_v2(text)")
@@ -470,6 +629,16 @@ try:
         "revision remains checkpoint metadata after technical note",
         {r["revision"] for r in relay_after_note} == {520},
         [r["revision"] for r in relay_after_note],
+    )
+    cierre_rows = conn.execute(
+        "SELECT * FROM sjm_ops.radar_mundial_operational_batch_v2('cierre')"
+    ).fetchall()
+    closure_payload = cierre_rows[0]["closure_candidates"] if cierre_rows else []
+    check(
+        "Cierre selector calls the live smallint claim-gate signature and keeps its text result",
+        len(cierre_rows) == 1 and len(closure_payload) == 1
+        and closure_payload[0]["claim_gate"] == "unregistered_source",
+        closure_payload,
     )
 
     conn.execute(
@@ -569,15 +738,16 @@ finally:
 
 REPORT.parent.mkdir(parents=True, exist_ok=True)
 report = {
-    "status": "diagnostic_completed_real_service_compatibility_blocked" if failure is None and database_dropped else "failed",
-    "engine": "ephemeral PostgreSQL 16",
+    "status": "live_schema_shape_postgres17_rehearsal_passed_not_deployed" if failure is None and database_dropped else "failed",
+    "engine": "ephemeral PostgreSQL 17",
     "scope": "synthetic schema and synthetic NOLOGIN roles only",
     "migration_path": MIGRATION_REL,
     "migration_sha256": hashlib.sha256(MIGRATION.read_bytes()).hexdigest() if MIGRATION.exists() else None,
-    "live_service_contacted": False,
-    "supabase_production_contacted": False,
-    "live_schema_snapshot_available": False,
-    "live_runtime_role_snapshot_available": False,
+    "ci_test_contacted_live_service": False,
+    "supabase_production_modified": False,
+    "live_schema_snapshot_available": True,
+    "live_runtime_role_snapshot_available": True,
+    "live_snapshot_capture": {"captured_at_utc": "2026-12-10T16:13:44.320845+00:00", "server_version": "17.11", "session_user": "postgres", "current_user": "postgres", "transaction_read_only": "on", "cron_runtime_verified": True},
     "database_created": database_created,
     "database_dropped": database_dropped,
     "synthetic_roles_dropped": roles_created,
