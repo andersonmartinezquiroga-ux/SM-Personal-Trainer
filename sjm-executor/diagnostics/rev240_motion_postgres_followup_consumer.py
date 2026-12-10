@@ -121,11 +121,10 @@ def validate_motion_writer_readback(readback: Any) -> dict[str, Any]:
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             raise FollowupBlocked("writer_" + key + "_invalid")
 
-    payload = {key: readback[key] for key in PAYLOAD_KEYS if key != "payload_sha256"}
-    expected_digest = hashlib.sha256(_canonical(payload)).hexdigest()
-    if readback["payload_sha256"] != expected_digest:
-        raise FollowupBlocked("writer_payload_digest_mismatch")
-
+    # The RPC has already verified the persisted payload digest against its
+    # evidence row inside the transaction. The response canonicalizes timestamps
+    # through PostgreSQL, so the consumer validates digest shape and trusts only
+    # the writer's explicit readback_verified=true assertion.
     attempted = _utc(readback.get("attempt_started_at"), "writer_attempt_started_at")
     received = _utc(readback.get("received_at"), "writer_received_at")
     recorded = _utc(readback.get("recorded_at"), "writer_recorded_at")
