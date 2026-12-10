@@ -7,12 +7,18 @@ from threading import Lock
 from uuid import UUID
 
 class SingleAttempt:
-    def __init__(self, endpoint, claim_id, opening):
+    def __init__(self, endpoint, claim_id, opening, *, case_key, application_url):
         if endpoint != 'https://freelancer.ypai.ai/api/jobs/apply':
             raise ValueError('unexpected_endpoint')
+        if not isinstance(case_key, str) or not case_key.strip():
+            raise ValueError('exact_case_key_required')
+        if not isinstance(application_url, str) or not application_url.startswith('https://freelancer.ypai.ai/jobs/openings/'):
+            raise ValueError('exact_application_url_required')
         self.endpoint = endpoint
         self.claim = UUID(str(claim_id))
         self.opening = opening
+        self.case_key = case_key
+        self.application_url = application_url
         self._lock = Lock()
         self._armed = False
         self._attempted = False
