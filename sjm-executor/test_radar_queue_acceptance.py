@@ -6,6 +6,8 @@ No portal, Supabase, Render, production credentials, candidates, or real submiss
 from datetime import datetime, timedelta, timezone
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 import unittest
 from urllib.parse import urlparse
@@ -247,10 +249,126 @@ def _call_queue_bridge():
         ).fetchone()[0]
 
 
+def _capture_payload(claim_id=SYNTHETIC_CLAIM_ID):
+    return capture_verified_receipt(
+        claim_id=claim_id,
+        case_key=CASE_KEY,
+        application_url=APPLICATION_URL,
+        role_label=ROLE_LABEL,
+        attempt_started_at=datetime.now(timezone.utc) - timedelta(seconds=45),
+        outgoing_post_count=1,
+        response=_SyntheticResponse(),
+        page=_SyntheticPage(),
+    )
+
+
 class RadarQueueAcceptance(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
+    def setUp(self):
+        # Each test receives a fresh schema inside the disposable PostgreSQL DB.
         _create_ephemeral_schema()
+
+    def test_concurrent_identical_writes_create_one_receipt(self):
+        payload = _capture_payload()
+        barrier = Barrier(2)
+
+        def attempt():
+            barrier.wait(timeout=10)
+            return persist_official_receipt(payload, transport=_call_writer)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: attempt(), range(2)))
+
+        self.assertTrue(all(result["official_receipt_recorded"] for result in results))
+        self.assertTrue(all(result["receipt_writeback_verified"] for result in results))
+        with connect() as conn:
+            counts = conn.execute("""
+              SELECT
+                (SELECT count(*) FROM sjm_ops.official_application_receipts_v1),
+                (SELECT count(*) FROM sjm_ops.official_application_receipt_evidence_v1),
+                (SELECT count(*) FROM sjm_ops.application_submission_claims_v1
+                  WHERE state='receipt_verified')
+            """).fetchone()
+            identity = conn.execute("""
+              SELECT claim_id::text,case_key,application_url,state
+              FROM sjm_ops.application_submission_claims_v1
+              WHERE claim_id=%s
+            """, (SYNTHETIC_CLAIM_ID,)).fetchone()
+        self.assertEqual(counts, (1, 1, 1))
+        self.assertEqual(identity, (
+            SYNTHETIC_CLAIM_ID, CASE_KEY, APPLICATION_URL, "receipt_verified"
+        ))
+
+    def test_mismatched_uuid_and_foreign_reference_are_rejected(self):
+        wrong_uuid_payload = _capture_payload(
+            claim_id="00000000-0000-4000-8000-000000000124"
+        )
+        wrong_uuid = _call_writer(wrong_uuid_payload.to_dict())
+        self.assertFalse(wrong_uuid["recorded"])
+        self.assertEqual(wrong_uuid["reason"], "exact_reserved_claim_not_found")
+
+        # A receipt reference already bound to a different synthetic expediente.
+        foreign_url = "https://freelancer.ypai.ai/jobs/openings/sjm-acceptance-foreign-case"
+        with connect() as conn:
+            conn.execute("""
+              INSERT INTO sjm_ops.official_application_receipts_v1
+                (application_url,case_key,role_label,receipt_origin,
+                 gmail_message_id,employer_reference,received_at)
+              VALUES (%s,%s,%s,'site_confirmation',NULL,%s,%s)
+            """, (
+                foreign_url,
+                "SJM-ACCEPTANCE-FOREIGN-CASE",
+                ROLE_LABEL,
+                SYNTHETIC_REFERENCE,
+                datetime.now(timezone.utc),
+            ))
+
+        correct_uuid_payload = _capture_payload()
+        foreign_reference = _call_writer(correct_uuid_payload.to_dict())
+        self.assertFalse(foreign_reference["recorded"])
+        self.assertEqual(
+            foreign_reference["reason"],
+            "employer_reference_bound_to_another_case",
+        )
+        with connect() as conn:
+            counts = conn.execute("""
+              SELECT
+                (SELECT count(*) FROM sjm_ops.official_application_receipts_v1),
+                (SELECT count(*) FROM sjm_ops.official_application_receipt_evidence_v1),
+                (SELECT state FROM sjm_ops.application_submission_claims_v1
+                  WHERE claim_id=%s)
+            """, (SYNTHETIC_CLAIM_ID,)).fetchone()
+        self.assertEqual(counts, (1, 0, "reserved"))
+
+    def test_audit_insert_failure_rolls_back_entire_receipt(self):
+        with connect() as conn:
+            conn.execute("""
+              CREATE FUNCTION sjm_ops.synthetic_audit_failure_v1()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $trigger$
+              BEGIN
+                RAISE EXCEPTION 'synthetic_audit_failure';
+              END;
+              $trigger$;
+              CREATE TRIGGER synthetic_audit_failure_v1
+              BEFORE INSERT ON sjm_ops.official_application_receipt_evidence_v1
+              FOR EACH ROW EXECUTE FUNCTION sjm_ops.synthetic_audit_failure_v1();
+            """)
+
+        payload = _capture_payload()
+        with self.assertRaises(psycopg.Error):
+            _call_writer(payload.to_dict())
+
+        # New connection: the summary insert and state transition must both roll back.
+        with connect() as conn:
+            counts = conn.execute("""
+              SELECT
+                (SELECT count(*) FROM sjm_ops.official_application_receipts_v1),
+                (SELECT count(*) FROM sjm_ops.official_application_receipt_evidence_v1),
+                (SELECT state FROM sjm_ops.application_submission_claims_v1
+                  WHERE claim_id=%s)
+            """, (SYNTHETIC_CLAIM_ID,)).fetchone()
+        self.assertEqual(counts, (0, 0, "reserved"))
 
     def test_saved_receipt_hands_off_to_exact_next_job_once(self):
         attempt_started = datetime.now(timezone.utc) - timedelta(seconds=45)
