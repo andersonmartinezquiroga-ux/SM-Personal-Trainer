@@ -12,6 +12,8 @@ on:
       - sjm-executor/test_official_receipt_store.py
       - sjm-executor/test_api_receipt_integration.py
       - sjm-executor/test_official_receipt_writer_postgres.py
+      - sjm-executor/test_official_receipt_preflight.py
+      - sjm-executor/sql/official_receipt_writer_compatibility_preflight.sql
       - supabase/functions/sjm_c360_official_receipt_writer_v1/index.ts
       - .github/workflows/sjm-official-receipt-postgres.yml
 
@@ -53,6 +55,9 @@ jobs:
       - name: Run real PostgreSQL atomicity, duplicate and readback tests
         working-directory: sjm-executor
         run: python -m unittest -v test_official_receipt_writer_postgres
+      - name: Run read-only schema compatibility preflight against disposable PostgreSQL
+        working-directory: sjm-executor
+        run: python -m unittest -v test_official_receipt_preflight
       - name: Compile executor integration
         working-directory: sjm-executor
         run: python -m py_compile official_receipt_store.py submit_ypai.py api_v2.py
