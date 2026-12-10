@@ -385,6 +385,25 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
                 CHECK (receipt_origin IN ('verified_employer_email','site_confirmation'))
             """)
             conn.execute(MIGRATION.read_text(encoding="utf-8"))
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipt_evidence_v1
+                ALTER COLUMN recorded_at DROP DEFAULT
+            """)
+
+        with self.assertRaises(psycopg.Error) as caught:
+            with connect() as conn:
+                conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        self.assertIn(
+            "receipt_writer_incompatible_evidence_recorded_at_default",
+            str(caught.exception),
+        )
+
+        with connect() as conn:
+            conn.execute("""
+                ALTER TABLE sjm_ops.official_application_receipt_evidence_v1
+                ALTER COLUMN recorded_at SET DEFAULT clock_timestamp()
+            """)
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
 
     def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
         received = datetime.now(timezone.utc) - timedelta(days=2)
