@@ -7,6 +7,7 @@ from official_receipt_writer_contract import (
     build_official_receipt_payload,
     persist_official_receipt,
     verify_official_receipt_readback,
+    CASE_KEY, APPLICATION_URL, ROLE_LABEL, SUBMIT_ENDPOINT,
 )
 
 
@@ -15,9 +16,10 @@ def prepare_reserved_attempt(*, endpoint, opening, case_key, application_url,
                              revalidate, reserve):
     if (form_verified is not True or adapter_verified is not True
             or preexisting_receipt is not False
-            or not isinstance(case_key, str) or not case_key.strip()
-            or not isinstance(application_url, str) or not application_url.strip()):
-        raise ValueError("form_adapter_case_or_receipt_gate_denied")
+            or endpoint != SUBMIT_ENDPOINT
+            or case_key != CASE_KEY or application_url != APPLICATION_URL
+            or opening != ROLE_LABEL):
+        raise ValueError("form_adapter_exact_case_or_receipt_gate_denied")
     if revalidate() is not True:
         raise ValueError("owner_review_not_verified")
     # The exact case+URL reservation is durable and single-use. If its reply is
