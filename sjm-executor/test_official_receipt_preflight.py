@@ -401,6 +401,31 @@ class CompatibilityPreflightTests(unittest.TestCase):
             """).fetchone()
             self.assertEqual(before, after, "preflight must not change any fixture row counts")
 
+            # A missing required relation should be reported as UNKNOWN/MISSING,
+            # not abort the read-only preflight at a ::regclass cast.
+            conn.execute("RESET default_transaction_read_only")
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1
+                RENAME TO application_submission_claims_v1_missing_fixture
+            """)
+            missing_notices = []
+            conn.add_notice_handler(
+                lambda diag: missing_notices.append(diag.message_primary.lower())
+            )
+            conn.execute("SET default_transaction_read_only = on")
+            conn.execute(script)
+            self.assertTrue(
+                any("duplicate_index_preconditions=unknown (required_relation_missing)" in notice
+                    for notice in missing_notices),
+                "missing claim table must be reported as UNKNOWN, not abort: "
+                + repr(missing_notices),
+            )
+            conn.execute("RESET default_transaction_read_only")
+            conn.execute("""
+                ALTER TABLE sjm_ops.application_submission_claims_v1_missing_fixture
+                RENAME TO application_submission_claims_v1
+            """)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
