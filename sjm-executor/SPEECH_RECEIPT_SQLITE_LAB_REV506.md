@@ -38,7 +38,7 @@ python -m unittest -v test_speech_receipt_sqlite_lab.py
 python -m py_compile speech_receipt_sqlite_lab.py test_speech_receipt_sqlite_lab.py
 ```
 
-Nine new local tests passed:
+Ten new local tests passed:
 - atomic receipt + audit + state transition and exact readback;
 - identical retry idempotency without duplicate audit;
 - injected write error leaves receipt/audit/state unchanged;
@@ -48,5 +48,6 @@ Nine new local tests passed:
 - wrong UUID cannot reserve this fixture;
 - wrong URL cannot select its reservation;
 - changed reference after a successful write conflicts without overwriting.
+- receipt and audit rows reject UPDATE/DELETE after commit.
 
 The earlier approved simulated-send test was not rerun. These tests do not send an application and do not establish that YPAI received anything.
