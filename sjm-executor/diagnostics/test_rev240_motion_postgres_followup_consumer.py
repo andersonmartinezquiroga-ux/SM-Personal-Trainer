@@ -138,20 +138,23 @@ def recalculate_payload_digest(readback):
     return readback
 
 
+_UNSET = object()
+
+
 class MotionPostgresFollowupConsumerTests(unittest.TestCase):
     def setUp(self):
         self.readback = synthetic_writer_readback()
         self.message = synthetic_message(self.readback)
         self.adapter = FixtureMotionIdentityAdapter()
 
-    def consume(self, readback=None, message=None, adapter=None):
+    def consume(self, readback=_UNSET, message=_UNSET, adapter=_UNSET):
         return consume_motion_postgres_followup(
-            self.readback if readback is None else readback,
-            self.message if message is None else message,
-            self.adapter if adapter is None else adapter,
+            self.readback if readback is _UNSET else readback,
+            self.message if message is _UNSET else message,
+            self.adapter if adapter is _UNSET else adapter,
         )
 
-    def blocked(self, expected, *, readback=None, message=None, adapter=None):
+    def blocked(self, expected, *, readback=_UNSET, message=_UNSET, adapter=_UNSET):
         with self.assertRaisesRegex(FollowupBlocked, expected):
             self.consume(readback=readback, message=message, adapter=adapter)
 
