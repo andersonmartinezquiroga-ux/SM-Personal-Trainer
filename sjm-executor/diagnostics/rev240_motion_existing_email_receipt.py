@@ -196,7 +196,7 @@ class GmailConnectorIdentityAdapter:
             raise EmailReceiptBlocked("authenticated_gmail_profile_invalid")
         account_email = profile.get("email")
         if not isinstance(account_email, str) or not re.fullmatch(
-            r"[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+", account_email.strip()
+            r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", account_email.strip()
         ):
             raise EmailReceiptBlocked("authenticated_gmail_profile_email_missing")
         account_email = account_email.strip().lower()
