@@ -115,7 +115,7 @@ The isolated CI now starts a fresh PostgreSQL 17 service, creates synthetic role
 
 ## Read-only live gate snapshot
 
-A separate read-only count query against the exact production Speech case found:
+Read-only count queries against the exact production Speech case found:
 - current verified free-participation/no-upfront-fee proof: 1;
 - current conflicting or incomplete fee proofs: 0;
 - owner-review rows: 0;
@@ -123,7 +123,13 @@ A separate read-only count query against the exact production Speech case found:
 - fresh verified final-form preflights: 0;
 - fresh unconsumed case-specific consent approvals: 0.
 
-This is why the client adapter remains unconnected and why the live readiness result must not be described as approved. No applicant identity digest or raw personal fields were retrieved in this count query. The owner-review, authenticated final-form review, and two required consent records remain genuine blockers.
+The real read-only readiness core was also called with an all-zero synthetic digest (not an applicant digest). It returned: case valid=true, hold/pause=false, duplicate/claim=false, zero-cost=true, fresh-form=true, but eligibility=false and fresh-permissions=false; identity match, existing profile, role deduplication and privacy-only owner review were all false. Overall safe_to_submit=false. This call did not reserve anything.
+
+The active evidence row confirms Colombia and remote support, and a free path with no mandatory upfront fee. It leaves spanish_language_supported, existing_account_confirmed and existing_account_incomplete null; profile_published_verified and owner_login_verified are false. The six recorded Station 5 eligibility events all failed; the latest diagnostic was SPANISH_LANGUAGE_NOT_VERIFIED. The eligibility helper requires a passing Station 5 event after the evidence timestamp, so the current eligibility flag correctly remains false.
+
+The official [Conversational Speech Contributor listing](https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co) asks for native or near-native command of the speaker's language and says invitations depend on when YPAI needs that language; it does not explicitly confirm Spanish project availability. Do not convert the phrase "your own language" into a Spanish-availability proof.
+
+This is why the client adapter remains unconnected and why the live readiness result must not be described as approved. No applicant identity digest or raw personal fields were retrieved in these checks. The owner-review, authenticated final-form review, language eligibility and two required consent records remain genuine blockers.
 
 ## Verification scope
 
