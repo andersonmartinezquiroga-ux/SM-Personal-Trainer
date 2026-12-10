@@ -228,6 +228,51 @@ class OfficialReceiptPostgresTests(unittest.TestCase):
         self.assertTrue(replay["replayed"])
         self.assertEqual(counts(), (1, 1, 1))
 
+    def test_migration_reapply_preserves_preexisting_verified_employer_email_receipt(self):
+        received = datetime.now(timezone.utc) - timedelta(days=2)
+        with connect() as conn:
+            conn.execute(
+                """INSERT INTO sjm_ops.official_application_receipts_v1
+                   (application_url,case_key,role_label,receipt_origin,
+                    gmail_message_id,employer_reference,received_at)
+                   VALUES (%s,%s,%s,'verified_employer_email',%s,%s,%s)""",
+                (URL, CASE, "Motion and Gesture Performer Colombia",
+                 "synthetic-pre-migration-email-001",
+                 "synthetic employer email reference", received),
+            )
+
+        # Re-run the exact proposed migration over a table containing a legacy
+        # verified email receipt. This is a disposable CI database only.
+        with connect() as conn:
+            conn.execute(MIGRATION.read_text(encoding="utf-8"))
+
+        with connect() as conn:
+            row = conn.execute(
+                """SELECT receipt_origin,gmail_message_id,employer_reference,received_at
+                   FROM sjm_ops.official_application_receipts_v1
+                   WHERE case_key=%s AND application_url=%s""",
+                (CASE, URL),
+            ).fetchone()
+            self.assertEqual(row, (
+                "verified_employer_email",
+                "synthetic-pre-migration-email-001",
+                "synthetic employer email reference",
+                received,
+            ))
+            conn.execute(
+                """UPDATE sjm_ops.official_application_receipts_v1
+                   SET gmail_message_id='synthetic-pre-migration-email-updated'
+                   WHERE case_key=%s AND application_url=%s""",
+                (CASE, URL),
+            )
+            updated = conn.execute(
+                """SELECT gmail_message_id FROM sjm_ops.official_application_receipts_v1
+                   WHERE case_key=%s AND application_url=%s""",
+                (CASE, URL),
+            ).fetchone()[0]
+        self.assertEqual(updated, "synthetic-pre-migration-email-updated")
+        self.assertEqual(counts(), (1, 0, 0))
+
     def test_verified_employer_email_receipt_keeps_existing_mutability(self):
         with connect() as conn:
             conn.execute(
