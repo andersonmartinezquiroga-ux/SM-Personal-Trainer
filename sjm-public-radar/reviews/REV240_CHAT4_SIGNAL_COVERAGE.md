@@ -8,20 +8,20 @@
 ## Candidate changes
 
 The candidate modifies only the body of `sjm_ops.radar_mundial_filter_signals_v2(text,text,text)` already under review in PR #7. It broadens phrase recognition for:
-- country restrictions: based/located/resident requirements, right-to-work language, EU and selected destination-country constraints, Spanish resident restrictions;
-- English requirements: professional working proficiency, B2/C1/C2 references, written/spoken English, and bilingual requirements;
-- special consent: voice/audio/video recording consent, personal-data processing consent, biometric information, image/likeness releases and background-check consent;
-- professional profile: university/college degrees, diplomas, professional qualifications, personal-trainer/fitness-instructor qualifications, coaching/training experience expressed in words, and exercise-science credentials.
+- country restrictions: based/located/resident requirements, US-based-only listings, right-to-work language, EU and selected destination-country constraints, Spanish resident restrictions;
+- English requirements: professional working proficiency, proficiency/command wording, intermediate and upper-intermediate levels, B2/C1/C2 references, written/spoken English, and bilingual requirements;
+- special consent: voice/audio/video recording consent, personal-data processing consent, biometric information, participant releases, consent forms, image/likeness releases and background-check consent;
+- professional profile: university/college degrees, diplomas, professional qualifications, personal-trainer/fitness-instructor qualifications, certified-trainer wording, coaching/training experience expressed in words or possessive form, and exercise-science credentials.
 
 These are review signals only. No rule grants eligibility. Unknown location/language/consent/profile remains unconfirmed and requires human review.
 
 ## Verification — PostgreSQL 17.11
 
-GitHub Actions run [48622675091](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48622675091): **success**.
+GitHub Actions run [48623422539](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48623422539): **success**.
 
 Exact PASS notices:
 - 34 fee cases, 5 signal-contract checks, original Rev240 QA case, and 4 ACL checks.
-- 19 non-fee signal cases across country, language, consent and profile.
+- 27 non-fee signal cases across country, language, consent and profile.
 - Production triage tick and preparation sync route unknown requirements to human review; no eligibility confirmation, stage change, receipt, claim, or external submission.
 - Rollback restores the authoritative original filter and preserves restricted API-role ACLs.
 
