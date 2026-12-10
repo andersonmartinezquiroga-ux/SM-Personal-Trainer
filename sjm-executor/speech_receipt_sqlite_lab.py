@@ -71,8 +71,11 @@ def _row(cursor):
 class SpeechReceiptSQLiteLab:
     """Single-connection :memory: writer restricted to the common Speech fixture."""
 
-    SPEECH_CLAIM = "abfd1dce-8e76-4389-8e78-9c42d8582a6f"
-    SPEECH_CASE = "radar3:employment:ypai-conversational-speech-contributor-co-20261125"
+    SPEECH_FIXTURE_ID = "SJM-REV240-YPAI-SPEECH-001"
+    SPEECH_FIXTURE_SHA256 = "fbb1c2dc1dc837ebc500807111cd42652dd06d69b251af38fbf72471cc78a639"
+    # UUIDv5 generated only for this local reservation; the shared JSON fixture has no claim UUID.
+    SPEECH_CLAIM = "c4c1b396-2d9b-58ca-9215-31871995bec6"
+    SPEECH_CASE = "radar240:synthetic:ypai-speech:shared-001"
     SPEECH_URL = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
     SPEECH_ROLE = "Conversational Speech Contributor"
     RECEIPT_MARKER = "Application received"
@@ -97,6 +100,8 @@ class SpeechReceiptSQLiteLab:
     def _create_schema(self):
         self._db.executescript("""
         CREATE TABLE reservations (
+            fixture_id TEXT NOT NULL,
+            fixture_sha256 TEXT NOT NULL,
             claim_id TEXT NOT NULL,
             case_key TEXT NOT NULL,
             application_url TEXT NOT NULL,
@@ -108,6 +113,8 @@ class SpeechReceiptSQLiteLab:
             UNIQUE (claim_id, case_key, application_url)
         );
         CREATE TABLE official_receipts (
+            fixture_id TEXT NOT NULL,
+            fixture_sha256 TEXT NOT NULL,
             claim_id TEXT NOT NULL,
             case_key TEXT NOT NULL,
             application_url TEXT NOT NULL,
@@ -129,6 +136,8 @@ class SpeechReceiptSQLiteLab:
         );
         CREATE TABLE receipt_audit (
             audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fixture_id TEXT NOT NULL,
+            fixture_sha256 TEXT NOT NULL,
             claim_id TEXT NOT NULL,
             case_key TEXT NOT NULL,
             application_url TEXT NOT NULL,
@@ -154,20 +163,25 @@ class SpeechReceiptSQLiteLab:
         BEGIN SELECT RAISE(ABORT, 'receipt_audit_is_append_only'); END;
         """)
 
-    def _assert_fixture_identity(self, claim_id, case_key, application_url, role_label):
+    def _assert_fixture_identity(self, fixture_id, fixture_sha256, claim_id,
+                                  case_key, application_url, role_label):
         try:
             normalized = str(UUID(str(claim_id)))
         except (ValueError, TypeError, AttributeError):
             raise ReservationMismatch("claim_uuid_invalid") from None
-        if (normalized != claim_id or normalized != self.SPEECH_CLAIM
+        if (fixture_id != self.SPEECH_FIXTURE_ID
+                or fixture_sha256 != self.SPEECH_FIXTURE_SHA256
+                or normalized != claim_id or normalized != self.SPEECH_CLAIM
                 or case_key != self.SPEECH_CASE
                 or application_url != self.SPEECH_URL
                 or role_label != self.SPEECH_ROLE):
             raise ReservationMismatch("only_exact_synthetic_speech_fixture_allowed")
 
-    def reserve(self, *, claim_id, case_key, application_url, role_label, claimed_at):
+    def reserve(self, *, fixture_id, fixture_sha256, claim_id, case_key,
+                application_url, role_label, claimed_at):
         """Create or re-read the one exact reservation; never overwrite it."""
-        self._assert_fixture_identity(claim_id, case_key, application_url, role_label)
+        self._assert_fixture_identity(fixture_id, fixture_sha256, claim_id,
+                                      case_key, application_url, role_label)
         _utc(claimed_at, "claimed_at")
         self._db.execute("BEGIN IMMEDIATE")
         try:
@@ -181,8 +195,9 @@ class SpeechReceiptSQLiteLab:
                 if conflict:
                     raise ReservationMismatch("reservation_identity_conflict")
                 self._db.execute(
-                    "INSERT INTO reservations VALUES (?,?,?,?,?,'reserved')",
-                    (claim_id, case_key, application_url, role_label, claimed_at))
+                    "INSERT INTO reservations VALUES (?,?,?,?,?,?,?,'reserved')",
+                    (fixture_id, fixture_sha256, claim_id, case_key, application_url,
+                     role_label, claimed_at))
             elif (existing["role_label"], existing["claimed_at"]) != (role_label, claimed_at):
                 raise ReservationMismatch("reservation_replay_mismatch")
             result = _row(self._db.execute(
@@ -197,7 +212,8 @@ class SpeechReceiptSQLiteLab:
 
     def _validate_evidence(self, evidence, reservation):
         required = {
-            "claim_id", "case_key", "application_url", "role_label", "receipt_origin",
+            "fixture_id", "fixture_sha256", "claim_id", "case_key",
+            "application_url", "role_label", "receipt_origin",
             "attempt_started_at", "received_at", "portal_http_status", "outgoing_post_count",
             "receipt_marker", "receipt_text", "employer_reference", "receipt_text_sha256",
             "evidence_signature",
@@ -207,7 +223,8 @@ class SpeechReceiptSQLiteLab:
         unsigned = {key: value for key, value in evidence.items() if key != "evidence_signature"}
         if self._verify(unsigned, evidence.get("evidence_signature")) is not True:
             raise EvidenceRejected("evidence_signature_invalid")
-        for key in ("claim_id", "case_key", "application_url", "role_label"):
+        for key in ("fixture_id", "fixture_sha256", "claim_id", "case_key",
+                    "application_url", "role_label"):
             if evidence.get(key) != reservation.get(key):
                 raise EvidenceRejected("evidence_reservation_mismatch_" + key)
         if evidence.get("receipt_origin") != self.ORIGIN:
@@ -280,8 +297,9 @@ class SpeechReceiptSQLiteLab:
                 raise ReceiptConflict("reservation_not_in_reserved_state")
 
             self._db.execute(
-                """INSERT INTO official_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (claim_id, case_key, application_url, reservation["role_label"], self.ORIGIN,
+                """INSERT INTO official_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (unsigned["fixture_id"], unsigned["fixture_sha256"],
+                 claim_id, case_key, application_url, reservation["role_label"], self.ORIGIN,
                  unsigned["employer_reference"], unsigned["attempt_started_at"], unsigned["received_at"],
                  unsigned["portal_http_status"], unsigned["outgoing_post_count"],
                  unsigned["receipt_marker"], text_digest, evidence_sha, payload_sha))
@@ -289,10 +307,12 @@ class SpeechReceiptSQLiteLab:
             recorded_at = datetime.now(timezone.utc).isoformat()
             self._db.execute(
                 """INSERT INTO receipt_audit
-                   (claim_id,case_key,application_url,event,payload_sha256,evidence_sha256,recorded_at)
-                   VALUES (?,?,?,?,?,?,?)""",
-                (claim_id, case_key, application_url, "official_receipt_recorded",
-                 payload_sha, evidence_sha, recorded_at))
+                   (fixture_id,fixture_sha256,claim_id,case_key,application_url,event,
+                    payload_sha256,evidence_sha256,recorded_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (unsigned["fixture_id"], unsigned["fixture_sha256"], claim_id, case_key,
+                 application_url, "official_receipt_recorded", payload_sha,
+                 evidence_sha, recorded_at))
             updated = self._db.execute(
                 """UPDATE reservations SET state='receipt_verified'
                    WHERE claim_id=? AND case_key=? AND application_url=? AND state='reserved'""",
@@ -322,6 +342,8 @@ class SpeechReceiptSQLiteLab:
     def _assert_readback(self, receipt, audit, reservation, unsigned,
                          text_digest, evidence_sha, payload_sha):
         exact = {
+            "fixture_id": unsigned["fixture_id"],
+            "fixture_sha256": unsigned["fixture_sha256"],
             "claim_id": unsigned["claim_id"], "case_key": unsigned["case_key"],
             "application_url": unsigned["application_url"], "role_label": unsigned["role_label"],
             "receipt_origin": unsigned["receipt_origin"],
@@ -336,7 +358,9 @@ class SpeechReceiptSQLiteLab:
         }
         if any(receipt.get(key) != value for key, value in exact.items()):
             raise ReceiptConflict("receipt_readback_mismatch")
-        if (audit.get("claim_id") != unsigned["claim_id"]
+        if (audit.get("fixture_id") != unsigned["fixture_id"]
+                or audit.get("fixture_sha256") != unsigned["fixture_sha256"]
+                or audit.get("claim_id") != unsigned["claim_id"]
                 or audit.get("case_key") != unsigned["case_key"]
                 or audit.get("application_url") != unsigned["application_url"]
                 or audit.get("event") != "official_receipt_recorded"
