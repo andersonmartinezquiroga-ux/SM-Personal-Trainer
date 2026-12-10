@@ -14,6 +14,8 @@ DECLARE
   v_gate text;
   v_dispatch text;
   v_authorizes boolean;
+  v_browser_job_id bigint;
+  v_original_browser_summary jsonb;
   v_fn text;
 BEGIN
   BEGIN
@@ -47,6 +49,13 @@ signals AS (
         AND j.response_summary->>'submitted'='false'
         AND j.response_summary->>'challenge_detected'='false'
         AND j.response_summary->>'application_form_visible'='true'
+        AND j.response_summary->>'automatic_submission_enabled'='false'
+        AND j.response_summary->'full_form_readiness'->>'metadata_complete'='true'
+        AND j.response_summary->'full_form_readiness'->>'full_form_verified'='true'
+        AND (j.response_summary->'full_form_readiness'->>'missing_required_count') ~ '^[0-9]+$'
+        AND (j.response_summary->'full_form_readiness'->>'missing_required_count')::integer=0
+        AND (j.response_summary->'full_form_readiness'->>'unidentified_required_count') ~ '^[0-9]+$'
+        AND (j.response_summary->'full_form_readiness'->>'unidentified_required_count')::integer=0
     ) AS form_current,
     EXISTS (
       SELECT 1 FROM sjm_ops.radar_mundial_api_form_evidence_v1 a
@@ -54,8 +63,20 @@ signals AS (
         AND a.state='captured' AND a.http_status=200
         AND a.observed_at BETWEEN now()-interval '24 hours' AND now()
         AND a.evidence_digest IS NOT NULL AND a.evidence_digest<>''
+        AND a.api_url ~ '^https://'
+        AND a.returned_url ~ '^https://'
+        AND regexp_replace(a.returned_url,'^https?://[^/]+','') =
+            regexp_replace(b.source_url,'^https?://[^/]+','')
+        AND a.job_id = substring(b.source_url from '/jobs/([0-9]+)')
         AND jsonb_typeof(a.public_schema)='object'
         AND jsonb_typeof(a.public_schema->'questions')='array'
+        AND a.question_count > 0
+        AND a.question_count = jsonb_array_length(a.public_schema->'questions')
+        AND a.required_count IS NOT NULL
+        AND a.required_count = (
+          SELECT count(*) FROM jsonb_array_elements(a.public_schema->'questions') q(item)
+          WHERE q.item->>'required'='true'
+        )
         AND NOT EXISTS (
           SELECT 1 FROM jsonb_array_elements(a.public_schema->'questions') q(item)
           WHERE q.item->'fields' IS NOT NULL
@@ -344,27 +365,52 @@ BEGIN
  RETURN jsonb_build_object('status','ok','updated_actions',n,'triage_handoffs',f,'portal_handoffs',w,'stale_evidence_marked',x,'external_submissions',0,'stage_changes',0);
 END $function$$function_ddl$;
 
-    SELECT c.evidence,c.due_at,p.stage,h.form_for_preparation,h.case_approval
-      INTO v_original_evidence,v_original_due,v_stage,v_form_for_preparation,v_case_approval
+    SELECT c.evidence,c.due_at,p.stage,h.form_for_preparation,h.case_approval,
+           r.browser_job_id,j.response_summary
+      INTO v_original_evidence,v_original_due,v_stage,v_form_for_preparation,v_case_approval,
+           v_browser_job_id,v_original_browser_summary
     FROM sjm_ops.cases c
     JOIN sjm_ops.application_pipeline p ON p.case_key=c.case_key AND p.official_url=c.source_url
     JOIN sjm_ops.radar_mundial_submission_handoff_v1 h ON h.case_key=c.case_key AND h.official_url=c.source_url
+    JOIN sjm_ops.radar_mundial_public_requirements_v1 r ON r.case_key=c.case_key AND r.official_url=c.source_url
+    JOIN sjm_ops.browser_jobs j ON j.id=r.browser_job_id
     WHERE c.case_key=v_case;
     IF NOT FOUND THEN RAISE EXCEPTION 'positive_fixture_missing'; END IF;
 
+    -- The real browser evidence currently shows an incomplete form: fail closed.
     SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
-    IF v_gate IS DISTINCT FROM 'SOURCE_READY_FOR_FILTER_ONLY' THEN RAISE EXCEPTION 'current_source_not_filter_ready: %',v_gate; END IF;
-    IF NOT EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'current_source_not_prepared'; END IF;
-    IF NOT EXISTS (
-      SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1
-      WHERE case_key=v_case
-        AND document_draft_ready IS FALSE
-        AND document_draft_authorizes_submission IS FALSE
-        AND full_form_verified IS FALSE
-        AND authorized_to_submit IS FALSE
-    ) THEN RAISE EXCEPTION 'latest_document_packet_must_not_authorize_submission'; END IF;
+    IF v_gate IS DISTINCT FROM 'PUBLIC_FORM_REQUIREMENTS_MISSING_OR_STALE' THEN RAISE EXCEPTION 'incomplete_live_form_not_blocked: %',v_gate; END IF;
+    IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'incomplete_live_form_entered_preparation'; END IF;
     SELECT dispatch,authorizes_submission INTO v_dispatch,v_authorizes FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
-    IF v_dispatch IS DISTINCT FROM 'REVIEW_COLLECTED_REQUIREMENTS' OR v_authorizes IS DISTINCT FROM false THEN RAISE EXCEPTION 'current_source_not_filter_only: %, %',v_dispatch,v_authorizes; END IF;
+    IF v_dispatch IS DISTINCT FROM 'VERIFY_PUBLIC_FORM_REQUIREMENTS' OR v_authorizes IS DISTINCT FROM false THEN RAISE EXCEPTION 'incomplete_live_form_dispatch_wrong: %, %',v_dispatch,v_authorizes; END IF;
+
+    -- Synthetic positive path only: simulate a separately verified complete form, then roll it back.
+    BEGIN
+      UPDATE sjm_ops.browser_jobs
+      SET response_summary=jsonb_set(
+        coalesce(response_summary,'{}'::jsonb),
+        '{full_form_readiness}',
+        jsonb_build_object('metadata_complete',true,'full_form_verified',true,
+                           'missing_required_count',0,'unidentified_required_count',0),
+        true
+      )
+      WHERE id=v_browser_job_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'synthetic_browser_fixture_missing'; END IF;
+      SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
+      IF v_gate IS DISTINCT FROM 'SOURCE_READY_FOR_FILTER_ONLY' THEN RAISE EXCEPTION 'synthetic_verified_form_not_ready: %',v_gate; END IF;
+      IF NOT EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'synthetic_verified_form_not_prepared'; END IF;
+      SELECT dispatch,authorizes_submission INTO v_dispatch,v_authorizes FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
+      IF v_dispatch IS DISTINCT FROM 'REVIEW_COLLECTED_REQUIREMENTS' OR v_authorizes IS DISTINCT FROM false THEN RAISE EXCEPTION 'synthetic_form_not_filter_only: %, %',v_dispatch,v_authorizes; END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1
+        WHERE case_key=v_case
+          AND document_draft_ready IS FALSE
+          AND document_draft_authorizes_submission IS FALSE
+          AND authorized_to_submit IS FALSE
+      ) THEN RAISE EXCEPTION 'synthetic_document_packet_authorized_submission'; END IF;
+      RAISE SQLSTATE 'ZX004';
+    EXCEPTION WHEN SQLSTATE 'ZX004' THEN NULL;
+    END;
     IF v_stage IS DISTINCT FROM 'needs_eligibility' OR v_form_for_preparation IS DISTINCT FROM false OR v_case_approval IS DISTINCT FROM false THEN RAISE EXCEPTION 'stage_or_approval_changed'; END IF;
     IF EXISTS (SELECT 1 FROM sjm_ops.official_application_receipts_v1 r WHERE r.case_key=v_case OR r.application_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case))
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1 r WHERE r.case_key=v_case OR r.application_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case)) THEN RAISE EXCEPTION 'receipt_or_claim_exists'; END IF;
@@ -394,7 +440,8 @@ END $function$$function_ddl$;
     END;
 
     IF NOT EXISTS (SELECT 1 FROM sjm_ops.cases c WHERE c.case_key=v_case AND c.due_at IS NOT DISTINCT FROM v_original_due AND c.evidence IS NOT DISTINCT FROM v_original_evidence) THEN RAISE EXCEPTION 'fixture_not_restored'; END IF;
-    IF NOT EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'positive_packet_not_restored'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM sjm_ops.browser_jobs j WHERE j.id=v_browser_job_id AND j.response_summary IS NOT DISTINCT FROM v_original_browser_summary) THEN RAISE EXCEPTION 'browser_fixture_not_restored'; END IF;
+    IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'incomplete_live_form_remained_prepared'; END IF;
 
     v_fn:=pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure);
     IF strpos(v_fn,'''external_submissions'',0')=0 OR strpos(v_fn,'''stage_changes'',0')=0
