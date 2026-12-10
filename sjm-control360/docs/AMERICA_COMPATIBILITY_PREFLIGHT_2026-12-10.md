@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Validated code commit:** `914942fd4463476242b5b67ffaf3e9293a1874e1`  
+**Validated code commit:** `960c2b588ad70b45555e591f0043fe3b9df16f40`  
 **Candidate migration SHA-256:** `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`  
 **Disposition:** live catalog and runtime context inspected read-only; PostgreSQL 17 rehearsal passed; **not deployed / not approved for production application**.
 
@@ -77,12 +77,13 @@ The helper selects the newest event first. A later pause, revocation, invalid ev
 
 ## PostgreSQL 17 rehearsal
 
-- CI run: [48624649673](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
-- Result: **38 assertions passed; 0 failed**.
+- CI run: [48625723157](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624649673)
+- Result: **42 assertions passed; 0 failed**.
 - CI engine: PostgreSQL 17.12; live snapshot: PostgreSQL 17.11.
 - Candidate SHA-256: `df03dd8f6b60b2080adc62793f936ddc1ec222f4ff6ef4271e76074cb5761130`.
 - Rollback SHA-256: `6d98d1831ca0a7fe225d202777c26c439682aef1265ed9c735b32607b84a0256`.
-- Artifact: `america-compatibility-preflight` (ID `16444157178`).
+- Read-only post-application verification SQL SHA-256: `ddedf77ce82b2cf26350821b0f26dba29b4b8fa0cbf8337d22c1686c23a9aab1`.
+- Artifact: `america-compatibility-preflight` (ID `16444124419`).
 - The disposable database and all synthetic roles were dropped.
 
 The fixture uses the captured live definitions of both selectors and the claim-gate function, with the actual signatures, owner/ACL/security modes and relevant column types. It also models the actual `postgres` cron caller and the `service_role`/authenticated access boundaries.
@@ -97,6 +98,7 @@ Verified:
 - The Cierre path still calls the live `(text,text,smallint) RETURNS text` claim gate.
 - A later pause blocks America without falling back.
 - A PUBLIC-callable INVOKER selector makes the migration abort before creating candidate objects.
+- The read-only post-application verification SQL executes successfully and confirms the expected empty assignment log, RLS/ACL state, closed America routes and available Cierre routes.
 - The actual operator rollback SQL restores the captured selector source logic, owner, ACL and SECURITY mode; removes the private helper; retains the append-only assignment table and guard; preserves existing events; and appends a final PAUSED event.
 - After rollback, America remains closed and Cierre remains available.
 

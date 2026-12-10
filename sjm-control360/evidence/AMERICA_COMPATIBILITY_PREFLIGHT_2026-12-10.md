@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10  
 **Branch:** `control360/america-relay-assignment-isolated-20261210`  
-**Validated code commit:** `914942fd4463476242b5b67ffaf3e9293a1874e1`  
+**Validated code commit:** `960c2b588ad70b45555e591f0043fe3b9df16f40`  
 **Candidate migration SHA-256:** `b48a1ee8d7ce486b593b96acc225dd922195df404bd2ac6885d6a4c1291976f4`
 
 ## Live snapshot
@@ -47,7 +47,7 @@ The security advisor reports 14 public SECURITY DEFINER RPCs executable by `auth
 
 ## Operator rollback and production runbook
 
-The exact rollback SQL is `sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql`. It was executed in the disposable PostgreSQL 17 rehearsal. It intentionally preserves audit history instead of dropping the new event table, and it appends a PAUSED event to prevent a later re-application from reusing an old ACTIVE event.
+The read-only post-application query is `sjm-control360/sql/diagnostics/20261210_america_post_apply_verify.sql`; it was executed inside a read-only transaction in CI. The exact rollback SQL is `sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql`. It was executed in the disposable PostgreSQL 17 rehearsal. It intentionally preserves audit history instead of dropping the new event table, and it appends a PAUSED event to prevent a later re-application from reusing an old ACTIVE event.
 
 The production preflight, application gates, post-application checks and rollback stop conditions are documented in `sjm-control360/docs/AMERICA_PRODUCTION_RUNBOOK_2026-12-10.md`.
 
