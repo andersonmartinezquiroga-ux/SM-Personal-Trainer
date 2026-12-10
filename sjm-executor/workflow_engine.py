@@ -218,6 +218,9 @@ def _prepare_workflow_from_public(url, fields, public):
     required_scopes = summary.get("required_approval_scopes") or []
     if not isinstance(required_scopes, list):
         required_scopes = []
+    # The shared YPAI Speech fixture opts into a strict required-field gate;
+    # other existing workflows retain their previously tested stage semantics.
+    strict_required_block = public.get("block_required_fields_before_authorization") is True
     # Never confuse a typed value with a submitted/persisted application.
     if public.get("source_access_blocked"):
         stage = "source_access_blocked"
@@ -229,23 +232,22 @@ def _prepare_workflow_from_public(url, fields, public):
         stage = "interactive_form_or_login_required"
     elif partial_wizard:
         stage = "interactive_form_or_login_required"
-    elif not metadata_complete and (public.get("consent_or_captcha_present") or required_scopes):
-        stage = "owner_authorization_required"
-    elif not metadata_complete:
-        stage = "incomplete_form_metadata"
-    elif fields and (pending_required or unresolved_missing or (
-            len(filled) != len(fields)
-            and not (optional_missing and (public.get("consent_or_captcha_present") or required_scopes)))):
-        stage = "draft_partial_not_submitted"
-    elif pending_required:
-        # Required fields block the handoff to legal/owner authorization.
-        stage = "required_fields_unfilled"
     elif public.get("consent_or_captcha_present") or required_scopes:
         stage = "owner_authorization_required"
+    elif fields and (pending_required or not metadata_complete or unresolved_missing or len(filled) != len(fields)):
+        stage = "draft_partial_not_submitted"
     elif fields:
         stage = "draft_filled_not_submitted"
+    elif not metadata_complete:
+        stage = "incomplete_form_metadata"
+    elif pending_required:
+        stage = "required_fields_unfilled"
     else:
         stage = "form_ready_for_owner_review"
+    if strict_required_block and pending_required and metadata_complete:
+        # For this shared fixture, required values must be present before the
+        # owner-authorization gate can be reached; consent itself stays untouched.
+        stage = "draft_partial_not_submitted" if fields else "required_fields_unfilled"
 
     public["workflow_schema"] = "sjm-own-executor-workflow-v1"
     public["workflow_stage"] = stage
@@ -256,7 +258,7 @@ def _prepare_workflow_from_public(url, fields, public):
         {"step": "fill", "status": ("draft_verified_offline" if fields and not missing else
             "draft_partial_not_submitted" if fields else "not_requested_or_unavailable"),
          "field_names": filled, "missing_field_names": missing},
-        {"step": "authorization", "status": ("blocked_by_required_fields" if pending_required else "owner_review_required"),
+        {"step": "authorization", "status": ("blocked_by_required_fields" if strict_required_block and pending_required else "owner_review_required"),
          "scopes": required_scopes},
         {"step": "submit", "status": "not_executed"},
         {"step": "receipt", "status": "not_available"}
@@ -271,7 +273,8 @@ def _prepare_workflow_from_public(url, fields, public):
         # a separate owner authorization will be necessary later.
         else "resolve_remaining_required_fields" if fields and (pending_required or unresolved_missing)
         else "inspect_complete_form_metadata" if not metadata_complete
-        else "resolve_remaining_required_fields" if pending_required
+        else "resolve_remaining_required_fields" if strict_required_block and pending_required
+        else "prepare_required_fields_for_owner_review" if pending_required
         else "review_terms_and_authorize_specific_case" if stage == "owner_authorization_required"
         else "review_optional_fields_before_submission" if optional_missing
         else "review_form_and_authorize_submission"
@@ -340,6 +343,7 @@ def prepare_ypai_speech_shared_fixture(fixture_id, case_key, application_url):
         "required_file_upload": False,
         "filled_field_names": [],
         "draft_offline": False,
+        "block_required_fields_before_authorization": True,
     }
     result = _prepare_workflow_from_public(application_url, {}, public)
     result["shared_fixture"] = {
@@ -355,5 +359,7 @@ def prepare_ypai_speech_shared_fixture(fixture_id, case_key, application_url):
         "attempted": False,
         "status": "blocked_required_fields" if result["full_form_readiness"]["required_field_names_missing"] else "not_attempted",
         "gate_invoked": False,
+        "consent_touched": False,
+        "submit_clicked": False,
     }
     return result
