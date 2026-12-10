@@ -125,6 +125,14 @@ class ClaimNoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
+class MotionSubmissionGuardRejected(ValueError):
+    """A fresh preflight or the durable one-time claim blocked the final click."""
+
+    def __init__(self, stage, reason):
+        self.stage = stage
+        self.reason = reason
+        super().__init__(reason)
+
 def reserve_motion_once():
     """Consume the unique database reservation before the only possible click.
     A lost response is terminal for automatic retry; the DB might have reserved it."""
@@ -200,6 +208,26 @@ def motion_readiness_before_browser(name, email):
             or result.get("identity_digest_matches_reviewed_applicant") is not True):
         raise ValueError("owner_reviewed_exact_final_form_preflight_required")
     return True
+
+
+def authorize_and_click_motion_once(name, email, click_once):
+    """Recheck owner authorization, consume one durable claim, then click once.
+
+    The readiness check is read-only. The claim bridge re-runs the database
+    submission gate (including zero-cost evidence, fresh case-specific consent,
+    and receipt/claim deduplication) immediately before the only possible click.
+    A denial or uncertain claim is terminal: the click is never reached.
+    """
+    try:
+        motion_readiness_before_browser(name, email)
+    except ValueError as exc:
+        raise MotionSubmissionGuardRejected("readiness", str(exc)) from None
+    try:
+        claim_id = reserve_motion_once()
+    except ValueError as exc:
+        raise MotionSubmissionGuardRejected("claim", str(exc)) from None
+    click_once()
+    return claim_id
 
 
 def visible_role_receipt(page, opening):
@@ -440,21 +468,24 @@ def apply_ypai_role(role_slug, case_key, name, email, country,
             # checks the exact authenticated preflight and reserves this case once.
             # The owner review expires quickly. Revalidate the exact applicant
             # after browser preparation, before consuming the durable claim.
+            # Couple the last authorization recheck, one-time DB claim and click.
+            # No browser submit is reachable when either gate rejects or is uncertain.
+            def click_once():
+                out["attempted_submit"] = True
+                buttons.first.click(timeout=10000, no_wait_after=True)
+
             try:
-                motion_readiness_before_browser(name, email)
-            except ValueError:
-                out["status"]="blocked_owner_review_changed_during_preparation"
-                out["automatic_retry_allowed"]=False
+                out["submission_claim_id"] = authorize_and_click_motion_once(
+                    name, email, click_once
+                )
+            except MotionSubmissionGuardRejected as exc:
+                out["status"] = (
+                    "blocked_owner_review_changed_during_preparation"
+                    if exc.stage == "readiness"
+                    else "blocked_durable_claim_denied_or_uncertain"
+                )
+                out["automatic_retry_allowed"] = False
                 return out
-            try:
-                out["submission_claim_id"]=reserve_motion_once()
-            except ValueError:
-                out["status"]="blocked_durable_claim_denied_or_uncertain"
-                out["automatic_retry_allowed"]=False
-                return out
-            # Exactly one click. Never retry automatically after ambiguity.
-            out["attempted_submit"] = True
-            buttons.first.click(timeout=10000, no_wait_after=True)
             try:
                 page.wait_for_timeout(5000)
                 if (len(posts) == 1 and len(post_statuses) == 1

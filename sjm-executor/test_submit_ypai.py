@@ -1,7 +1,10 @@
 """Unit tests for role-specific YPAI safety gates; NEVER contacts YPAI."""
 import unittest
+from unittest.mock import Mock, patch
+
 from submit_ypai import (
-    clean_person, validate_role_request, role_url, YPAI_URL, ROLE_CONFIG
+    clean_person, validate_role_request, role_url, YPAI_URL, ROLE_CONFIG,
+    MotionSubmissionGuardRejected, authorize_and_click_motion_once,
 )
 
 class YpaiGateTests(unittest.TestCase):
@@ -64,6 +67,83 @@ class YpaiGateTests(unittest.TestCase):
     def test_empty_email_rejected(self):
         with self.assertRaises(ValueError):
             clean_person("Test Person", "", "Colombia", True, True)
+
+class YpaiFinalExecutorGuardTests(unittest.TestCase):
+    def test_final_guard_orders_fresh_readiness_claim_then_click(self):
+        events = []
+
+        def readiness(name, email):
+            events.append("fresh_authorization")
+
+        def reserve():
+            events.append("durable_claim")
+            return "00000000-0000-4000-8000-000000000001"
+
+        def click():
+            events.append("single_click")
+
+        with patch("submit_ypai.motion_readiness_before_browser", side_effect=readiness), \
+             patch("submit_ypai.reserve_motion_once", side_effect=reserve):
+            claim_id = authorize_and_click_motion_once(
+                "Example Person", "example@example.invalid", click
+            )
+
+        self.assertEqual(claim_id, "00000000-0000-4000-8000-000000000001")
+        self.assertEqual(events, ["fresh_authorization", "durable_claim", "single_click"])
+
+    def test_missing_case_specific_authorization_blocks_before_claim_and_click(self):
+        click = Mock()
+        with patch(
+            "submit_ypai.motion_readiness_before_browser",
+            side_effect=ValueError("owner_reviewed_exact_final_form_preflight_required"),
+        ), patch("submit_ypai.reserve_motion_once") as reserve:
+            with self.assertRaises(MotionSubmissionGuardRejected) as caught:
+                authorize_and_click_motion_once(
+                    "Example Person", "example@example.invalid", click
+                )
+
+        self.assertEqual(caught.exception.stage, "readiness")
+        reserve.assert_not_called()
+        click.assert_not_called()
+
+    def test_zero_cost_gate_denial_blocks_click(self):
+        click = Mock()
+        with patch("submit_ypai.motion_readiness_before_browser"), patch(
+            "submit_ypai.reserve_motion_once",
+            side_effect=ValueError("claim_denied_or_uncertain_no_retry"),
+        ) as reserve:
+            with self.assertRaises(MotionSubmissionGuardRejected) as caught:
+                authorize_and_click_motion_once(
+                    "Example Person", "example@example.invalid", click
+                )
+
+        self.assertEqual(caught.exception.stage, "claim")
+        reserve.assert_called_once_with()
+        click.assert_not_called()
+
+    def test_existing_claim_rejects_second_attempt_without_retry_click(self):
+        click = Mock()
+        reserve = Mock(side_effect=[
+            "00000000-0000-4000-8000-000000000001",
+            ValueError("claim_denied_or_uncertain_no_retry"),
+        ])
+        with patch("submit_ypai.motion_readiness_before_browser") as readiness, patch(
+            "submit_ypai.reserve_motion_once", reserve
+        ):
+            first_claim = authorize_and_click_motion_once(
+                "Example Person", "example@example.invalid", click
+            )
+            with self.assertRaises(MotionSubmissionGuardRejected) as caught:
+                authorize_and_click_motion_once(
+                    "Example Person", "example@example.invalid", click
+                )
+
+        self.assertEqual(first_claim, "00000000-0000-4000-8000-000000000001")
+        self.assertEqual(caught.exception.stage, "claim")
+        self.assertEqual(readiness.call_count, 2)
+        self.assertEqual(reserve.call_count, 2)
+        click.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()
