@@ -58,6 +58,15 @@ fee_clauses AS (
         'i'
     ) AS parts(clause_text)
 ),
+language_clauses AS (
+    SELECT btrim(parts.clause_text) AS clause_text
+    FROM evidence e
+    CROSS JOIN LATERAL regexp_split_to_table(
+        e.description,
+        '[.!?;]+|[[:space:]]+(?:but|however|although|pero|sin embargo|aunque|excepto|salvo|and|or|nor|y|o|ni|while|whereas)[[:space:]]+',
+        'i'
+    ) AS parts(clause_text)
+),
 signals AS (
     SELECT
         CASE
@@ -73,7 +82,12 @@ signals AS (
             ELSE 'other_or_unspecified'
         END AS country,
         CASE
-            WHEN description ~* '(fluent in english|english fluency|advanced english|native english|english proficiency.{0,25}(a1|a2|b1|b2|c1|c2)|(?:a1|a2|b1|b2|c1|c2)[[:space:]]+(?:level[[:space:]]+)?english|english.{0,25}(?:a1|a2|b1|b2|c1|c2)|professional (?:working )?proficiency in english|excellent (?:written and spoken|written|verbal) english|strong (?:written and verbal )?english|written and spoken english|english language skills|english-speaking|bilingual.{0,20}english|proficient in english|proficiency in english|strong command of english|excellent command of english|upper-intermediate english|intermediate english|business fluent english|full professional proficiency in english|working language (?:is|will be) english|english is the working language|english communication skills|communication.{0,40}in english|communicat(?:e|ion|ing).{0,50}in english|inglés avanzado|inglés fluido|inglés intermedio|english (is )?required)'
+            WHEN EXISTS (
+                SELECT 1
+                FROM language_clauses l
+                WHERE l.clause_text ~* '(fluent in english|english fluency|advanced english|native english|english proficiency.{0,25}(a1|a2|b1|b2|c1|c2)|(?:a1|a2|b1|b2|c1|c2)[[:space:]]+(?:level[[:space:]]+)?english|english.{0,25}(?:a1|a2|b1|b2|c1|c2)|professional (?:working )?proficiency in english|excellent (?:written and spoken|written|verbal) english|strong (?:written and verbal )?english|written and spoken english|english language skills|english-speaking|bilingual.{0,20}english|proficient in english|proficiency in english|strong command of english|excellent command of english|upper-intermediate english|intermediate english|business fluent english|full professional proficiency in english|working language (?:is|will be) english|english is the working language|english communication skills|communication.{0,40}in english|communicat(?:e|ion|ing).{0,50}in english|inglés avanzado|inglés fluido|inglés intermedio|english (is )?required)'
+                  AND l.clause_text !~* '(optional|a plus|plus|preferred|not required|not mandatory|not essential|not necessary|nice to have|desirable|bonus|no english required|no english needed|english (is )?not required|english (is )?not mandatory|english not needed)'
+            )
                 THEN 'english_requirement_mentioned'
             WHEN (title || ' ' || description) ~* '(spanish|español|castellano)'
                 THEN 'spanish_role_mentioned_work_language_unconfirmed'
