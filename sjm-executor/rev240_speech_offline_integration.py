@@ -1,8 +1,10 @@
 """One test-only interface joining the pinned REV240 Speech components.
 
 Offline integration only. It does not authorize the owner, touch consent, submit,
-contact YPAI, or persist outside SQLite :memory:. The synthetic portal evidence
-builder is reused unchanged from Chat 10's pinned test module.
+or contact YPAI. The first integration uses SQLite :memory:; the separate
+process-restart regression uses a temporary file-backed SQLite database that is
+deleted after both processes finish. The synthetic portal evidence builder is
+reused unchanged from Chat 10's pinned test module.
 """
 import hashlib
 import json
