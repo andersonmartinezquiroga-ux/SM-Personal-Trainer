@@ -334,6 +334,9 @@ class Chat5FullIntegrationPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.conn = psycopg.connect(DATABASE_URL, autocommit=True)
+        # The earlier preflight suite uses the same disposable database.
+        # Reset only its synthetic schema before loading the full integration fixture.
+        cls.conn.execute("DROP SCHEMA IF EXISTS sjm_ops CASCADE")
         cls.conn.execute(FIXTURE_DDL, prepare=False)
         cls.seed_fixture()
         regression_path = (
