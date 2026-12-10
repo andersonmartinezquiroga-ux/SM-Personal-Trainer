@@ -7,7 +7,8 @@ from radar_submission_guard import SingleAttempt
 def prepare_reserved_attempt(*, endpoint, opening, form_verified, adapter_verified,
                              preexisting_receipt, revalidate, reserve):
     if (form_verified is not True or adapter_verified is not True
-            or preexisting_receipt is not False):
+            or preexisting_receipt is not False
+            or endpoint != 'https://freelancer.ypai.ai/api/jobs/apply'):
         raise ValueError("form_adapter_or_receipt_gate_denied")
     if revalidate() is not True:
         raise ValueError("owner_review_not_verified")
