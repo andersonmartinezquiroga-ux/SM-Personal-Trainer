@@ -178,6 +178,14 @@ class CompatibilityPreflightTests(unittest.TestCase):
                 ("official_application_receipts_v1", "recorded_at"): (True, True),
                 ("official_application_receipt_evidence_v1", "recorded_at"): (True, True),
             }, "site receipt requires nullable Gmail ID and automatic timestamps on both tables")
+            claim_timestamp = conn.execute("""
+                SELECT attnotnull
+                FROM pg_catalog.pg_attribute
+                WHERE attrelid='sjm_ops.application_submission_claims_v1'::regclass
+                  AND attname='claimed_at' AND attnum>0 AND NOT attisdropped
+            """).fetchone()
+            self.assertEqual(claim_timestamp, (True,),
+                             "claim timestamp must be NOT NULL for reservation ordering")
 
             index_rows = conn.execute("""
                 SELECT idx.relname, i.indisunique, i.indisvalid,
