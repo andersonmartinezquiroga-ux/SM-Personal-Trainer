@@ -7,6 +7,7 @@ on:
     paths:
       - sjm-public-radar/migrations/20261210_rev240_chat5_validity_requirements.sql
       - sjm-public-radar/test_rev240_chat5_preflight_postgres.py
+      - sjm-public-radar/test_rev240_chat5_full_integration_postgres.py
       - .github/workflows/rev240-chat5-validity-postgres.yml
 
 permissions:
@@ -43,6 +44,6 @@ jobs:
       - name: Compile and run synthetic source-preflight tests
         run: |
           set -euo pipefail
-          python -m py_compile sjm-public-radar/test_rev240_chat5_preflight_postgres.py
+          python -m py_compile sjm-public-radar/test_rev240_chat5_preflight_postgres.py sjm-public-radar/test_rev240_chat5_full_integration_postgres.py
           cd sjm-public-radar
-          python -m unittest -v test_rev240_chat5_preflight_postgres
+          python -m unittest -v test_rev240_chat5_preflight_postgres test_rev240_chat5_full_integration_postgres
