@@ -168,6 +168,8 @@ def prepare_workflow(url, requested_fields=None):
         stage = "source_access_blocked"
     elif public.get("challenge_detected"):
         stage = "human_challenge_required"
+    elif public.get("personal_access_required") or summary.get("preflight_state") == "personal_access_required":
+        stage = "personal_access_required"
     elif not public.get("application_form_visible"):
         stage = "interactive_form_or_login_required"
     elif partial_wizard:
@@ -205,7 +207,7 @@ def prepare_workflow(url, requested_fields=None):
         "skip_blocked_source_and_continue" if stage == "source_access_blocked"
         else "inspect_remaining_wizard_steps" if partial_wizard and stage == "interactive_form_or_login_required"
         else "owner_login_or_challenge" if stage in (
-            "human_challenge_required", "interactive_form_or_login_required")
+            "human_challenge_required", "interactive_form_or_login_required", "personal_access_required")
         # Consent review is never the NEXT action while a required or
         # incomplete form is still unresolved. Stage can still record that
         # a separate owner authorization will be necessary later.
