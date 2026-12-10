@@ -240,70 +240,83 @@ def create_fixture():
     conn.execute("""
         CREATE FUNCTION sjm_ops.radar_mundial_operational_batch_v2(p_route text)
         RETURNS TABLE(
-            order_id bigint, radar_id integer, mission text, tarea text,
-            route text, last_advance_at timestamptz, last_reference text,
-            last_hint text, closure_candidates jsonb
+            order_id bigint,
+            radar_id integer,
+            mission text,
+            tarea text,
+            route text,
+            last_advance_at timestamp with time zone,
+            last_reference text,
+            last_hint text,
+            closure_candidates jsonb
         )
-        LANGUAGE sql STABLE SET search_path TO ''
+        LANGUAGE sql
+        STABLE
+        SECURITY INVOKER
+        SET search_path TO ''
         AS $function$
-        WITH latest AS MATERIALIZED (
-         SELECT summary->'america_exclusive_assignment_v1'->>'state' state,
-                summary->'america_exclusive_assignment_v1'->>'worker' worker
-         FROM sjm_ops.control_continuity_checkpoints_v1
-         ORDER BY revision DESC LIMIT 1
-        ), orders AS MATERIALIZED (
-         SELECT r.* FROM sjm_ops.c360_mando18_routing_v1 r
-         JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
-         CROSS JOIN latest l
-         WHERE r.route=p_route AND (p_route IN ('cierre','europa_mena','asia_africa') OR (p_route='america' AND l.state='active' AND l.worker='cierre'))
-         ORDER BY r.last_evidence_at NULLS FIRST,r.route_priority,r.order_id LIMIT 6
-        ), pending AS MATERIALIZED (
-         SELECT q.source_system,q.source_id,q.resolved_radar,q.organization,q.opportunity,q.official_url,q.next_action,q.permiso_ejecucion,q.deadline,q.last_changed_at
-         FROM sjm_ops.control360_radar_queue_reconciled_v4 q
-         WHERE p_route='cierre' AND q.pendiente_de_gestion_corregido IS TRUE
-           AND q.resolved_radar IN (SELECT o.radar_id FROM orders o)
-        )
-        SELECT o.order_id,o.radar_id,o.mission,o.tarea,o.route,a.fecha,a.referencia,left(a.detalle,240),
-         CASE WHEN p_route='cierre' THEN coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (
-          SELECT p.source_system,p.source_id,p.organization,left(p.opportunity,110) opportunity,p.official_url,left(p.next_action,200) next_action,p.permiso_ejecucion,p.deadline,
-          sjm_ops.c360_radar_claim_gate_v1(p.source_system,p.source_id,p.resolved_radar) AS claim_gate
-          FROM pending p WHERE p.resolved_radar=o.radar_id
-          ORDER BY p.last_changed_at NULLS FIRST,p.source_id LIMIT 2
-         ) x),'[]'::jsonb) ELSE '[]'::jsonb END
-        FROM orders o
-        LEFT JOIN LATERAL (
-         SELECT h.fecha,h.referencia,h.detalle FROM sjm_ops.mando18_avances h
-         WHERE h.orden=o.order_id ORDER BY h.fecha DESC LIMIT 1
-        ) a ON true
-        ORDER BY a.fecha NULLS FIRST,o.route_priority,o.order_id
+WITH latest AS MATERIALIZED (
+ -- Preserve the latest explicitly recorded America assignment across unrelated global checkpoints.
+ -- An explicit newer key with null/inactive values revokes the assignment; omission does not.
+ SELECT
+  summary->'america_exclusive_assignment_v1'->>'state' state,
+  summary->'america_exclusive_assignment_v1'->>'worker' worker,
+  summary->'america_exclusive_assignment_v1'->>'original_standby_verified' standby_verified
+ FROM sjm_ops.control_continuity_checkpoints_v1
+ WHERE summary ? 'america_exclusive_assignment_v1'
+ ORDER BY revision DESC LIMIT 1
+), orders AS MATERIALIZED (
+ SELECT r.* FROM sjm_ops.c360_mando18_routing_v1 r
+ JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
+ LEFT JOIN latest l ON true
+ WHERE r.route=p_route AND (p_route IN ('cierre','europa_mena','asia_africa') OR (p_route='america' AND l.state='active' AND l.worker='cierre' AND l.standby_verified='true'))
+ ORDER BY r.last_evidence_at NULLS FIRST,r.route_priority,r.order_id LIMIT 6
+), pending AS MATERIALIZED (
+ SELECT q.source_system,q.source_id,q.resolved_radar,q.organization,q.opportunity,q.official_url,q.next_action,q.permiso_ejecucion,q.deadline,q.last_changed_at
+ FROM sjm_ops.control360_radar_queue_reconciled_v4 q WHERE p_route='cierre' AND q.pendiente_de_gestion_corregido IS TRUE AND q.resolved_radar IN (SELECT o.radar_id FROM orders o)
+)
+SELECT o.order_id,o.radar_id,o.mission,o.tarea,o.route,a.fecha,a.referencia,left(a.detalle,240),
+ CASE WHEN p_route='cierre' THEN coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (
+ SELECT p.source_system,p.source_id,p.organization,left(p.opportunity,110) opportunity,p.official_url,left(p.next_action,200) next_action,p.permiso_ejecucion,p.deadline,
+ sjm_ops.c360_radar_claim_gate_v1(p.source_system,p.source_id,p.resolved_radar) AS claim_gate
+ FROM pending p WHERE p.resolved_radar=o.radar_id ORDER BY p.last_changed_at NULLS FIRST,p.source_id LIMIT 2
+ ) x),'[]'::jsonb) ELSE '[]'::jsonb END
+FROM orders o LEFT JOIN LATERAL (SELECT h.fecha,h.referencia,h.detalle FROM sjm_ops.mando18_avances h WHERE h.orden=o.order_id ORDER BY h.fecha DESC LIMIT 1)a ON true
+ORDER BY a.fecha NULLS FIRST,o.route_priority,o.order_id
         $function$
     """)
     conn.execute("""
         CREATE FUNCTION sjm_ops.radar_mundial_relevo_lote_v1(p_route text)
         RETURNS TABLE(
-            revision bigint, order_id bigint, radar_id integer, tarea text,
-            last_at timestamptz, last_hint text
+            revision bigint,
+            order_id bigint,
+            radar_id integer,
+            tarea text,
+            last_at timestamp with time zone,
+            last_hint text
         )
-        LANGUAGE sql STABLE SET search_path TO ''
+        LANGUAGE sql
+        STABLE
+        SECURITY INVOKER
+        SET search_path TO ''
         AS $function$
-         WITH latest AS MATERIALIZED (
-           SELECT c.revision,
-                  c.summary->'america_exclusive_assignment_v1'->>'state' AS state,
-                  c.summary->'america_exclusive_assignment_v1'->>'worker' AS worker
-           FROM sjm_ops.control_continuity_checkpoints_v1 c
-           ORDER BY c.revision DESC LIMIT 1
-         )
-         SELECT k.revision::bigint,r.order_id::bigint,r.radar_id::integer,r.tarea::text,a.fecha,
-                pg_catalog.left(a.detalle,200)
-         FROM latest k
-         JOIN sjm_ops.c360_mando18_routing_v1 r ON r.route=p_route
-         JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
-         LEFT JOIN LATERAL (
-           SELECT h.fecha,h.detalle FROM sjm_ops.mando18_avances h
-           WHERE h.orden=r.order_id ORDER BY h.fecha DESC LIMIT 1
-         ) a ON true
-         WHERE p_route='cierre' OR (p_route='america' AND k.state='active' AND k.worker='cierre')
-         ORDER BY r.route_priority,r.order_id LIMIT 6
+ WITH latest AS MATERIALIZED (
+   SELECT c.revision, c.summary->'america_exclusive_assignment_v1'->>'state' AS state,
+          c.summary->'america_exclusive_assignment_v1'->>'worker' AS worker
+   FROM sjm_ops.control_continuity_checkpoints_v1 c
+   ORDER BY c.revision DESC LIMIT 1
+ )
+ SELECT k.revision::bigint,r.order_id::bigint,r.radar_id::integer,r.tarea::text,a.fecha,
+        pg_catalog.left(a.detalle,200)
+ FROM latest k
+ JOIN sjm_ops.c360_mando18_routing_v1 r ON r.route=p_route
+ JOIN sjm_ops.mando18_disponibles d ON d.id=r.order_id AND d.radar=r.radar_id
+ LEFT JOIN LATERAL (
+   SELECT h.fecha,h.detalle FROM sjm_ops.mando18_avances h WHERE h.orden=r.order_id
+   ORDER BY h.fecha DESC LIMIT 1
+ ) a ON true
+ WHERE p_route='cierre' OR (p_route='america' AND k.state='active' AND k.worker='cierre')
+ ORDER BY r.route_priority,r.order_id LIMIT 6
         $function$
     """)
     conn.execute("""
