@@ -19,6 +19,9 @@ BEGIN
         ('country_worldwide_but_us_only', 'other_or_unspecified', 'Remote Sports Specialist', 'Applicants may contribute worldwide. Workplace type: Remote. US residents only.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_us_based_applicants', 'global_remote', 'Remote coach', 'US-based applicants only.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('country_must_be_located_singapore', 'global_remote', 'Remote coach', 'Must be located in Singapore.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_location_header_us', 'United States of America', 'Sports Specialist', 'Workplace type: Remote.', 'country_restriction_mentioned', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_location_header_colombia', 'Colombia', 'Remote coach', 'Workplace type: Remote.', 'colombia', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
+        ('country_location_header_worldwide_remote', 'World Wide - Remote', 'Remote coach', 'Workplace type: Remote.', 'global_remote', 'work_language_unconfirmed', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_professional_proficiency', 'global_remote', 'Remote coach', 'Professional working proficiency in English is required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_b2', 'global_remote', 'Remote coach', 'English B2 or higher required.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
         ('language_written_spoken', 'global_remote', 'Remote coach', 'Excellent written and spoken English.', 'global_remote', 'english_requirement_mentioned', 'consent_requirements_unconfirmed', 'profile_unconfirmed'),
@@ -77,6 +80,6 @@ BEGIN
         RAISE EXCEPTION 'non-fee signal coverage failed (%): %', failed_count, failed_cases;
     END IF;
 
-    RAISE NOTICE 'PASS: 33 non-fee signal cases across country, language, consent and profile';
+    RAISE NOTICE 'PASS: 36 non-fee signal cases across country, language, consent and profile';
 END
 $signal_coverage_tests$;
