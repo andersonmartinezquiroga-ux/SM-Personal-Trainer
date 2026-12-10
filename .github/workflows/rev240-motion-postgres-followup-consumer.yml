@@ -7,6 +7,8 @@ on:
     paths:
       - 'sjm-executor/diagnostics/rev240_motion_postgres_followup_consumer.py'
       - 'sjm-executor/diagnostics/rev240_motion_existing_email_receipt.py'
+      - 'sjm-executor/diagnostics/verify_motion_gmail_receipt_local.py'
+      - 'sjm-executor/diagnostics/requirements-gmail-verifier.txt'
       - 'sjm-executor/diagnostics/test_rev240_motion_postgres_followup_consumer.py'
       - 'sjm-executor/diagnostics/test_rev240_motion_existing_email_receipt.py'
       - 'sjm-executor/diagnostics/fixtures/REV240_MOTION_FOLLOWUP_TEST_MESSAGES_SYNTHETIC.json'
@@ -48,10 +50,10 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install PostgreSQL and DKIM test dependencies
-        run: python -m pip install "psycopg[binary]==3.3.10" "dkimpy==1.1.8" "dnspython==2.8.0" "cryptography>=42,<47"
+        run: python -m pip install "psycopg[binary]==3.3.10" -r sjm-executor/diagnostics/requirements-gmail-verifier.txt
       - name: Compile and run consumer tests plus one real PostgreSQL writer boundary probe
         working-directory: sjm-executor/diagnostics
         run: |
-          python -m py_compile rev240_motion_postgres_followup_consumer.py test_rev240_motion_postgres_followup_consumer.py rev240_motion_existing_email_receipt.py test_rev240_motion_existing_email_receipt.py
+          python -m py_compile rev240_motion_postgres_followup_consumer.py test_rev240_motion_postgres_followup_consumer.py rev240_motion_existing_email_receipt.py test_rev240_motion_existing_email_receipt.py verify_motion_gmail_receipt_local.py
           python -m unittest -v test_rev240_motion_postgres_followup_consumer
           python -m unittest -v test_rev240_motion_existing_email_receipt
