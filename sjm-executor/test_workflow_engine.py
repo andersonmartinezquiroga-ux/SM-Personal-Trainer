@@ -1031,6 +1031,14 @@ class Rev240Chat7AuthorizedDraftIntegrationTests(unittest.TestCase):
             browser.assert_not_called()
 
 
+
+    def test_stale_draft_revision_is_rejected_before_browser_starts(self):
+        stale = dict(self.CONTEXT, source_revision=4)
+        with patch("workflow_engine.inspect") as browser:
+            with self.assertRaisesRegex(ValueError, "draft_values_or_source_revision_mismatch"):
+                prepare_workflow(self.URL, self.FIELDS, stale)
+            browser.assert_not_called()
+
     def test_changed_draft_value_is_rejected_before_browser_starts(self):
         altered = dict(self.FIELDS, years_experience="5 to 9 years")
         with patch("workflow_engine.inspect") as browser:
