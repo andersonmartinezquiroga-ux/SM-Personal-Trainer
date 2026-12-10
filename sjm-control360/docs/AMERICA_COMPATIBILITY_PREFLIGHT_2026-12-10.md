@@ -145,3 +145,6 @@ The script has not been run against Supabase or the live service. Its SQL is add
 ## Corrected assertion count
 
 The previous targeted run contains **15 assertions: 12 passed and 3 intentionally failed security/role gates**. The 22 earlier PostgreSQL checks were not repeated.
+
+
+The read-only snapshot query was type-checked against PostgreSQL 16 during its first CI attempt; the run caught a catalog function argument type mismatch in the sequence/table ACL default selector. The candidate SQL now casts that object-kind selector explicitly to PostgreSQL's internal `"char"` type, and the isolated rehearsal is being rerun against this corrected revision.
