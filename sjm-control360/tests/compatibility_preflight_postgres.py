@@ -21,6 +21,8 @@ from psycopg.rows import dict_row
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MIGRATION_REL = "sjm-control360/sql/candidates/20261210_america_relay_assignment_gate_candidate.sql"
 MIGRATION = ROOT / MIGRATION_REL
+ROLLBACK_REL = "sjm-control360/sql/rollback/20261210_america_relay_assignment_gate_rollback.sql"
+ROLLBACK = ROOT / ROLLBACK_REL
 SNAPSHOT_SQL = ROOT / "sjm-control360/sql/diagnostics/20261210_sjm_ops_readonly_compatibility_snapshot.sql"
 REPORT = ROOT / "sjm-control360/evidence/america-compatibility-preflight.json"
 DB = "sjm_america_compat_preflight"
@@ -39,6 +41,7 @@ database_created = False
 database_dropped = False
 roles_created = False
 baseline = {}
+candidate_selector_md5 = {}
 
 def check(name: str, passed: bool, detail=None):
     checks.append({"name": name, "passed": bool(passed), "detail": detail})
@@ -391,8 +394,11 @@ ORDER BY a.fecha NULLS FIRST,o.route_priority,o.order_id
 
 try:
     check("candidate migration file exists", MIGRATION.is_file(), str(MIGRATION))
+    check("audit-preserving rollback SQL exists", ROLLBACK.is_file(), str(ROLLBACK))
     migration_text = MIGRATION.read_text(encoding="utf-8")
     migration_sha = hashlib.sha256(migration_text.encode("utf-8")).hexdigest()
+    rollback_text = ROLLBACK.read_text(encoding="utf-8")
+    rollback_sha = hashlib.sha256(rollback_text.encode("utf-8")).hexdigest()
 
     admin = psycopg.connect(dbname="postgres", autocommit=True)
     admin.execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")
@@ -538,6 +544,10 @@ try:
 
     after = {
         sig: function_meta(sig)
+        for sig in baseline
+    }
+    candidate_selector_md5 = {
+        sig: hashlib.md5(after[sig]["definition"].encode("utf-8")).hexdigest()
         for sig in baseline
     }
     helper_sig = "sjm_ops.c360_america_relay_assignment_event_v1()"
@@ -742,25 +752,22 @@ try:
         "both selectors returned zero America rows after pause",
     )
 
-    # Full synthetic rollback: restore original function DDL, remove candidate
-    # helper/guard/table/index/triggers, then compare owners and ACLs.
-    for sig, meta in baseline.items():
-        conn.execute(meta["definition"])
-    conn.execute(f"DROP FUNCTION {helper_sig}")
-    conn.execute("DROP TABLE sjm_ops.c360_route_assignment_events_v1")
-    conn.execute("DROP FUNCTION sjm_ops.c360_route_assignment_event_guard_v1()")
+    # Run the exact operator rollback artifact against the disposable database.
+    conn.execute(f"SET ROLE {OWNER}")
+    conn.execute(rollback_text, prepare=False)
+    conn.execute("RESET ROLE")
 
     restored = {
         sig: function_meta(sig)
         for sig in baseline
     }
     check(
-        "synthetic rollback restores exact selector definitions",
+        "operator rollback SQL restores exact captured selector definitions",
         all(restored[sig]["definition"] == baseline[sig]["definition"] for sig in baseline),
         {k: restored[k]["definition"] == baseline[k]["definition"] for k in baseline},
     )
     check(
-        "synthetic rollback restores selector owners, ACLs and SECURITY mode",
+        "operator rollback SQL restores selector owners, ACLs and SECURITY mode",
         all(
             restored[sig]["owner"] == baseline[sig]["owner"]
             and restored[sig]["acl"] == baseline[sig]["acl"]
@@ -777,17 +784,45 @@ try:
             for k in baseline
         },
     )
+    rollback_state = conn.execute(
+        """
+        SELECT
+            pg_catalog.to_regclass('sjm_ops.c360_route_assignment_events_v1') IS NOT NULL AS table_kept,
+            pg_catalog.to_regprocedure('sjm_ops.c360_america_relay_assignment_event_v1()') IS NULL AS helper_removed,
+            pg_catalog.to_regprocedure('sjm_ops.c360_route_assignment_event_guard_v1()') IS NOT NULL AS guard_kept,
+            c.relrowsecurity AS rls_enabled,
+            (SELECT count(*) FROM sjm_ops.c360_route_assignment_events_v1) AS event_count,
+            (SELECT state FROM sjm_ops.c360_route_assignment_events_v1 ORDER BY recorded_at DESC, assignment_event_id DESC LIMIT 1) AS latest_state,
+            EXISTS (
+                SELECT 1 FROM pg_catalog.pg_trigger t
+                WHERE t.tgrelid = c.oid
+                  AND t.tgname = 'c360_route_assignment_events_guard_v1'
+                  AND t.tgenabled IN ('O','A')
+            ) AS append_only_trigger_enabled
+        FROM pg_catalog.pg_class c
+        WHERE c.oid='sjm_ops.c360_route_assignment_events_v1'::regclass
+        """
+    ).fetchone()
     check(
-        "synthetic rollback removes all candidate assignment objects",
-        conn.execute(
-            """
-            SELECT pg_catalog.to_regclass('sjm_ops.c360_route_assignment_events_v1') IS NULL
-               AND pg_catalog.to_regprocedure('sjm_ops.c360_america_relay_assignment_event_v1()') IS NULL
-               AND pg_catalog.to_regprocedure('sjm_ops.c360_route_assignment_event_guard_v1()') IS NULL
-            AS removed
-            """
-        ).fetchone()["removed"],
-        "table, helper and trigger function absent",
+        "rollback preserves append-only event history and appends a final PAUSED event",
+        rollback_state["table_kept"] and rollback_state["helper_removed"]
+        and rollback_state["guard_kept"] and rollback_state["rls_enabled"]
+        and rollback_state["event_count"] == 3
+        and rollback_state["latest_state"] == "paused"
+        and rollback_state["append_only_trigger_enabled"],
+        rollback_state,
+    )
+    check(
+        "legacy selectors remain fail-closed for America after rollback",
+        select_rows("sjm_ops.radar_mundial_operational_batch_v2(text)") == []
+        and select_rows("sjm_ops.radar_mundial_relevo_lote_v1(text)") == [],
+        "both restored selectors returned zero America rows",
+    )
+    check(
+        "Cierre remains available after functional rollback",
+        len(select_rows("sjm_ops.radar_mundial_operational_batch_v2(text)", "cierre")) == 1
+        and len(select_rows("sjm_ops.radar_mundial_relevo_lote_v1(text)", "cierre")) == 1,
+        "both restored selectors still return the synthetic Cierre order",
     )
 
 except Exception as exc:
@@ -829,6 +864,9 @@ report = {
     "scope": "synthetic schema and synthetic NOLOGIN roles only",
     "migration_path": MIGRATION_REL,
     "migration_sha256": hashlib.sha256(MIGRATION.read_bytes()).hexdigest() if MIGRATION.exists() else None,
+    "rollback_path": ROLLBACK_REL,
+    "rollback_sha256": hashlib.sha256(ROLLBACK.read_bytes()).hexdigest() if ROLLBACK.exists() else None,
+    "candidate_selector_definition_md5": candidate_selector_md5,
     "ci_test_contacted_live_service": False,
     "supabase_production_modified": False,
     "live_schema_snapshot_available": True,
