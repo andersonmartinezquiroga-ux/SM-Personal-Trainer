@@ -900,7 +900,7 @@ finally:
       "production_changed":False,
       "model_only":True,
     }
-    REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False,default=str)+"\n",encoding="utf-8")
     print(json.dumps(report,indent=2,ensure_ascii=False))
 if failure is not None or any(not x["passed"] for x in checks):
     raise SystemExit(1)
