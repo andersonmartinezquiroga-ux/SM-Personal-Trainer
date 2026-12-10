@@ -140,6 +140,18 @@ class SpeechReceiptSQLiteLab:
             FOREIGN KEY (claim_id, case_key, application_url)
               REFERENCES reservations (claim_id, case_key, application_url)
         );
+        CREATE TRIGGER official_receipts_no_update
+        BEFORE UPDATE ON official_receipts
+        BEGIN SELECT RAISE(ABORT, 'official_receipts_are_immutable'); END;
+        CREATE TRIGGER official_receipts_no_delete
+        BEFORE DELETE ON official_receipts
+        BEGIN SELECT RAISE(ABORT, 'official_receipts_are_immutable'); END;
+        CREATE TRIGGER receipt_audit_no_update
+        BEFORE UPDATE ON receipt_audit
+        BEGIN SELECT RAISE(ABORT, 'receipt_audit_is_append_only'); END;
+        CREATE TRIGGER receipt_audit_no_delete
+        BEFORE DELETE ON receipt_audit
+        BEGIN SELECT RAISE(ABORT, 'receipt_audit_is_append_only'); END;
         """)
 
     def _assert_fixture_identity(self, claim_id, case_key, application_url, role_label):
@@ -246,6 +258,7 @@ class SpeechReceiptSQLiteLab:
             if reservation is None:
                 raise ReservationMismatch("exact_reserved_claim_case_url_not_found")
             unsigned, text_digest, payload_sha = self._validate_evidence(evidence, reservation)
+            evidence_sha = _sha256(_canonical(evidence))
             existing = _row(self._db.execute(
                 "SELECT * FROM official_receipts WHERE claim_id=? AND case_key=? AND application_url=?",
                 (claim_id, case_key, application_url)))
@@ -253,17 +266,19 @@ class SpeechReceiptSQLiteLab:
                 audit = _row(self._db.execute(
                     "SELECT * FROM receipt_audit WHERE claim_id=? AND case_key=? AND application_url=?",
                     (claim_id, case_key, application_url)))
-                if (existing["payload_sha256"] != payload_sha or audit is None
-                        or audit["payload_sha256"] != payload_sha
+                if (existing["payload_sha256"] != payload_sha
+                        or existing["evidence_sha256"] != evidence_sha
+                        or audit is None or audit["payload_sha256"] != payload_sha
+                        or audit["evidence_sha256"] != evidence_sha
                         or reservation["state"] != "receipt_verified"):
                     raise ReceiptConflict("existing_receipt_differs_or_audit_incomplete")
-                self._assert_readback(existing, audit, reservation, unsigned, text_digest, payload_sha)
+                self._assert_readback(existing, audit, reservation, unsigned,
+                                      text_digest, evidence_sha, payload_sha)
                 self._db.execute("COMMIT")
                 return ReceiptReadback(reservation, existing, audit, True)
             if reservation["state"] != "reserved":
                 raise ReceiptConflict("reservation_not_in_reserved_state")
 
-            evidence_sha = _sha256(_canonical(evidence))
             self._db.execute(
                 """INSERT INTO official_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (claim_id, case_key, application_url, reservation["role_label"], self.ORIGIN,
@@ -296,7 +311,7 @@ class SpeechReceiptSQLiteLab:
             if read_reservation is None or read_receipt is None or read_audit is None:
                 raise ReceiptConflict("transactional_readback_missing")
             self._assert_readback(read_receipt, read_audit, read_reservation,
-                                  unsigned, text_digest, payload_sha)
+                                  unsigned, text_digest, evidence_sha, payload_sha)
             self._db.execute("COMMIT")
             return ReceiptReadback(read_reservation, read_receipt, read_audit, False)
         except Exception:
@@ -304,7 +319,8 @@ class SpeechReceiptSQLiteLab:
                 self._db.execute("ROLLBACK")
             raise
 
-    def _assert_readback(self, receipt, audit, reservation, unsigned, text_digest, payload_sha):
+    def _assert_readback(self, receipt, audit, reservation, unsigned,
+                         text_digest, evidence_sha, payload_sha):
         exact = {
             "claim_id": unsigned["claim_id"], "case_key": unsigned["case_key"],
             "application_url": unsigned["application_url"], "role_label": unsigned["role_label"],
@@ -315,7 +331,8 @@ class SpeechReceiptSQLiteLab:
             "portal_http_status": unsigned["portal_http_status"],
             "outgoing_post_count": unsigned["outgoing_post_count"],
             "receipt_marker": unsigned["receipt_marker"],
-            "receipt_text_sha256": text_digest, "payload_sha256": payload_sha,
+            "receipt_text_sha256": text_digest, "evidence_sha256": evidence_sha,
+            "payload_sha256": payload_sha,
         }
         if any(receipt.get(key) != value for key, value in exact.items()):
             raise ReceiptConflict("receipt_readback_mismatch")
