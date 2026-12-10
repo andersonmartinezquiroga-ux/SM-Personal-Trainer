@@ -162,3 +162,20 @@ Latest current-base CI:
 - GitHub compare confirms the branch is 0 commits behind sjm-executor-render; merge base is f9f056320c836c94dc425957d516e47bfae538a5.
 
 Still isolated. No PR, merge, live Supabase inspection, production migration, deployment, portal action, application submission, permissions or main branch changes.
+
+
+## Summary-table and CHECK-constraint compatibility — 2026-12-10
+The read-only preflight and migration guard now verify the legacy summary-table assumptions required by site receipts:
+- gmail_message_id is nullable.
+- recorded_at has a database default.
+- Existing claim-state CHECK constraints allow reserved and receipt_verified.
+- Existing receipt_origin CHECK constraints allow site_confirmation.
+
+New PostgreSQL regression cases deliberately break each assumption and prove the migration rejects it; after restoring the disposable fixture, the migration applies cleanly.
+
+Passing current-base CI:
+- Commit: c83ab1755226467bf65b77cc3b7948356c363e11
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48611549854
+- 29 offline adapter/API/submit-guard tests, 20 PostgreSQL 16 tests, one read-only preflight test, and Python compilation all passed.
+
+No production Supabase inspection or change occurred. These checks remain on an isolated branch and disposable PostgreSQL.
