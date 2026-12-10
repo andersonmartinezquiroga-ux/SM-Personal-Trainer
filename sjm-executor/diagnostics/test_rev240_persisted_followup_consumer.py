@@ -56,9 +56,8 @@ class FixtureIdentityAdapter:
         self.identity_overrides = identity_overrides
 
     def authenticate(self, message):
-        from email.utils import parseaddr
         import hashlib
-        sender = parseaddr(message["from"])[1].strip().lower()
+        sender = self.identity_overrides.get("sender_address", SYNTHETIC_SENDER)
         identity = AdapterAuthenticatedIdentity(
             provider="gmail",
             adapter_id=SYNTHETIC_ADAPTER_ID,
@@ -69,7 +68,7 @@ class FixtureIdentityAdapter:
             received_at=message["email_ts"],
             body_sha256=hashlib.sha256(message["body"].encode("utf-8")).hexdigest(),
             authentication_method="fixture_adapter_authenticated_identity",
-            authenticated_at="2026-12-09T22:10:45+00:00",
+            authenticated_at="2026-12-09T22:09:45+00:00",
         )
         return replace(identity, **self.identity_overrides)
 
