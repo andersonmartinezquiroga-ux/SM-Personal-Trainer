@@ -1,0 +1,19 @@
+name: SJM WORK 044 - radar intake
+on:
+  push:
+    branches: [lab/sjm-supercerebro-360]
+    paths: [.github/workflows/sjm-work044-radar.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify read-only intake and mobile regressions
+        run: |
+          cd supercerebro360
+          node --test test-radar-intake.mjs test-device-check.mjs test-mobile-voice.mjs test-chat-session.mjs
