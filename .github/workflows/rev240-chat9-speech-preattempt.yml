@@ -1,0 +1,17 @@
+name: REV240 Chat9 isolated Speech preattempt
+on:
+  push:
+    branches: [rev240-chat9-speech-preattempt-isolated]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run isolated tests (no dependencies or portal)
+        working-directory: sjm-executor
+        run: |
+          python3 -m py_compile speech_preattempt_lab.py test_speech_preattempt_lab.py
+          python3 -m unittest -v test_speech_preattempt_lab
