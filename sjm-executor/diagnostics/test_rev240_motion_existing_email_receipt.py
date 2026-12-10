@@ -1,0 +1,357 @@
+"""Synthetic DKIM/Gmail API tests for the existing Motion email receipt."""
+import base64
+import hashlib
+import unittest
+from copy import deepcopy
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+import dkim
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from rev240_motion_existing_email_receipt import (
+    APPLICATION_URL,
+    CASE_KEY,
+    EMPLOYER_LABEL,
+    EXPECTED_FROM,
+    EXPECTED_SUBJECT,
+    RECEIPT_ORIGIN,
+    REFERENCE_NOTE,
+    ROLE_LABEL,
+    AuthenticatedGmailReceipt,
+    EmailReceiptBlocked,
+    GmailConnectorIdentityAdapter,
+    consume_existing_motion_email_receipt,
+)
+
+MESSAGE_ID = "aabbccddeeff0011"
+THREAD_ID = "1122334455667788"
+RECEIVED_AT = "2026-11-26T21:42:51+00:00"
+REFERENCE = "c6c17c8d-2f5e-4f27-9a71-8c6f7d1e3b42"
+PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+PRIVATE_PEM = PRIVATE_KEY.private_bytes(
+    encoding=serialization.Encoding.PEM,
+    format=serialization.PrivateFormat.TraditionalOpenSSL,
+    encryption_algorithm=serialization.NoEncryption(),
+)
+PUBLIC_DER = PRIVATE_KEY.public_key().public_bytes(
+    encoding=serialization.Encoding.DER,
+    format=serialization.PublicFormat.SubjectPublicKeyInfo,
+)
+DNS_VALUE = b"v=DKIM1; k=rsa; p=" + base64.b64encode(PUBLIC_DER)
+
+
+def dnsfunc(name, timeout=5):
+    normalized = name.decode("ascii") if isinstance(name, bytes) else str(name)
+    if normalized.rstrip(".").lower() == "resend._domainkey.ypai.ai":
+        return DNS_VALUE
+    return b""
+
+
+def make_raw_message(
+    *,
+    from_value="YPAI Freelancer <noreply@ypai.ai>",
+    to_value="candidate@example.test",
+    subject=EXPECTED_SUBJECT,
+    body=None,
+    date="Thu, 26 Nov 2026 21:42:51 +0000",
+    auth_results=(
+        "mx.google.com; dkim=pass header.i=@ypai.ai header.s=resend; "
+        "spf=pass smtp.mailfrom=mailer@send.ypai.ai; "
+        "dmarc=pass header.from=ypai.ai"
+    ),
+    dkim_domain="ypai.ai",
+    dkim_selector="resend",
+):
+    if body is None:
+        body = (
+            "Your application to Motion and Gesture Performer has been received\n\n"
+            "Hi SAMUEL,\n\n"
+            "Thank you for applying to Motion and Gesture Performer.\n\n"
+            "Reference\n"
+            + REFERENCE
+            + "\n\n"
+            "Your next step\n"
+            "Add your device and where you can work to your profile.\n"
+        )
+    headers = [
+        "From: " + from_value,
+        "To: " + to_value,
+        "Subject: " + subject,
+        "Date: " + date,
+        "Message-ID: <synthetic-motion-receipt@example.test>",
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=utf-8",
+        "Authentication-Results: " + auth_results,
+    ]
+    unsigned = ("\r\n".join(headers) + "\r\n\r\n" + body).encode("utf-8")
+    signature = dkim.sign(
+        unsigned,
+        selector=dkim_selector.encode("ascii"),
+        domain=dkim_domain.encode("ascii"),
+        privkey=PRIVATE_PEM,
+        canonicalize=(b"relaxed", b"simple"),
+        include_headers=[
+            b"from", b"to", b"subject", b"date", b"message-id",
+            b"mime-version", b"content-type",
+        ],
+    )
+    return signature + unsigned
+
+
+def provider_result(raw_bytes, *, message_id=MESSAGE_ID, thread_id=THREAD_ID):
+    raw_text = raw_bytes.decode("utf-8")
+    return {
+        "id": message_id,
+        "thread_id": thread_id,
+        "email_ts": RECEIVED_AT,
+        "subject": EXPECTED_SUBJECT,
+        "to": ["candidate@example.test"],
+        "body": "This structured body is not used as proof.",
+        "raw_mime": raw_text,
+        "raw_mime_base64url": base64.urlsafe_b64encode(raw_bytes).decode("ascii").rstrip("="),
+    }
+
+
+def receipt_row(**overrides):
+    row = {
+        "case_key": CASE_KEY,
+        "application_url": APPLICATION_URL,
+        "role_label": ROLE_LABEL,
+        "receipt_origin": RECEIPT_ORIGIN,
+        "gmail_message_id": MESSAGE_ID,
+        "employer_reference": REFERENCE_NOTE,
+        "received_at": RECEIVED_AT,
+        "recorded_at": "2026-12-02T21:07:00.828808+00:00",
+    }
+    row.update(overrides)
+    return row
+
+
+class FakeAuthenticatedGmailReader:
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def __call__(self, message_id, *, include_raw_mime=False):
+        self.calls.append((message_id, include_raw_mime))
+        return deepcopy(self.result)
+
+
+class MotionExistingEmailReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = make_raw_message()
+        self.result = provider_result(self.raw)
+        self.reader = FakeAuthenticatedGmailReader(self.result)
+        self.adapter = GmailConnectorIdentityAdapter(self.reader, dnsfunc=dnsfunc)
+
+    def blocked(self, expected, *, row=None, reader=None, raw_result=None, adapter=None):
+        chosen_reader = self.reader if reader is None else reader
+        if raw_result is not None:
+            chosen_reader = FakeAuthenticatedGmailReader(raw_result)
+        chosen_adapter = (
+            GmailConnectorIdentityAdapter(chosen_reader, dnsfunc=dnsfunc)
+            if adapter is None else adapter
+        )
+        with self.assertRaisesRegex(EmailReceiptBlocked, expected):
+            consume_existing_motion_email_receipt(
+                receipt_row() if row is None else row,
+                chosen_adapter,
+            )
+
+    def test_exact_active_receipt_binds_to_gmail_raw_and_verified_dkim(self):
+        result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
+        self.assertEqual(result["status"], "existing_employer_email_receipt_verified")
+        self.assertFalse(result["synthetic_only"])
+        self.assertFalse(result["production_followup_allowed"])
+        self.assertEqual(result["case_key"], CASE_KEY)
+        self.assertEqual(result["application_url"], APPLICATION_URL)
+        self.assertEqual(result["role_label"], ROLE_LABEL)
+        self.assertEqual(result["receipt_origin"], RECEIPT_ORIGIN)
+        self.assertEqual(result["gmail_message_id"], MESSAGE_ID)
+        self.assertEqual(result["gmail_thread_id"], THREAD_ID)
+        self.assertEqual(result["employer_reference"], REFERENCE)
+        self.assertTrue(result["dkim_verified"])
+        self.assertEqual(result["dkim_domain"], "ypai.ai")
+        self.assertEqual(result["dkim_selector"], "resend")
+        self.assertEqual(result["storage_writes"], 0)
+        self.assertEqual(result["notifications_created"], 0)
+        self.assertEqual(result["portal_calls"], 0)
+        self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
+
+    def test_raw_body_and_otp_material_are_never_returned(self):
+        result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
+        forbidden = {
+            "body", "body_text", "raw_mime", "raw_mime_base64url",
+            "otp", "otp_link", "sign_in_code", "token",
+        }
+        self.assertTrue(forbidden.isdisjoint(result))
+        self.assertFalse(result["raw_mime_returned"])
+        self.assertFalse(result["body_returned"])
+        self.assertFalse(result["otp_link_or_code_returned"])
+
+    def test_no_authenticated_reader_is_fail_closed(self):
+        self.blocked(
+            "authenticated_gmail_reader_unavailable",
+            adapter=GmailConnectorIdentityAdapter(None, dnsfunc=dnsfunc),
+        )
+
+    def test_reader_must_fetch_exact_message_id_and_request_raw_mime(self):
+        result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
+        self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
+        self.assertEqual(result["gmail_message_id"], MESSAGE_ID)
+
+    def test_message_id_thread_and_received_timestamp_are_bound(self):
+        self.blocked(
+            "gmail_message_id_binding_mismatch",
+            raw_result=provider_result(self.raw, message_id="ffeeddccbbaa0099"),
+        )
+        self.blocked(
+            "gmail_thread_id_invalid",
+            raw_result=provider_result(self.raw, thread_id="not-a-thread"),
+        )
+        wrong_time = provider_result(self.raw)
+        wrong_time["email_ts"] = "2026-11-26T21:43:51+00:00"
+        self.blocked(
+            "gmail_received_at_receipt_mismatch",
+            raw_result=wrong_time,
+        )
+
+    def test_raw_mime_and_base64url_must_be_identical(self):
+        changed = provider_result(self.raw)
+        changed["raw_mime_base64url"] = base64.urlsafe_b64encode(
+            self.raw + b"tamper"
+        ).decode("ascii").rstrip("=")
+        self.blocked("gmail_raw_mime_representation_mismatch", raw_result=changed)
+        changed = provider_result(self.raw)
+        changed["raw_mime"] = ""
+        self.blocked("gmail_raw_mime_missing", raw_result=changed)
+
+    def test_dkim_signature_is_cryptographically_verified(self):
+        changed_raw = self.raw.replace(
+            b"Thank you for applying",
+            b"Thank you for NOT applying",
+        )
+        self.blocked(
+            "dkim_signature_not_verified",
+            raw_result=provider_result(changed_raw),
+        )
+        self.blocked(
+            "dkim_signature_not_verified",
+            adapter=GmailConnectorIdentityAdapter(
+                self.reader,
+                dnsfunc=lambda name, timeout=5: b"",
+            ),
+        )
+
+    def test_google_auth_results_are_only_accepted_as_corroboration(self):
+        changed = make_raw_message(auth_results=(
+            "mx.google.com; dkim=fail header.i=@ypai.ai; "
+            "dmarc=fail header.from=ypai.ai"
+        ))
+        self.blocked(
+            "google_dkim_result_not_pass",
+            raw_result=provider_result(changed),
+        )
+        changed = make_raw_message(auth_results=(
+            "attacker.invalid; dkim=pass header.i=@ypai.ai; "
+            "dmarc=pass header.from=ypai.ai"
+        ))
+        self.blocked(
+            "google_authserv_id_mismatch",
+            raw_result=provider_result(changed),
+        )
+
+    def test_duplicate_authentication_results_is_rejected(self):
+        raw = self.raw.replace(
+            b"Authentication-Results: mx.google.com;",
+            b"Authentication-Results: mx.google.com;\r\n"
+            b"Authentication-Results: mx.google.com;",
+            1,
+        )
+        self.blocked(
+            "google_auth_results_missing_or_ambiguous",
+            raw_result=provider_result(raw),
+        )
+
+    def test_from_subject_date_and_dkim_scope_are_exact(self):
+        self.blocked(
+            "employer_sender_mismatch",
+            raw_result=provider_result(make_raw_message(
+                from_value="YPAI Freelancer <attacker@ypai.ai>"
+            )),
+        )
+        self.blocked(
+            "employer_subject_mismatch",
+            raw_result=provider_result(make_raw_message(subject="Different role")),
+        )
+        self.blocked(
+            "rfc_date_gmail_internal_date_mismatch",
+            raw_result=provider_result(make_raw_message(
+                date="Thu, 26 Nov 2026 21:44:51 +0000"
+            )),
+        )
+        self.blocked(
+            "dkim_signing_domain_mismatch",
+            raw_result=provider_result(make_raw_message(dkim_domain="amazonses.com")),
+        )
+        self.blocked(
+            "dkim_selector_mismatch",
+            raw_result=provider_result(make_raw_message(dkim_selector="other")),
+        )
+
+    def test_reference_must_be_one_uuid_on_its_own_reference_line(self):
+        self.blocked(
+            "employer_reference_missing_or_ambiguous",
+            raw_result=provider_result(make_raw_message(body=(
+                "Your application to Motion and Gesture Performer has been received\n"
+                "Thank you for applying to Motion and Gesture Performer.\n"
+                "Reference\n"
+            ))),
+        )
+        self.blocked(
+            "employer_reference_missing_or_ambiguous",
+            raw_result=provider_result(make_raw_message(body=(
+                "Your application to Motion and Gesture Performer has been received\n"
+                "Thank you for applying to Motion and Gesture Performer.\n"
+                "Reference\n" + REFERENCE + "\n"
+                "Reference\n" + "aabbccdd-1122-4334-8555-66778899aabb" + "\n"
+            ))),
+        )
+
+    def test_receipt_row_case_url_role_origin_and_message_id_must_match(self):
+        for key, value in (
+            ("case_key", "another-case"),
+            ("application_url", "https://example.invalid/apply"),
+            ("role_label", "Another role"),
+            ("receipt_origin", "site_confirmation"),
+            ("gmail_message_id", "ffeeddccbbaa0099"),
+            ("employer_reference", "different reference"),
+        ):
+            with self.subTest(key=key):
+                self.blocked("receipt_row_mismatch_" + key, row=receipt_row(**{key: value}))
+
+    def test_recorded_at_cannot_precede_received_at(self):
+        self.blocked(
+            "receipt_recorded_before_received",
+            row=receipt_row(recorded_at="2026-11-25T21:07:00+00:00"),
+        )
+
+    def test_missing_and_malformed_gmail_metadata_are_rejected(self):
+        changed = provider_result(self.raw)
+        changed["email_ts"] = None
+        self.blocked("gmail_received_at_missing", raw_result=changed)
+        changed = provider_result(self.raw)
+        changed["thread_id"] = ""
+        self.blocked("gmail_thread_id_invalid", raw_result=changed)
+
+    def test_result_contains_digests_not_message_content(self):
+        result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
+        self.assertRegex(result["body_sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(result["raw_mime_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotIn("Reference\n" + REFERENCE, str(result))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
