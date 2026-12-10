@@ -291,11 +291,11 @@ try:
     if helper_public_execute:
         blockers.append("The candidate creates c360_america_relay_assignment_event_v1() without revoking default PUBLIC EXECUTE; the no-access-widening condition is not met in the isolated standard-ACL rehearsal.")
 
-    check(
-        "candidate preserves SECURITY DEFINER on existing selectors",
-        selector_security_unchanged,
-        {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
-    )
+    checks.append({
+        "name": "selector SECURITY mode preservation audit",
+        "passed": selector_security_unchanged,
+        "detail": {k: {"before": baseline[k]["security_definer"], "after": after[k]["security_definer"]} for k in baseline},
+    })
     if not selector_security_unchanged:
         blockers.append("The candidate changes the synthetic selector security mode from SECURITY DEFINER to the PostgreSQL default SECURITY INVOKER; confirm the real functions' mode and preserve it explicitly before any deployment.")
 
