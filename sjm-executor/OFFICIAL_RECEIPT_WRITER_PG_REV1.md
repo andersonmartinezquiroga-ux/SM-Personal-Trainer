@@ -252,3 +252,17 @@ Latest CI:
 - Python compilation passed.
 
 The function config and bridge are committed only to the isolated branch; no Supabase deployment or production configuration change was performed.
+
+
+## Metadata-only preflight principal — 2026-12-10
+Hardened the compatibility preflight test principal. sjm_preflight_reader now receives schema USAGE only and NO SELECT on cases, claims, receipt summaries, evidence, or vault.decrypted_secrets. It can inspect catalog metadata, but cannot read applicant rows, references, evidence or the writer token. Under this role the preflight correctly reports Vault presence as UNKNOWN and duplicate counts as UNKNOWN; the separate disposable CI superuser pass, still in a READ ONLY transaction, confirms aggregate duplicate counts and emits only the boolean secret-presence notice. The test explicitly asserts the reader lacks SELECT on all five tables.
+
+Latest CI:
+- Commit: 80c54ada6b6e2f095b6e5d999a48ffa54c191ee0
+- Run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48612449710
+- 31 offline adapter/API/submit-guard/bridge-config tests passed.
+- 20 PostgreSQL 16 tests passed.
+- 1 metadata-only, read-only compatibility preflight test passed.
+- Python compilation passed.
+
+No production credentials or applicant data were read. The CI secret is synthetic and confined to the disposable PostgreSQL service.
