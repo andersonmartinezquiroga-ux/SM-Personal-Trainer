@@ -1,0 +1,30 @@
+name: REV240 persisted follow-up consumer (offline)
+
+on:
+  push:
+    branches:
+      - rev240-chat8-persisted-followup-consumer
+    paths:
+      - 'sjm-executor/diagnostics/rev240_persisted_followup_consumer.py'
+      - 'sjm-executor/diagnostics/test_rev240_persisted_followup_consumer.py'
+      - 'sjm-executor/diagnostics/fixtures/REV240_CHAT10_PERSISTED_READBACK_SYNTHETIC.json'
+      - 'sjm-executor/diagnostics/fixtures/REV240_FOLLOWUP_TEST_MESSAGES_SYNTHETIC.json'
+      - '.github/workflows/rev240-persisted-followup-consumer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  consumer-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run isolated consumer-boundary tests only
+        working-directory: sjm-executor/diagnostics
+        run: |
+          python -m py_compile rev240_persisted_followup_consumer.py test_rev240_persisted_followup_consumer.py
+          python -m unittest -v test_rev240_persisted_followup_consumer
