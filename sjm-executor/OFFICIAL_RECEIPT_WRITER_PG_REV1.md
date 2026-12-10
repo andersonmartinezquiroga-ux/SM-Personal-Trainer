@@ -2,10 +2,12 @@
 
 ## Base and scope
 
-- Isolated branch: \`radar-official-receipt-pg-cc6220bf\`
-- Base: deployed Render commit \`cc6220bfce7d92b5fca2b43ecc5076041add56b0\`
-- Render service: \`sjm-playwright-executor\`; branch remains \`sjm-executor-render\`; auto-deploy remains off.
-- This branch does not change Render, \`main\`, the active Supabase database, schedules, permissions, or application submissions.
+- Primary isolated integration branch: radar-official-receipt-pg-current-base
+- Base / merge-base: current sjm-executor-render branch head f9f056320c836c94dc425957d516e47bfae538a5
+- Historical trial branch: radar-official-receipt-pg-cc6220bf, based on the older deployed SHA; not the integration target.
+- Render service: sjm-playwright-executor; branch remains sjm-executor-render; auto-deploy remains off.
+- The current-base branch preserves the later final-readiness, one-time durable-claim, and claim-ID-before-click commits.
+- This branch does not change Render, main, the active Supabase database, schedules, permissions, or application submissions.
 
 ## Exact contract
 
@@ -88,6 +90,26 @@ Latest isolated verification:
 - Commit: b6227d361f30861a2aa7416abb779dc43329e34a
 - Workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48568286630
 - Result: 15 offline adapter/API tests passed; 14 PostgreSQL tests passed; executor compilation passed.
+
+## Safe activation and rollback boundaries — prepared, not executed
+
+The following is a release checklist only. It is not permission to run it.
+
+1. Keep the Motion route disabled (C360_MOTION_LIVE_ROUTE_ENABLED unset or not equal to 1). The new writer does not authorize a submission.
+2. Before any production schema change, run the preflight against the intended Supabase project with a metadata-only role and, separately, an authorized read-only role that can inspect duplicate preconditions. Resolve every missing/mismatched/UNKNOWN item. The secret check must remain presence-only; never print the secret.
+3. Compare the exact production schema, constraints, indexes, RLS, function owner, owner privileges, and service_role EXECUTE grants with the preflight output. Do not apply the migration if any result is unknown or incompatible.
+4. Confirm the exact case has no existing receipt and has a fresh, case-specific reservation and authorization. The Motion case documented above already has a verified employer-email receipt and no reservation; it must NOT be resubmitted or given a fabricated claim. A new eligible case would need its own reviewed case/URL/claim contract before this single-case writer could be reused.
+5. Only after a separate explicit approval may an operator apply the SQL, deploy the function with the function-scoped JWT setting, deploy the reviewed executor commit, and verify the live SHA. Keep auto-deploy off and do not enable the route until all gates are independently proven.
+
+Rollback / incident containment:
+- First disable the Motion live route. Do not click again and do not automatically retry a portal POST or a writer call whose outcome is uncertain.
+- Reconcile any uncertain attempt by the exact case key + application URL + reservation UUID using read-only evidence. Never infer success from a 2xx response alone.
+- If code must be reverted, return Render to the last independently verified deployed SHA, not merely the branch head. Keep the receipt schema, evidence rows, and unique indexes until their ownership and data dependencies have been audited.
+- Never delete a persisted site receipt or its append-only evidence as part of rollback. If any evidence row exists, retain the database writer/audit objects; disable the route instead.
+- Remove the Edge Function only after the route is disabled and no request can be in flight. Do not drop database objects or indexes automatically; some indexes may have pre-existed the migration and the migration does not currently record their prior ownership.
+
+No activation, rollback, production read, schema change, deployment, permission change, or application submission was performed in this task.
+
 
 ## Production compatibility remains unverified
 
