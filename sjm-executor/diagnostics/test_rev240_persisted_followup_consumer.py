@@ -42,6 +42,9 @@ def deny_network(event, args):
 sys.addaudithook(deny_network)
 
 
+_DEFAULT = object()
+
+
 def persisted_readback():
     return deepcopy(READBACK_FIXTURE["rows"])
 
@@ -89,11 +92,11 @@ class PersistedFollowupConsumerTests(unittest.TestCase):
         self.message = connector_message()
         self.adapter = FixtureIdentityAdapter()
 
-    def consume(self, readback=None, message=None, adapter=None):
+    def consume(self, readback=_DEFAULT, message=_DEFAULT, adapter=_DEFAULT):
         return consume_persisted_followup(
-            self.readback if readback is None else readback,
-            self.message if message is None else message,
-            self.adapter if adapter is None else adapter,
+            self.readback if readback is _DEFAULT else readback,
+            self.message if message is _DEFAULT else message,
+            self.adapter if adapter is _DEFAULT else adapter,
         )
 
     def blocked(self, expected, *, readback=None, message=None, adapter=None):
