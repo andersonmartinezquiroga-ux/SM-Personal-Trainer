@@ -94,6 +94,10 @@ DECLARE
   v_bad_columns integer;
   v_bad_constraints integer;
   v_bad_receipt_summary_columns integer;
+  v_claim_state_check_count integer;
+  v_claim_state_supported_count integer;
+  v_receipt_origin_check_count integer;
+  v_receipt_origin_supported_count integer;
   v_rls_enabled boolean;
 BEGIN
   IF NOT EXISTS (
@@ -279,6 +283,43 @@ BEGIN
 
   IF v_bad_receipt_summary_columns <> 0 THEN
     RAISE EXCEPTION 'receipt_writer_incompatible_summary_table_nullability_or_default';
+  END IF;
+
+  -- The writer changes the reservation to receipt_verified and inserts a
+  -- site_confirmation summary. Existing CHECK constraints must permit both.
+  SELECT count(*) INTO v_claim_state_check_count
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%';
+
+  SELECT count(*) INTO v_claim_state_supported_count
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.application_submission_claims_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%state%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%reserved%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_verified%';
+
+  IF v_claim_state_check_count > 0 AND v_claim_state_supported_count = 0 THEN
+    RAISE EXCEPTION 'receipt_writer_claim_state_check_must_allow_receipt_verified';
+  END IF;
+
+  SELECT count(*) INTO v_receipt_origin_check_count
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%';
+
+  SELECT count(*) INTO v_receipt_origin_supported_count
+  FROM pg_catalog.pg_constraint c
+  WHERE c.conrelid = 'sjm_ops.official_application_receipts_v1'::regclass
+    AND c.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%receipt_origin%'
+    AND pg_catalog.pg_get_constraintdef(c.oid) ILIKE '%site_confirmation%';
+
+  IF v_receipt_origin_check_count > 0 AND v_receipt_origin_supported_count = 0 THEN
+    RAISE EXCEPTION 'receipt_writer_receipt_origin_check_must_allow_site_confirmation';
   END IF;
 
   SELECT relrowsecurity INTO v_rls_enabled
