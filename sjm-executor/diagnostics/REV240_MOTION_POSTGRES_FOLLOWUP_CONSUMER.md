@@ -78,6 +78,8 @@ Final run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/act
 
 ## Production blockers — deliberately fail closed
 
+The active Motion case already has a separate \`verified_employer_email\` receipt. Its exact Gmail evidence and read-only adapter are documented in \`REV240_MOTION_EXISTING_EMAIL_RECEIPT.md\`. The site-confirmation writer below is not the correct path for that existing receipt.
+
 1. **Gmail identity:** the connected Gmail message contract exposes message metadata and content but no structured sender-authentication result bound to the exact message. The production adapter therefore rejects with \`gmail_connector_has_no_message_bound_authenticated_identity\`. Raw MIME (including an untrusted Authentication-Results-looking header), the From header, reply recipients, subject text, or a caller-supplied \`verified=true\` field are not accepted as authentication.
 2. **Existing Motion case state:** the isolated writer branch's documentation reports that the active Motion case already has a verified employer-email receipt and no submission-claim row. The site-confirmation writer requires an exact reserved claim and refuses to create a second receipt. No attempt was made to bypass that boundary.
 3. **Writer deployment:** the Motion SQL migration and private Edge Function are still isolated proposals according to the writer branch documentation. They have not been applied/deployed by this work.
