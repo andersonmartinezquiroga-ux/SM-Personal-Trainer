@@ -63,9 +63,9 @@ This baseline is aggregate-only; no message IDs, email contents, addresses, or a
 
 ## Latest isolated CI evidence
 
-GitHub Actions run: [48631534561](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48631534561)  
+GitHub Actions run: [48631809441](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48631809441)  
 Result: **22/22 assertions passed, 0 failed**, on disposable PostgreSQL 17.  
-Artifact: kairos-per-owner-alert-state (ID 16447147899).  
+Artifact: kairos-per-owner-alert-state (ID 16448876841).  
 Candidate SHA-256: 734b58c328e1fbb6236b95d5e5b85df1db73dac6fa42d8dcbd83bb7aa292b1bf  
 Rollback SHA-256: 543382a74fe5d600411cc40522aec729ec9ef993f2b8f10145c62fc5a66f4718
 
