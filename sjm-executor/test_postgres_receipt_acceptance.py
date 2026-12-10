@@ -13,6 +13,7 @@ Reproducible command:
 The CI workflow supplies a fresh, disposable PostgreSQL service. No Supabase,
 portal, HTTP, credentials, owner data, or external submissions are used.
 """
+import concurrent.futures
 import hashlib
 import json
 import os
