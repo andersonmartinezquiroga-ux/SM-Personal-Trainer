@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 534; latest DB migration: 20261210180644 (radar_mundial_checkpoint_assignment_preserve_v1); relevant preparation-definition base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
+-- Base checkpoint: latest shared revision 538; latest DB migration: 20261210180644 (radar_mundial_checkpoint_assignment_preserve_v1); relevant preparation-definition base: 20261210180219 (reconcile_public_form_resume_requirement_rev240).
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
@@ -464,10 +464,14 @@ END $function$function_ddl$;
       IF NOT EXISTS (
         SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1
         WHERE case_key=v_case
+          AND document_draft_status='required_document_incomplete'
+          AND required_document_missing_count=1
           AND document_draft_ready IS FALSE
           AND document_draft_authorizes_submission IS FALSE
+          AND resume_required IS TRUE
+          AND phone_required IS TRUE
           AND authorized_to_submit IS FALSE
-      ) THEN RAISE EXCEPTION 'synthetic_document_packet_authorized_submission'; END IF;
+      ) THEN RAISE EXCEPTION 'synthetic_document_packet_or_resume_requirement_contract_invalid'; END IF;
       RAISE SQLSTATE 'ZX004';
     EXCEPTION WHEN SQLSTATE 'ZX004' THEN NULL;
     END;
@@ -510,6 +514,10 @@ END $function$function_ddl$;
     RAISE SQLSTATE 'ZX001';
   EXCEPTION WHEN SQLSTATE 'ZX001' THEN NULL;
   END;
+  IF to_regclass('sjm_ops.radar_mundial_source_preflight_v1') IS NOT NULL
+     OR to_regclass('sjm_ops.radar_mundial_eligibility_dispatch_v1') IS NOT NULL THEN
+    RAISE EXCEPTION 'new_preflight_or_dispatch_view_survived_rollback';
+  END IF;
   IF pg_get_viewdef('sjm_ops.radar_mundial_preparation_packet_v1'::regclass,true)
      IS DISTINCT FROM v_preparation_view_before THEN RAISE EXCEPTION 'preparation_view_not_restored_after_rollback'; END IF;
   IF pg_get_functiondef('sjm_ops.radar_mundial_sync_preparation_action_v1()'::regprocedure)
