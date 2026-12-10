@@ -139,19 +139,34 @@ class FakeAuthenticatedGmailReader:
         return deepcopy(self.result)
 
 
+class FakeAuthenticatedGmailProfile:
+    def __init__(self, email="candidate@example.test"):
+        self.email = email
+        self.calls = 0
+
+    def __call__(self):
+        self.calls += 1
+        return {"email": self.email}
+
+
 class MotionExistingEmailReceiptTests(unittest.TestCase):
     def setUp(self):
         self.raw = make_raw_message()
         self.result = provider_result(self.raw)
         self.reader = FakeAuthenticatedGmailReader(self.result)
-        self.adapter = GmailConnectorIdentityAdapter(self.reader, dnsfunc=dnsfunc)
+        self.profile_reader = FakeAuthenticatedGmailProfile()
+        self.adapter = GmailConnectorIdentityAdapter(
+            self.reader, self.profile_reader, dnsfunc=dnsfunc
+        )
 
     def blocked(self, expected, *, row=None, reader=None, raw_result=None, adapter=None):
         chosen_reader = self.reader if reader is None else reader
         if raw_result is not None:
             chosen_reader = FakeAuthenticatedGmailReader(raw_result)
         chosen_adapter = (
-            GmailConnectorIdentityAdapter(chosen_reader, dnsfunc=dnsfunc)
+            GmailConnectorIdentityAdapter(
+                chosen_reader, self.profile_reader, dnsfunc=dnsfunc
+            )
             if adapter is None else adapter
         )
         with self.assertRaisesRegex(EmailReceiptBlocked, expected):
@@ -194,13 +209,33 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
     def test_no_authenticated_reader_is_fail_closed(self):
         self.blocked(
             "authenticated_gmail_reader_unavailable",
-            adapter=GmailConnectorIdentityAdapter(None, dnsfunc=dnsfunc),
+            adapter=GmailConnectorIdentityAdapter(
+                None, self.profile_reader, dnsfunc=dnsfunc
+            ),
         )
 
     def test_reader_must_fetch_exact_message_id_and_request_raw_mime(self):
         result = consume_existing_motion_email_receipt(receipt_row(), self.adapter)
         self.assertEqual(self.reader.calls, [(MESSAGE_ID, True)])
         self.assertEqual(result["gmail_message_id"], MESSAGE_ID)
+
+    def test_connected_gmail_profile_must_be_available_and_match_recipient(self):
+        blocked_adapter = GmailConnectorIdentityAdapter(
+            self.reader, None, dnsfunc=dnsfunc
+        )
+        self.blocked(
+            "authenticated_gmail_profile_unavailable",
+            adapter=blocked_adapter,
+        )
+        other_profile = FakeAuthenticatedGmailProfile("other@example.test")
+        mismatch_adapter = GmailConnectorIdentityAdapter(
+            self.reader, other_profile, dnsfunc=dnsfunc
+        )
+        self.blocked(
+            "gmail_recipient_not_connected_mailbox",
+            adapter=mismatch_adapter,
+        )
+        self.assertEqual(other_profile.calls, 1)
 
     def test_message_id_thread_and_received_timestamp_are_bound(self):
         self.blocked(
@@ -241,6 +276,7 @@ class MotionExistingEmailReceiptTests(unittest.TestCase):
             "dkim_signature_not_verified",
             adapter=GmailConnectorIdentityAdapter(
                 self.reader,
+                self.profile_reader,
                 dnsfunc=lambda name, timeout=5: b"",
             ),
         )
