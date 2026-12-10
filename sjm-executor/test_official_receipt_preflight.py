@@ -156,6 +156,21 @@ class CompatibilityPreflightTests(unittest.TestCase):
             ]
             self.assertEqual(mismatches, [])
 
+            summary_contract = conn.execute("""
+                SELECT a.attname, a.attnotnull, d.oid IS NOT NULL
+                FROM pg_catalog.pg_attribute a
+                LEFT JOIN pg_catalog.pg_attrdef d
+                  ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+                WHERE a.attrelid='sjm_ops.official_application_receipts_v1'::regclass
+                  AND a.attnum>0 AND NOT a.attisdropped
+                  AND a.attname IN ('gmail_message_id','recorded_at')
+            """).fetchall()
+            summary_by_name = {row[0]: (row[1], row[2]) for row in summary_contract}
+            self.assertEqual(summary_by_name, {
+                "gmail_message_id": (False, False),
+                "recorded_at": (True, True),
+            }, "site receipt requires nullable Gmail ID and automatic recorded_at")
+
             index_rows = conn.execute("""
                 SELECT idx.relname, i.indisunique, i.indisvalid,
                        i.indpred IS NOT NULL,
