@@ -2,6 +2,7 @@
 import unittest
 from applicant import checked_url,inspect,is_security_challenge_title,is_source_access_blocked_title,is_safe_readonly_asset,is_safe_public_ashby_query,lever_required_resume_visible,checked_browser_location
 import json
+from unittest.mock import patch
 import shutil
 from playwright.sync_api import sync_playwright
 from applicant import (
@@ -513,7 +514,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
+                with patch("applicant.checked_browser_location", return_value=self.URL):
+                    result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
                 self.assertTrue(result["offline"])
                 self.assertEqual(result["form_url"], self.URL)
                 self.assertEqual(result["requests_blocked"], [])
@@ -545,7 +547,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
+                with patch("applicant.checked_browser_location", return_value=self.URL):
+                    result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
                 self.assertEqual(result["verified_fields"], ["name"])
                 self.assertEqual(result["stop_reason"], "form_fields_changed")
                 self.assertFalse(result["submit_clicked"])
@@ -563,7 +566,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
+                with patch("applicant.checked_browser_location", return_value=self.URL):
+                    result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
                 self.assertEqual(result["stop_reason"], "personal_session_required")
                 self.assertEqual(result["verified_fields"], [])
                 self.assertFalse(result["submit_clicked"])
@@ -580,7 +584,8 @@ class YPAISpeechOfflineBrowserSimulationTests(unittest.TestCase):
             browser = self._launch_browser(p)
             context, page = self._open_simulated_page(browser, html)
             try:
-                result = run_ypai_speech_offline_diagnostic(page, context, self.URL, observed_url=self.URL)
+                with patch("applicant.checked_browser_location", return_value=self.URL):
+                    result = run_ypai_speech_offline_diagnostic(page, context, self.URL)
                 self.assertEqual(result["stop_reason"], "human_challenge_required")
                 self.assertEqual(result["verified_fields"], [])
                 self.assertFalse(result["submit_clicked"])
