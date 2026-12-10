@@ -129,3 +129,11 @@ The refreshed Chat 8 consumer run above also completed against the latest Chat 1
 - The current Gmail connector contract does not expose authenticated sender identity bound to the exact message ID, thread ID, received timestamp and body digest. `GmailConnectorIdentityAdapter` therefore remains fail-closed.
 - The Chat 10 file-backed SQLite writer and the PostgreSQL acceptance-bank tests are isolated test artifacts; neither is the durable production receipt writer.
 - Chat 9's Speech read-only readiness bridge remains proposal-only. No ACL, function, deployment or production route was created.
+
+
+## Related Chat 9 and Chat 10 isolated verification
+
+- Chat 9 read-only Speech readiness contract/client: branch head `3ffabc014c9fb729b8dbaf64ccda9fd16fe2d26c`; CI run https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48624022328; **64 tests passed** on a disposable PostgreSQL 17 service. Coverage includes the one-shot server-side RPC adapter, exact function/parameter allowlist, no-retry failure behavior, no personal identity fields in RPC parameters, proposal checks, and a mocked PostgreSQL bridge contract. It did not call production Supabase or apply the SQL proposal.
+- Chat 10 Speech PostgreSQL acceptance bank: CI run https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48554519660; **6 tests passed** on disposable PostgreSQL 16. These are direct SQL acceptance probes for a minimal test schema (concurrency, rollback, new-connection readback, cross-case UUID/reference rejection). They do not call or certify a production receipt writer.
+
+These are separate contract checks, not additional production integrations. The Speech RPC proposal, PostgreSQL bank, SQLite writer lab, and follow-up consumer remain isolated and non-deployed.
