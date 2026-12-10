@@ -3,12 +3,17 @@
 This module does not grant authorization, change consent, submit, or write receipts.
 The single JSON fixture is the shared contract for chats 7, 9 and 10.
 """
+import hashlib
 import json
 from pathlib import Path
 
 from form_adapter import classify_application_form
 
 _FIXTURE_PATH = Path(__file__).parent / "fixtures" / "rev240_ypai_speech_shared.json"
+
+
+def shared_speech_fixture_digest():
+    return hashlib.sha256(_FIXTURE_PATH.read_bytes()).hexdigest()
 
 
 def load_shared_speech_fixture():
@@ -52,6 +57,7 @@ def prepare_ypai_speech_authorization_handoff(
         "fixture_id": fixture["fixture_id"],
         "case_key": fixture["case_key"],
         "application_url": fixture["application_url"],
+        "fixture_sha256": shared_speech_fixture_digest(),
         "external_submission": False,
         "submit_clicked": submit_clicked is True,
         "submitted": submitted is True,
