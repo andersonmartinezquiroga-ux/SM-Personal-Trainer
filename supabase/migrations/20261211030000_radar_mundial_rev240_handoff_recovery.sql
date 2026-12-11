@@ -250,7 +250,64 @@ BEGIN
           USING ERRCODE = 'P0001';
       END IF;
 
-    EXCEPTION WHEN OTHERS THEN
+    EXCEPTION
+      -- PostgreSQL deliberately excludes QUERY_CANCELED from WHEN OTHERS.
+      -- Record cancellation as manual review so a timed-out/cancelled cycle
+      -- cannot bypass the retry budget and be retried on every cron tick.
+      WHEN query_canceled THEN
+        GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+        v_errors := v_errors + 1;
+        v_failure_code := 'query_canceled_requires_review';
+        v_retryable := false;
+
+        SELECT COALESCE(MAX(rcv.attempt_count), 0) + 1
+        INTO v_attempt_no
+        FROM sjm_ops.factory360_handoff_recovery_v1 rcv
+        WHERE rcv.item_key = v_item
+          AND rcv.proof_key = v_proof_key
+          AND rcv.resume_station = 4;
+
+        v_retry_state := 'needs_review';
+        v_retry_at := NULL;
+        v_needs_review := v_needs_review + 1;
+
+        INSERT INTO sjm_ops.factory360_handoff_recovery_v1 (
+          item_key, proof_key, last_confirmed_station, resume_station,
+          failure_sqlstate, failure_code, attempt_count, status, next_retry_at,
+          first_failed_at, last_failed_at, updated_at
+        )
+        VALUES (
+          v_item, v_proof_key, 3, 4,
+          v_sqlstate, v_failure_code, v_attempt_no, v_retry_state, v_retry_at,
+          pg_catalog.clock_timestamp(), pg_catalog.clock_timestamp(), pg_catalog.clock_timestamp()
+        )
+        ON CONFLICT (item_key, proof_key, resume_station)
+        DO UPDATE SET
+          failure_sqlstate = EXCLUDED.failure_sqlstate,
+          failure_code = EXCLUDED.failure_code,
+          attempt_count = EXCLUDED.attempt_count,
+          status = EXCLUDED.status,
+          next_retry_at = EXCLUDED.next_retry_at,
+          last_failed_at = pg_catalog.clock_timestamp(),
+          updated_at = pg_catalog.clock_timestamp();
+
+        v_failures := v_failures || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'item_key', v_item,
+            'last_confirmed_station', 3,
+            'resume_from_station', 4,
+            'proof_key', v_proof_key,
+            'error_sqlstate', v_sqlstate,
+            'failure_code', v_failure_code,
+            'retryable', false,
+            'recovery_state', v_retry_state,
+            'attempt_count', v_attempt_no,
+            'retry_after', NULL,
+            'external_submission', false
+          )
+        );
+
+      WHEN OTHERS THEN
       GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
       v_errors := v_errors + 1;
 
