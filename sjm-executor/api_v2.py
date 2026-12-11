@@ -16,6 +16,50 @@ DIAGNOSTIC = {
     "checked_utc": None,
 }
 
+def internal_followup_preview(claim_id, message_id, *, host_clients=None):
+    """Internal-only offline/host entry; never register it as an HTTP route."""
+    blocked = {
+        "status": "blocked", "reason": "followup_runtime_unconfigured",
+        "production_followup_allowed": False, "storage_writes": 0,
+        "automatic_retry_allowed": False,
+    }
+    if host_clients is None:
+        return blocked
+    rpc = getattr(host_clients, "read_persisted_receipt", None)
+    read_message = getattr(host_clients, "read_authenticated_message", None)
+    read_profile = getattr(host_clients, "read_authenticated_profile", None)
+    if not all(callable(fn) for fn in (rpc, read_message, read_profile)):
+        return blocked
+    domains = getattr(host_clients, "trusted_sender_domains", ())
+    resolver = getattr(host_clients, "sender_dns_resolver", None)
+    if (not isinstance(domains, tuple) or not domains
+            or any(not isinstance(d, str) or not d.strip() for d in domains)
+            or not callable(resolver)):
+        return blocked
+    try:
+        from diagnostics.rev240_deployed_receipt_followup import (
+            GmailReplyIdentityAdapter, FollowupBlocked,
+        )
+        from diagnostics.rev240_exact_followup_adapter import resume_exact_reader
+    except ImportError:
+        return blocked
+    identity = GmailReplyIdentityAdapter(
+        read_message, read_profile, trusted_sender_domains=domains, dnsfunc=resolver,
+    )
+    try:
+        candidate = resume_exact_reader(rpc, claim_id, message_id, identity)
+    except FollowupBlocked:
+        return dict(blocked, reason="followup_exact_proof_unavailable")
+    if (candidate.get("production_followup_allowed") is not False
+            or candidate.get("storage_writes") != 0):
+        return dict(blocked, reason="followup_preview_safety_boundary")
+    # Keep even secure internal preview output free of mail body metadata,
+    # employer reference, sender, profile, credentials and upstream detail.
+    return {"status": "read_only_followup_candidate",
+            "production_followup_allowed": False, "storage_writes": 0,
+            "automatic_retry_allowed": False}
+
+
 def submission_outcome_uncertain(exc=None):
     result = {
         "error": "submission_outcome_uncertain",
