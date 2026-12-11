@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright/python:v1.58.0-noble
+FROM mcr.microsoft.com/playwright/python:v1.58.0-noble AS executor-base
 WORKDIR /app
 # Refresh system certificate trust store for the October 2026 CA compromise advisory.
 RUN apt-get update \
@@ -14,3 +14,12 @@ RUN python -m unittest test_applicant.SecurityTests.test_three_registered_instru
 ENV PYTHONUNBUFFERED=1
 EXPOSE 10000
 CMD ["python", "api_v2.py"]
+
+# Opt-in isolated target only: no credentials, OAuth client, or HTTP route.
+FROM executor-base AS followup-preview-test
+COPY diagnostics/rev240_deployed_receipt_followup.py diagnostics/rev240_exact_followup_adapter.py ./diagnostics/
+RUN pip install --no-cache-dir dkimpy==1.1.8 dnspython==2.8.0
+RUN --network=none python api_v2.py --self-test-followup-package
+
+# Default image keeps the existing production packaging and command.
+FROM executor-base AS executor-runtime
