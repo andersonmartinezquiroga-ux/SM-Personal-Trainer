@@ -16,6 +16,7 @@ export function bindVoice(win,doc){
   const say=s=>{if(state)state.textContent=s};
   const setPressed=value=>mic?.setAttribute?.('aria-pressed',String(!!value));
   if(mic)mic.disabled=!Recognition;
+  setPressed(false);
   if(!Recognition)say('Dictado web no disponible. Puedes usar el micrófono del teclado Android.');
   function reset(r){
     if(active!==r)return;
