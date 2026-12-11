@@ -591,6 +591,134 @@ $success_notices$;
 
 COMMIT;
 
+
+-- The gate chooses the newest valid proof, not simply the proof joined by
+-- the recovery worker. A newer non-listing proof or an observed_at tie must
+-- be excluded before calling the live gate.
+INSERT INTO sjm_ops.factory360_items_v1
+  (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
+VALUES
+  ('qa-proof-mismatch','empleo','radar1:qa-proof-mismatch',false,4,'blocked'),
+  ('qa-proof-tie','empleo','radar1:qa-proof-tie',false,4,'blocked');
+
+INSERT INTO sjm_ops.cases
+  (case_key,project_key,lane,entity,program,cycle,status,source_url)
+VALUES
+  ('radar1:qa-proof-mismatch','commercial','radar','QA proof mismatch','QA','fixture','eligibility_review','https://jobs.example.test/qa-proof-mismatch'),
+  ('radar1:qa-proof-tie','commercial','radar','QA proof tie','QA','fixture','eligibility_review','https://jobs.example.test/qa-proof-tie');
+
+INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
+VALUES
+  ('https://jobs.example.test/qa-proof-mismatch','QA fixture','listing',true),
+  ('https://jobs.example.test/qa-proof-tie','QA fixture','listing',true);
+
+WITH t AS (
+  SELECT clock_timestamp()-interval '2 minutes' AS old_observed,
+         clock_timestamp()-interval '1 minute' AS new_observed
+)
+INSERT INTO sjm_ops.browser_jobs
+  (job_key,operation,target_url,state,completed_at,response_summary)
+SELECT
+  'qa-job-proof-mismatch','inspect','https://jobs.example.test/qa-proof-mismatch','done',
+  t.old_observed,
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-mismatch"}'
+FROM t;
+
+WITH t AS (
+  SELECT clock_timestamp()-interval '1 minute' AS tied_observed
+)
+INSERT INTO sjm_ops.browser_jobs
+  (job_key,operation,target_url,state,completed_at,response_summary)
+SELECT
+  'qa-job-proof-tie-a','inspect','https://jobs.example.test/qa-proof-tie','done',
+  t.tied_observed,
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'
+FROM t
+UNION ALL
+SELECT
+  'qa-job-proof-tie-b','inspect','https://jobs.example.test/qa-proof-tie','done',
+  t.tied_observed,
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'
+FROM t;
+
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'F360-PUBLIC-INSPECT-'||md5('qa-proof-mismatch:'||b.id::text),
+  'qa-proof-mismatch','https://jobs.example.test/qa-proof-mismatch','official_job_listing',
+  'official:https://jobs.example.test/qa-proof-mismatch#sjm-browser-inspection-'||b.id::text,
+  b.completed_at,b.completed_at+interval '2 days',
+  'public_job_listing_only',repeat('verified public listing evidence ',4)
+FROM sjm_ops.browser_jobs b
+WHERE b.job_key='qa-job-proof-mismatch';
+
+-- This newer reminder would be selected by the live gate and is invalid for
+-- this non-TeacherOn URL. The recovery worker must not pair the older listing
+-- proof with it or attempt a handoff.
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'QA-NEWER-REMINDER','qa-proof-mismatch','https://jobs.example.test/qa-proof-mismatch',
+  'official_platform_reminder','gmail:qa-newer-reminder',
+  clock_timestamp()-interval '1 minute',
+  clock_timestamp()+interval '2 days',
+  'existing_incomplete_profile_completion_only',
+  'Newer reminder proof deliberately conflicts with the older listing proof.';
+
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'F360-PUBLIC-INSPECT-'||md5('qa-proof-tie:'||b.id::text),
+  'qa-proof-tie','https://jobs.example.test/qa-proof-tie','official_job_listing',
+  'official:https://jobs.example.test/qa-proof-tie#sjm-browser-inspection-'||b.id::text,
+  b.completed_at,b.completed_at+interval '2 days',
+  'public_job_listing_only',repeat('verified public listing evidence ',4)
+FROM sjm_ops.browser_jobs b
+WHERE b.job_key IN ('qa-job-proof-tie-a','qa-job-proof-tie-b');
+
+INSERT INTO sjm_ops.factory360_events_v1
+  (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
+VALUES
+  ('qa-proof-mismatch',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
+  ('qa-proof-tie',3,'pass','blocked','blocked',4,'confirmed-stage-3');
+
+DO $proof_selection$
+DECLARE r jsonb;
+BEGIN
+  r := sjm_ops.factory360_public_proof_handoff_v1();
+
+  IF (r->>'scoped_candidates_checked')::integer<>0 THEN
+    RAISE EXCEPTION 'worker selected an older or ambiguous proof instead of the live gate latest proof: %',r;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_items_v1
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+      AND current_station<>4
+  ) THEN
+    RAISE EXCEPTION 'proof-selection guard advanced an ambiguous/mismatched item';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_events_v1
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+      AND station_no=4 AND outcome='pass'
+  ) THEN
+    RAISE EXCEPTION 'proof-selection guard wrote a station-4 pass for an ambiguous proof';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+  ) THEN
+    RAISE EXCEPTION 'proof-selection mismatch should be excluded, not create a retry record';
+  END IF;
+
+  RAISE NOTICE 'PASS: newer non-listing proof excludes an older listing proof';
+  RAISE NOTICE 'PASS: tied latest proof timestamps fail closed without handoff';
+END
+$proof_selection$;
+
 -- Persist a fresh, isolated candidate for a two-session advisory-lock test.
 BEGIN;
 INSERT INTO sjm_ops.factory360_items_v1

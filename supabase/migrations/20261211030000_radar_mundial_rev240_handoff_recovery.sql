@@ -92,8 +92,8 @@ BEGIN
      AND b.operation = 'inspect'
      AND b.state = 'done'
      AND b.completed_at = p.observed_at
-     AND b.completed_at <= pg_catalog.now()
-     AND b.completed_at > pg_catalog.now() - interval '48 hours'
+     AND b.completed_at <= pg_catalog.clock_timestamp()
+     AND b.completed_at > pg_catalog.clock_timestamp() - interval '48 hours'
      AND b.response_summary->>'passed' = 'true'
      AND b.response_summary->>'submitted' = 'false'
      AND b.response_summary->>'http_status' = '200'
@@ -109,8 +109,31 @@ BEGIN
       AND c.lane = 'radar'
       AND c.case_key ~ '^radar[1-6]:'
       AND c.status IN ('identified', 'eligibility_review', 'draft')
-      AND p.valid_through > pg_catalog.now()
-      AND p.observed_at <= pg_catalog.now()
+      -- Match the exact proof selected by the live gate, which chooses the
+      -- newest valid proof for this item/source URL regardless of proof kind.
+      -- Refuse timestamp ties because the live gate has no tie-breaker.
+      AND p.valid_through > pg_catalog.clock_timestamp()
+      AND p.observed_at <= pg_catalog.clock_timestamp()
+      AND p.observed_at >= pg_catalog.clock_timestamp() - interval '48 hours'
+      AND p.observed_at = (
+        SELECT pg_catalog.max(p_latest.observed_at)
+        FROM sjm_ops.factory360_source_proofs_v1 p_latest
+        WHERE p_latest.item_key = i.item_key
+          AND p_latest.source_url = c.source_url
+          AND p_latest.valid_through > pg_catalog.clock_timestamp()
+          AND p_latest.observed_at <= pg_catalog.clock_timestamp()
+          AND p_latest.observed_at >= pg_catalog.clock_timestamp() - interval '48 hours'
+      )
+      AND (
+        SELECT pg_catalog.count(*)
+        FROM sjm_ops.factory360_source_proofs_v1 p_latest
+        WHERE p_latest.item_key = i.item_key
+          AND p_latest.source_url = c.source_url
+          AND p_latest.valid_through > pg_catalog.clock_timestamp()
+          AND p_latest.observed_at <= pg_catalog.clock_timestamp()
+          AND p_latest.observed_at >= pg_catalog.clock_timestamp() - interval '48 hours'
+          AND p_latest.observed_at = p.observed_at
+      ) = 1
       AND pg_catalog.length(pg_catalog.btrim(p.evidence_note)) >= 70
       AND EXISTS (
         SELECT 1
@@ -182,7 +205,20 @@ BEGIN
 
       IF v_step->>'station_4' = 'pass'
          AND v_step->>'next_station' = '5'
-         AND v_step->>'application_submitted' = 'false' THEN
+         AND v_step->>'application_submitted' = 'false'
+         AND v_step->>'no_submission' = 'true'
+         AND v_step->>'eligibility_verified' = 'false'
+         AND EXISTS (
+           SELECT 1
+           FROM sjm_ops.factory360_events_v1 ev4
+           WHERE ev4.item_key = v_item
+             AND ev4.station_no = 4
+             AND ev4.outcome = 'pass'
+             AND pg_catalog.left(
+               ev4.diagnostic,
+               pg_catalog.length('official_source_proof=' || v_proof_key || ';')
+             ) = 'official_source_proof=' || v_proof_key || ';'
+         ) THEN
         v_advances := v_advances + 1;
 
         UPDATE sjm_ops.factory360_handoff_recovery_v1
@@ -193,6 +229,12 @@ BEGIN
           AND proof_key = v_proof_key
           AND resume_station = 4
           AND status = 'retry_wait';
+      ELSE
+        -- The live gate can return a blocked JSON result without raising.
+        -- Treat any unexpected result or proof mismatch as a permanent,
+        -- fail-closed error so a due retry cannot spin forever.
+        RAISE EXCEPTION 'factory_handoff_gate_did_not_advance_with_selected_proof'
+          USING ERRCODE = 'P0001';
       END IF;
 
     EXCEPTION WHEN OTHERS THEN
