@@ -72,6 +72,9 @@ INSERT INTO sjm_ops.kairos_access_audit_v1(
 SELECT (SELECT id FROM owner_user),counts.user_id,'rollback_non_owner','rollback',0,counts.changed,NULL
 FROM counts;
 
+DROP FUNCTION IF EXISTS public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz);
+DROP FUNCTION IF EXISTS public.sjm_kairos_queue_requests_read_v1(text);
+DROP FUNCTION IF EXISTS public.sjm_kairos_my_access_v1();
 DROP FUNCTION IF EXISTS public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz);
 DROP FUNCTION IF EXISTS public.sjm_kairos_queue_review_v1(uuid,text);
 DROP FUNCTION IF EXISTS public.sjm_kairos_queue_request_v1(smallint,text);
@@ -88,6 +91,9 @@ BEGIN
      OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_read_v1(smallint)') IS NOT NULL
      OR pg_catalog.to_regprocedure('public.sjm_kairos_radar_read_v1(smallint)') IS NOT NULL
      OR pg_catalog.to_regprocedure('public.sjm_kairos_ui_alert_v2(text)') IS NOT NULL
+     OR pg_catalog.to_regprocedure('public.sjm_kairos_my_access_v1()') IS NOT NULL
+     OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_requests_read_v1(text)') IS NOT NULL
+     OR pg_catalog.to_regprocedure('public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz)') IS NOT NULL
      OR pg_catalog.to_regprocedure('sjm_ops.kairos_authorize_v1(text,smallint)') IS NOT NULL THEN
     RAISE EXCEPTION 'Postflight failed: new scoped RPC surface remains after rollback';
   END IF;
