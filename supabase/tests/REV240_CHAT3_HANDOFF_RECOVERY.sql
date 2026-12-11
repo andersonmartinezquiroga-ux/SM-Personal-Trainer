@@ -180,106 +180,76 @@ ALTER TABLE sjm_ops.application_submission_claims_v1 ENABLE ROW LEVEL SECURITY;
 
 -- Exact production source-proof gate body, not a simplified test substitute.
 CREATE OR REPLACE FUNCTION sjm_ops.factory360_source_proof_gate_v1(p_item_key text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SET search_path TO 'pg_catalog','sjm_ops'
-AS $gate$
-DECLARE
-  v_item sjm_ops.factory360_items_v1%rowtype;
-  v_case sjm_ops.cases%rowtype;
-  v_proof sjm_ops.factory360_source_proofs_v1%rowtype;
-BEGIN
-  SELECT * INTO v_item
-  FROM sjm_ops.factory360_items_v1
-  WHERE item_key=p_item_key
-  FOR UPDATE;
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'sjm_ops'
+AS $function$
+declare
+ v_item sjm_ops.factory360_items_v1%rowtype;
+ v_case sjm_ops.cases%rowtype;
+ v_proof sjm_ops.factory360_source_proofs_v1%rowtype;
+begin
+ select * into v_item from sjm_ops.factory360_items_v1 where item_key=p_item_key for update;
+ if not found or v_item.is_synthetic or v_item.current_station<>4 or v_item.run_state <> 'blocked' then
+   raise exception 'factory_source_proof_requires_blocked_real_station4';
+ end if;
+ select * into v_case from sjm_ops.cases where case_key=v_item.origin_case_key;
+ if not found then raise exception 'factory_missing_source_case'; end if;
+ select * into v_proof from sjm_ops.factory360_source_proofs_v1
+ where item_key=p_item_key and source_url=v_case.source_url
+ and valid_through>clock_timestamp()
+ and observed_at<=clock_timestamp()
+ and observed_at>=clock_timestamp()-interval '48 hours'
+ order by observed_at desc limit 1;
+ if not found then
+   return jsonb_build_object('item_key',p_item_key,'blocked',true,
+    'reason','NO_RECENT_VALID_OFFICIAL_EVIDENCE','station',4,'no_submission',true);
+ end if;
 
-  IF NOT FOUND OR v_item.is_synthetic
-     OR v_item.current_station<>4 OR v_item.run_state <> 'blocked' THEN
-    RAISE EXCEPTION 'factory_source_proof_requires_blocked_real_station4';
-  END IF;
-
-  SELECT * INTO v_case
-  FROM sjm_ops.cases
-  WHERE case_key=v_item.origin_case_key;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'factory_missing_source_case';
-  END IF;
-
-  SELECT * INTO v_proof
-  FROM sjm_ops.factory360_source_proofs_v1
-  WHERE item_key=p_item_key
-    AND source_url=v_case.source_url
-    AND valid_through>clock_timestamp()
-    AND observed_at<=clock_timestamp()
-    AND observed_at>=clock_timestamp()-interval '48 hours'
-  ORDER BY observed_at DESC
-  LIMIT 1;
-
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object(
-      'item_key',p_item_key,'blocked',true,
-      'reason','NO_RECENT_VALID_OFFICIAL_EVIDENCE','station',4,'no_submission',true
-    );
-  END IF;
-
-  -- A vacancy proof demonstrates public listing freshness, not an application.
-  IF v_case.status IN ('paused','rejected') THEN
-    RETURN jsonb_build_object(
-      'item_key',p_item_key,'blocked',true,
-      'reason','CASE_PAUSED_OR_REJECTED','station',4,'no_submission',true
-    );
-  END IF;
-
-  IF v_proof.proof_kind='official_job_listing' AND (
+ -- factory_source_job_listing_proof_guard_20261123.
+ -- Un comprobante de vacante prueba vigencia pública, NO una postulación.
+ -- El expediente pausado/rechazado nunca debe avanzar.
+ if v_case.status in ('paused','rejected') then
+   return jsonb_build_object('item_key',p_item_key,'blocked',true,
+     'reason','CASE_PAUSED_OR_REJECTED','station',4,'no_submission',true);
+ end if;
+ if v_proof.proof_kind='official_job_listing' and (
     v_proof.evidence_scope <> 'public_job_listing_only'
-    OR v_proof.source_ref NOT LIKE 'official:https://%'
-    OR position(v_case.source_url IN v_proof.source_ref)=0
-    OR length(btrim(v_proof.evidence_note))<70
-  ) THEN
-    RETURN jsonb_build_object(
-      'item_key',p_item_key,'blocked',true,
-      'reason','JOB_LISTING_PROOF_SCOPE_OR_SOURCE_INVALID','station',4,'no_submission',true
-    );
-  END IF;
+    or v_proof.source_ref not like 'official:https://%'
+    or position(v_case.source_url in v_proof.source_ref)=0
+    or length(btrim(v_proof.evidence_note))<70) then
+   return jsonb_build_object('item_key',p_item_key,'blocked',true,
+     'reason','JOB_LISTING_PROOF_SCOPE_OR_SOURCE_INVALID','station',4,'no_submission',true);
+ end if;
+ 
+ if v_proof.proof_kind='official_platform_reminder' and (
+    v_case.source_url not like 'https://www.teacheron.com/%'
+    or v_proof.evidence_scope <> 'existing_incomplete_profile_completion_only'
+    or v_proof.source_ref not like 'gmail:%') then
+    raise exception 'factory_proof_type_source_mismatch';
+ end if;
 
-  IF v_proof.proof_kind='official_platform_reminder' AND (
-    v_case.source_url NOT LIKE 'https://www.teacheron.com/%'
-    OR v_proof.evidence_scope <> 'existing_incomplete_profile_completion_only'
-    OR v_proof.source_ref NOT LIKE 'gmail:%'
-  ) THEN
-    RAISE EXCEPTION 'factory_proof_type_source_mismatch';
-  END IF;
-
-  UPDATE sjm_ops.factory360_items_v1
-  SET current_station=5,last_error='WAIT_REAL_ELIGIBILITY',
-      changed_at=clock_timestamp()
-  WHERE item_key=p_item_key;
-
-  INSERT INTO sjm_ops.factory360_events_v1
-    (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
-  VALUES
-    (p_item_key,4,'pass','blocked','blocked',5,
-     'official_source_proof='||v_proof.proof_key||
-     ';scope='||v_proof.evidence_scope||
-     ';observed='||v_proof.observed_at::text||
-     ';expires='||v_proof.valid_through::text||
-     ';registration_only_no_public_profile_no_submission');
-
-  RETURN jsonb_build_object(
-    'item_key',p_item_key,'station_4','pass',
-    'next_station',5,'remaining_block','WAIT_REAL_ELIGIBILITY',
-    'proof_kind',v_proof.proof_kind,'scope',v_proof.evidence_scope,
-    'valid_through',v_proof.valid_through,
-    'public_profile_verified',false,
-    'vacancy_verified',v_proof.proof_kind='official_job_listing',
-    'eligibility_verified',false,'owner_session_verified',false,
-    'application_submitted',false,'no_submission',true
-  );
-END
-$gate$;
-
+ update sjm_ops.factory360_items_v1
+   set current_station=5,last_error='WAIT_REAL_ELIGIBILITY',
+       changed_at=clock_timestamp() where item_key=p_item_key;
+ insert into sjm_ops.factory360_events_v1
+ (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
+ values (p_item_key,4,'pass','blocked','blocked',5,
+   'official_source_proof='||v_proof.proof_key||
+   ';scope='||v_proof.evidence_scope||
+   ';observed='||v_proof.observed_at::text||
+   ';expires='||v_proof.valid_through::text||
+   ';registration_only_no_public_profile_no_submission');
+ return jsonb_build_object('item_key',p_item_key,'station_4','pass',
+  'next_station',5,'remaining_block','WAIT_REAL_ELIGIBILITY',
+  'proof_kind',v_proof.proof_kind,'scope',v_proof.evidence_scope,
+  'valid_through',v_proof.valid_through,
+  'public_profile_verified',false,
+  'vacancy_verified',v_proof.proof_kind='official_job_listing',
+  'eligibility_verified',false,'owner_session_verified',false,
+  'application_submitted',false,'no_submission',true);
+end;
+$function$;
 -- One-shot SQLSTATE injection: transaction rollback restores station 4 while
 -- the non-transactional sequence lets the next natural attempt succeed.
 CREATE SEQUENCE sjm_ops.qa_stage4_deadlock_once_seq START 1;
