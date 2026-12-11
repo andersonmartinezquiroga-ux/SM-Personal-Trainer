@@ -1,14 +1,17 @@
 import {createSession} from './chat-session.mjs';
 import {routeMessages} from './chat-role-context.mjs';
+import {MAX_BACKUP_BYTES} from './chat-backup.mjs';
 const $=id=>document.getElementById(id);
 const session=createSession();
-let loading=false,activeRoles=[];
+let loading=false,restoring=false,activeRoles=[];
 function status(s){$('status').textContent=s}
 function controls(){
-  $('load').disabled=loading||session.ready;
-  $('send').disabled=loading||!session.ready||session.busy;
-  $('clear').disabled=loading||session.busy;
-  $('input').disabled=loading||session.busy||!session.ready;
+  $('export-chat').disabled=loading||restoring||session.busy||!session.history.length;
+  $('import-chat').disabled=loading||restoring||session.busy;
+  $('load').disabled=loading||restoring||session.ready;
+  $('send').disabled=loading||restoring||!session.ready||session.busy;
+  $('clear').disabled=loading||restoring||session.busy;
+  $('input').disabled=loading||restoring||session.busy||!session.ready;
 }
 function show(){
   $('history').replaceChildren();
@@ -19,7 +22,7 @@ function show(){
   }
 }
 $('load').addEventListener('click',async()=>{
-  if(loading||session.ready)return;
+  if(loading||restoring||session.ready)return;
   if(!confirm('¿Autorizas descargar aproximadamente 618 MB de pesos más archivos auxiliares? Usa Wi-Fi. Este modelo es experimental.'))return;
   loading=true;controls();let generator;
   try{
@@ -46,7 +49,7 @@ $('load').addEventListener('click',async()=>{
 });
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
-  if(!session.ready||session.busy)return;
+  if(restoring||!session.ready||session.busy)return;
   const text=$('input').value.trim();if(!text)return;
   const promise=session.ask(text);controls();status('Generando localmente…');
   try{
@@ -56,5 +59,35 @@ $('form').addEventListener('submit',async e=>{
   catch(e){status('No se recibió una respuesta válida: '+String(e?.message||e).slice(0,200))}
   finally{controls()}
 });
-$('clear').addEventListener('click',()=>{session.clear();show();activeRoles=[];status(session.ready?'Conversación borrada de esta sesión.':'Motor sin cargar.')});
+$('clear').addEventListener('click',()=>{if(restoring||session.busy||loading)return;if(session.history.length&&!confirm('¿Borrar esta conversación temporal?'))return;session.clear();show();activeRoles=[];status(session.ready?'Conversación borrada de esta sesión.':'Motor sin cargar.')});
 controls();
+
+const backupStatus=s=>$('backup-status').textContent=s;
+$('export-chat').addEventListener('click',()=>{
+  if(loading||restoring||session.busy||!session.history.length)return;
+  if(!confirm('¿Guardar una copia JSON sin cifrar en tu dispositivo? Puede contener información privada.'))return;
+  let url;
+  try{
+    const blob=new Blob([session.exportHistory()],{type:'application/json'});
+    url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='sjm360-conversacion.json';document.body.append(a);a.click();a.remove();
+    backupStatus('Se solicitó guardar el archivo. Comprueba tus descargas.');
+  }catch(e){backupStatus('No se pudo preparar el respaldo: '+String(e?.message||e).slice(0,160))}
+  finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),60000)}
+});
+$('import-chat').addEventListener('click',()=>{
+  if(loading||restoring||session.busy)return;
+  if(!confirm('¿Restaurar un archivo propio? Reemplazará la conversación temporal actual. No se ejecutará ninguna acción ni se cargará el modelo.'))return;
+  $('chat-file').click();
+});
+$('chat-file').addEventListener('change',async()=>{
+  const file=$('chat-file').files?.[0];$('chat-file').value='';
+  if(!file||loading||restoring||session.busy)return;
+  restoring=true;controls();
+  try{
+    if(file.size>MAX_BACKUP_BYTES)throw Error('Archivo demasiado grande');
+    session.restoreHistory(await file.text());activeRoles=[];show();
+    backupStatus('Conversación restaurada. No se ha generado ninguna respuesta.');
+  }catch(e){backupStatus('No se restauró el archivo: '+String(e?.message||e).slice(0,160))}
+  finally{restoring=false;controls()}
+});
