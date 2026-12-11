@@ -153,6 +153,11 @@ class SpeechDiagnosticCompatibilityTests(unittest.TestCase):
         probe["verified_form_fields"][1]["type"] = "text"
         self.assertEqual(handoff(probe).get("reason"), "observed_form_schema_mismatch")
 
+    def test_changed_consent_label_is_blocked(self):
+        probe = good_probe()
+        probe["verified_form_fields"][2]["label"] = "I agree to all terms"
+        self.assertEqual(handoff(probe).get("reason"), "observed_form_schema_mismatch")
+
     def test_wrong_case_or_url_is_blocked(self):
         result = handoff(case_key="radar240:synthetic:ypai-speech:wrong-case")
         self.assertEqual(result.get("reason"), "fixture_case_url_mismatch")
