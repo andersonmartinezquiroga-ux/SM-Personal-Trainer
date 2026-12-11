@@ -20,6 +20,7 @@ DECLARE
     v_existing_tables integer;
     v_fn record;
     v_table record;
+    v_column record;
 BEGIN
     IF current_user <> 'postgres' OR session_user <> 'postgres' THEN
         RAISE EXCEPTION 'Stopped: candidate must run as postgres with postgres session_user';
@@ -88,6 +89,58 @@ BEGIN
         RAISE EXCEPTION 'Stopped: reviewed radar view or global queue owner/kind drifted';
     END IF;
 
+    -- Verify every source column/type consumed by the new RPCs and owner bootstrap.
+    FOR v_column IN
+      SELECT * FROM (VALUES
+        ('sjm_ops.kairos_ui_seen_v1','titular','uuid'),
+        ('sjm_ops.kairos_ui_seen_v1','evento','text'),
+        ('sjm_ops.c360_news_reviewed_message_v1','gmail_id','text'),
+        ('sjm_ops.c360_news_reviewed_message_v1','event_key','text'),
+        ('sjm_ops.c360_news_reviewed_message_v1','classification','text'),
+        ('sjm_ops.c360_news_reviewed_message_v1','alert_state','text'),
+        ('sjm_ops.c360_news_reviewed_message_v1','reviewed_at','timestamp with time zone'),
+        ('sjm_ops.c360_news_reviewed_message_v1','kairos_vence','timestamp with time zone'),
+        ('sjm_ops.mando18','id','bigint'),
+        ('sjm_ops.mando18','radar','integer'),
+        ('sjm_ops.mando18','tarea','text'),
+        ('sjm_ops.mando18','creado','timestamp with time zone'),
+        ('sjm_ops.mando18','evidencia','text'),
+        ('sjm_ops.mando18','finalizado','timestamp with time zone'),
+        ('sjm_ops.c360_radar_resume_latest_v1','radar_id','smallint'),
+        ('sjm_ops.c360_radar_resume_latest_v1','mission','text'),
+        ('sjm_ops.c360_radar_resume_latest_v1','execution_state','text'),
+        ('sjm_ops.c360_radar_resume_latest_v1','revision','bigint'),
+        ('sjm_ops.c360_radar_resume_latest_v1','created_at','timestamp with time zone'),
+        ('sjm_ops.c360_radar_resume_latest_v1','summary','jsonb'),
+        ('sjm_ops.c360_radar_resume_latest_v1','blockers','text'),
+        ('sjm_ops.c360_radar_resume_latest_v1','next_action','text'),
+        ('public.sjm_kairos_phone_devices_v1','owner_id','uuid'),
+        ('public.sjm_kairos_phone_devices_v1','enabled','boolean'),
+        ('auth.users','id','uuid'),
+        ('auth.users','email','character varying(255)'),
+        ('auth.users','email_confirmed_at','timestamp with time zone'),
+        ('auth.users','is_anonymous','boolean'),
+        ('auth.users','banned_until','timestamp with time zone'),
+        ('auth.users','deleted_at','timestamp with time zone'),
+        ('auth.sessions','id','uuid'),
+        ('auth.sessions','user_id','uuid'),
+        ('auth.sessions','not_after','timestamp with time zone')
+      ) AS expected(relation_name,column_name,type_name)
+    LOOP
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+        WHERE c.oid=pg_catalog.to_regclass(v_column.relation_name)
+          AND a.attname=v_column.column_name
+          AND a.attnum>0 AND NOT a.attisdropped
+          AND pg_catalog.format_type(a.atttypid,a.atttypmod)=v_column.type_name
+      ) THEN
+        RAISE EXCEPTION 'Stopped: expected source column %.% with type % is missing or drifted',
+          v_column.relation_name,v_column.column_name,v_column.type_name;
+      END IF;
+    END LOOP;
+
     IF NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_index i
         WHERE i.indrelid='sjm_ops.kairos_ui_seen_v1'::regclass
@@ -102,7 +155,8 @@ BEGIN
         FROM pg_catalog.pg_class c
         WHERE c.oid IN (
           'sjm_ops.kairos_ui_seen_v1'::regclass,
-          'sjm_ops.c360_news_reviewed_message_v1'::regclass
+          'sjm_ops.c360_news_reviewed_message_v1'::regclass,
+          'sjm_ops.kairos_mentor_allowed_v1'::regclass
         )
     LOOP
         IF v_table.relowner<>'postgres'::pg_catalog.regrole
@@ -142,6 +196,13 @@ BEGIN
           AND p.proowner='postgres'::pg_catalog.regrole
           AND p.prosecdef
           AND p.proconfig @> ARRAY[v_fn.config]::text[]
+          AND pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
+          AND NOT pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
+          AND NOT EXISTS(
+            SELECT 1 FROM pg_catalog.aclexplode(
+              COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+            ) a WHERE a.grantee NOT IN (p.proowner,v_authenticated)
+          )
       ) THEN
         RAISE EXCEPTION 'Stopped: legacy owner RPC % missing or metadata drifted',v_fn.signature;
       END IF;
