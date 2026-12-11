@@ -422,6 +422,15 @@ try:
     """,(USERS["owner"],)).fetchone()["n"]
     check("migration seeds exactly 64 non-expiring owner capabilities",owner_caps==64,owner_caps)
 
+    owner_access=call_as("owner","SELECT public.sjm_kairos_my_access_v1()")
+    check("self-access endpoint reports only the authenticated owner's 64 capabilities and 18 radar scopes",
+      owner_access["authorized"] is True and owner_access["is_owner"] is True
+      and len(owner_access["capabilities"])==64 and len(owner_access["radars"])==18,
+      {"is_owner":owner_access["is_owner"],"capabilities":len(owner_access["capabilities"]),
+       "radars":owner_access["radars"]})
+    check("account without capabilities cannot discover an authorized profile",
+      expect_denied("none","SELECT public.sjm_kairos_my_access_v1()"))
+
     tables=conn.execute("""
       SELECT count(*) AS n FROM pg_catalog.pg_class c
       WHERE c.oid IN (
@@ -434,14 +443,19 @@ try:
     check("all three new private tables are postgres-owned with RLS and no policies",tables==3,tables)
 
     alerts_grant=call_as("owner",
-      "SELECT public.sjm_kairos_access_admin_v1(%s,'alerts_viewer',NULL,'grant',NULL)",
-      (USERS["alerts"],))
-    check("owner can grant alerts_viewer with default 90-day expiry",
+      "SELECT public.sjm_kairos_access_admin_email_v1(%s,'alerts_viewer',NULL,'grant',NULL)",
+      ("alerts@example.invalid",))
+    check("owner can grant alerts_viewer by confirmed email with default 90-day expiry",
       alerts_grant["changed_count"]==2
       and alerts_grant["expires_at"] is not None
       and datetime.fromisoformat(alerts_grant["expires_at"].replace("Z","+00:00"))<=datetime.now(timezone.utc)+timedelta(days=90),
       alerts_grant)
 
+    alerts_access=call_as("alerts","SELECT public.sjm_kairos_my_access_v1()")
+    check("limited account can discover only its own alert capability",
+      alerts_access["authorized"] is True and alerts_access["is_owner"] is False
+      and alerts_access["can_read_alerts"] is True and alerts_access["radars"]==[],
+      alerts_access)
     alert_rows=call_as("alerts","SELECT public.sjm_kairos_ui_alert_v2(NULL)")
     check("alerts_viewer reads only the priority alert feed",
       len(alert_rows)==2 and all(x["id"] not in ("aabbcc003","aabbcc004") for x in alert_rows),alert_rows)
@@ -505,9 +519,18 @@ try:
       and expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(7::smallint,'siga')")
       and expect_denied("radar_operator","SELECT public.sjm_kairos_queue_request_v1(7::smallint,NULL)"))
 
-    check("limited users cannot approve or reject requests",
+    check("limited users cannot approve or reject requests or list the owner review queue",
       expect_denied("radar_operator",
-        "SELECT public.sjm_kairos_queue_review_v1(%s,'approve')",(request["request_id"],)))
+        "SELECT public.sjm_kairos_queue_review_v1(%s,'approve')",(request["request_id"],))
+      and expect_denied("radar_operator",
+        "SELECT public.sjm_kairos_queue_requests_read_v1('pending_review')"))
+    pending_requests=call_as("owner",
+      "SELECT public.sjm_kairos_queue_requests_read_v1('pending_review')")
+    check("owner can list pending requests with requester identity and exact radar scope",
+      len(pending_requests)==1 and pending_requests[0]["request_id"]==request["request_id"]
+      and pending_requests[0]["requester_id"]==str(USERS["radar_operator"])
+      and pending_requests[0]["radar_id"]==7,
+      pending_requests)
     reviewed=call_as("owner",
       "SELECT public.sjm_kairos_queue_review_v1(%s,'approve')",(request["request_id"],))
     check("owner review only marks manual-dispatch eligibility",
@@ -545,6 +568,13 @@ try:
       and expect_denied("radar_operator",
         "SELECT public.sjm_kairos_access_admin_v1(%s,'alerts_viewer',NULL,'grant',NULL)",
         (USERS["none"],)))
+    check("email delegation rejects unknown targets and non-owner callers",
+      expect_denied("owner",
+        "SELECT public.sjm_kairos_access_admin_email_v1(%s,'alerts_viewer',NULL,'grant',NULL)",
+        ("unknown@example.invalid",))
+      and expect_denied("radar_operator",
+        "SELECT public.sjm_kairos_access_admin_email_v1(%s,'alerts_viewer',NULL,'grant',NULL)",
+        ("none@example.invalid",)))
 
     # Add intentionally invalid grant rows as postgres to verify fail-closed checks.
     now=datetime.now(timezone.utc)
@@ -581,6 +611,10 @@ try:
         pg_catalog.has_function_privilege('authenticated','sjm_ops.kairos_authorize_v1(text,smallint)','EXECUTE') AS auth_helper,
         pg_catalog.has_function_privilege('anon','public.sjm_kairos_ui_alert_v2(text)','EXECUTE') AS anon_alert,
         pg_catalog.has_function_privilege('authenticated','public.sjm_kairos_ui_alert_v2(text)','EXECUTE') AS auth_alert,
+        pg_catalog.has_function_privilege('anon','public.sjm_kairos_my_access_v1()','EXECUTE') AS anon_access,
+        pg_catalog.has_function_privilege('authenticated','public.sjm_kairos_my_access_v1()','EXECUTE') AS auth_access,
+        pg_catalog.has_function_privilege('anon','public.sjm_kairos_queue_requests_read_v1(text)','EXECUTE') AS anon_review_list,
+        pg_catalog.has_function_privilege('anon','public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz)','EXECUTE') AS anon_email_admin,
         pg_catalog.has_table_privilege('authenticated','sjm_ops.kairos_principal_capabilities_v1','SELECT') AS auth_caps_table
     """).fetchone()
     check("private helper and capability table are not directly accessible",
@@ -588,8 +622,10 @@ try:
       and acl["auth_helper"] is False and acl["auth_caps_table"] is False
       and expect_denied("radar_operator",
         "SELECT count(*) FROM sjm_ops.kairos_principal_capabilities_v1"),acl)
-    check("new alert RPC is authenticated-only, not anon",
-      acl["anon_alert"] is False and acl["auth_alert"] is True,acl)
+    check("new scoped and administration RPCs are authenticated-only, not anon",
+      acl["anon_alert"] is False and acl["auth_alert"] is True
+      and acl["anon_access"] is False and acl["auth_access"] is True
+      and acl["anon_review_list"] is False and acl["anon_email_admin"] is False,acl)
 
     legacy_after=owner_legacy_hash(conn)
     check("all eight legacy owner RPC bodies, search paths and ACLs remain unchanged",
@@ -618,6 +654,9 @@ try:
             "public.sjm_kairos_queue_request_v1(smallint,text)",
             "public.sjm_kairos_queue_review_v1(uuid,text)",
             "public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz)",
+            "public.sjm_kairos_my_access_v1()",
+            "public.sjm_kairos_queue_requests_read_v1(text)",
+            "public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz)",
             "sjm_ops.kairos_authorize_v1(text,smallint)"
           )))
     active_non_owner=conn.execute("""
@@ -650,9 +689,11 @@ try:
     check("candidate can be reapplied after rollback using retained tables",
       reapply_owner_caps==64 and reapply_non_owner==0,
       {"owner_caps":reapply_owner_caps,"active_non_owner_caps":reapply_non_owner})
-    check("reapplied scoped RPC is live only for the original owner until new delegation",
+    check("reapplied scoped RPCs expose the original owner's self-access only",
       call_as("owner","SELECT public.sjm_kairos_ui_alert_v2(NULL)") is not None
-      and expect_denied("alerts","SELECT public.sjm_kairos_ui_alert_v2(NULL)"))
+      and call_as("owner","SELECT public.sjm_kairos_my_access_v1()")["is_owner"] is True
+      and expect_denied("alerts","SELECT public.sjm_kairos_ui_alert_v2(NULL)")
+      and expect_denied("alerts","SELECT public.sjm_kairos_my_access_v1()"))
 
 except Exception as exc:
     failure={"type":type(exc).__name__,"message":str(exc),"traceback":traceback.format_exc()}
