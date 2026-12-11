@@ -135,13 +135,13 @@ BEGIN
           AND p_latest.observed_at = p.observed_at
       ) = 1
       AND pg_catalog.length(pg_catalog.btrim(p.evidence_note)) >= 70
-      AND EXISTS (
-        SELECT 1
+      AND (
+        SELECT pg_catalog.count(*)
         FROM sjm_ops.factory360_events_v1 ev
         WHERE ev.item_key = i.item_key
           AND ev.station_no = 3
           AND ev.outcome = 'pass'
-      )
+      ) = 1
       -- A confirmed station-4 event must never be replayed from station 4.
       AND NOT EXISTS (
         SELECT 1
@@ -208,6 +208,13 @@ BEGIN
          AND v_step->>'application_submitted' = 'false'
          AND v_step->>'no_submission' = 'true'
          AND v_step->>'eligibility_verified' = 'false'
+         AND (
+           SELECT pg_catalog.count(*)
+           FROM sjm_ops.factory360_events_v1 ev4
+           WHERE ev4.item_key = v_item
+             AND ev4.station_no = 4
+             AND ev4.outcome = 'pass'
+         ) = 1
          AND EXISTS (
            SELECT 1
            FROM sjm_ops.factory360_events_v1 ev4

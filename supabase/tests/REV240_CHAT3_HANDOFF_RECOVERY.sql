@@ -621,7 +621,7 @@ INSERT INTO sjm_ops.browser_jobs
 SELECT
   'qa-job-proof-mismatch','inspect','https://jobs.example.test/qa-proof-mismatch','done',
   t.old_observed,
-  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-mismatch"}'
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-mismatch"}'::jsonb
 FROM t;
 
 WITH t AS (
@@ -632,13 +632,13 @@ INSERT INTO sjm_ops.browser_jobs
 SELECT
   'qa-job-proof-tie-a','inspect','https://jobs.example.test/qa-proof-tie','done',
   t.tied_observed,
-  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'::jsonb
 FROM t
 UNION ALL
 SELECT
   'qa-job-proof-tie-b','inspect','https://jobs.example.test/qa-proof-tie','done',
   t.tied_observed,
-  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'::jsonb
 FROM t;
 
 INSERT INTO sjm_ops.factory360_source_proofs_v1
