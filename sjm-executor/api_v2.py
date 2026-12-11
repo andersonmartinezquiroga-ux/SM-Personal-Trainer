@@ -1,5 +1,16 @@
 """SJM browser executor: public inspection plus explicitly gated role submissions."""
-import json, os, secrets, threading, tempfile, re, hashlib
+import json, os, secrets, threading, tempfile, re, hashlib, sys
+
+# Only this local CLI diagnostic installs a socket-denying audit hook.
+_FOLLOWUP_PACKAGE_SELF_TEST = __name__ == "__main__" and sys.argv[1:] == [
+    "--self-test-followup-package"
+]
+if _FOLLOWUP_PACKAGE_SELF_TEST:
+    def _deny_self_test_network(event, args):
+        if event.startswith("socket."):
+            raise RuntimeError("network prohibited in follow-up packaging self-test")
+    sys.addaudithook(_deny_self_test_network)
+
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -529,6 +540,20 @@ def isolated_runtime_self_test(port):
     return outcome
 
 if __name__ == "__main__":
+    if _FOLLOWUP_PACKAGE_SELF_TEST:
+        from diagnostics.rev240_deployed_receipt_followup import GmailReplyIdentityAdapter
+        from diagnostics.rev240_exact_followup_adapter import resume_exact_reader
+        if not (callable(GmailReplyIdentityAdapter) and callable(resume_exact_reader)):
+            raise SystemExit("follow-up package incomplete")
+        outcome = internal_followup_preview(None, None)
+        if outcome != {
+            "status": "blocked", "reason": "followup_runtime_unconfigured",
+            "production_followup_allowed": False, "storage_writes": 0,
+            "automatic_retry_allowed": False,
+        }:
+            raise SystemExit("unsafe follow-up packaging diagnostic")
+        print(json.dumps(outcome), flush=True)
+        raise SystemExit(0)
     demo = ThreadingHTTPServer(("127.0.0.1", 8765), H)
     threading.Thread(target=demo.serve_forever, daemon=True).start()
     if os.environ.get("RUN_BOOT_DIAGNOSTIC", "0") == "1":
