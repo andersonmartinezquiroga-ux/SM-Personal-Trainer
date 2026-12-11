@@ -444,7 +444,7 @@ try:
 
     alert_rows=call_as("alerts","SELECT public.sjm_kairos_ui_alert_v2(NULL)")
     check("alerts_viewer reads only the priority alert feed",
-      len(alert_rows)==3 and all(x["id"]!="aabbcc004" for x in alert_rows),alert_rows)
+      len(alert_rows)==2 and all(x["id"] not in ("aabbcc003","aabbcc004") for x in alert_rows),alert_rows)
     ack_rows=call_as("alerts","SELECT public.sjm_kairos_ui_alert_v2(%s)",("aabbcc001",))
     owner_rows=call_as("owner","SELECT public.sjm_kairos_ui_alert_v2(NULL)")
     active_for_owner=next(x for x in owner_rows if x["id"]=="aabbcc001")
