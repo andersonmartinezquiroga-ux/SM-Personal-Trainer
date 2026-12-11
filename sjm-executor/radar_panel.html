@@ -109,6 +109,13 @@ body:has(#app:not([hidden])) .page-head p{color:#dadada}
 #section[data-mode=category] #section-title,#section[data-mode=category] #description{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 #section[data-mode=category] .opportunity-filters{margin-top:0}
 #section[data-mode=category] .category-filter-message{padding:8px 5px}
+
+.opportunity-filters button[data-filter]:not([data-filter=all]){display:inline-flex;align-items:center;gap:6px}
+.opportunity-filters button[data-filter]:not([data-filter=all])::before{content:"";width:11px;height:11px;flex:none;border-radius:50%;background:var(--filter-color)}
+.opportunity-filters button[data-filter=green]{--filter-color:#87dfa6}
+.opportunity-filters button[data-filter=blue]{--filter-color:#92c3ff}
+.opportunity-filters button[data-filter=yellow]{--filter-color:#f1cf73}
+.opportunity-filters button[data-filter=red]{--filter-color:#ffaeae}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">

@@ -104,14 +104,18 @@ const addActivity=(target,count,cls)=>{
  if(!count)return;
  const mark=document.createElement("span");mark.className=cls;mark.textContent=String(count);mark.title=count+" registros vigentes";mark.setAttribute("aria-label",mark.title);target.append(mark);
 };
+const sentStatus=s=>/^(application_sent|postulacion enviada con acuse|postulacion enviada|enviada)$/.test(norm(s));
+const hasSendEvidence=r=>["acuse_referenciado_en_base","referencia_de_comprobante"].includes(r.verification);
 const stateOf=r=>{
- const s=norm(r.status), sent=/^(application_sent|awaiting_response|postulacion enviada con acuse|pendiente respuesta)$/.test(s), replied=/^(response|respuesta recibida)$/.test(s), approved=s==="approved";
+ const s=norm(r.status), sent=sentStatus(r.status), replied=/^(response|respuesta recibida)$/.test(s);
  const now=Date.now(), due=r.due?Date.parse(r.due):NaN;
- if(approved)return ["green","Aprobación registrada","Revisar la aprobación y el siguiente paso."];
- if(Number.isFinite(due)&&due>=now&&due-now<=86400000)return ["red","Vence pronto","Revisar los requisitos antes del cierre."];
+ if(sent&&hasSendEvidence(r))return ["green","Enviada · con referencia","Esperar respuesta, sin volver a postular."];
  if(s==="needs_owner_approval"||s==="requiere autorizacion")return ["red","Requiere autorización","Revisar el paso que requiere autorización."];
+ if(s==="approved")return ["blue","Aprobación registrada","Revisar la aprobación y el siguiente paso."];
  if(replied)return ["blue","Respuesta recibida","Revisar qué pide la respuesta."];
- if(sent)return ["blue","En seguimiento","Revisar si llegó una respuesta."];
+ if(sent)return ["blue","Envío reportado · sin comprobar","Verificar el comprobante antes de marcarla como enviada."];
+ if(/^(awaiting_response|pendiente respuesta|consulta enviada|query_sent)$/.test(s))return ["blue","En seguimiento","Revisar si llegó una respuesta."];
+ if(Number.isFinite(due)&&due>=now&&due-now<=86400000)return ["red","Vence pronto","Revisar los requisitos antes del cierre."];
  return ["yellow","Pendiente","Confirmar requisitos y preparar la gestión."];
 };
 const renderHistory=(root,regionId,slot=null)=>{
@@ -128,7 +132,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  back.type="button";forward.type="button";back.textContent="Anterior";forward.textContent="Siguiente";counter.setAttribute("aria-live","polite");pager.append(back,counter,forward);
  const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","blue","red","yellow"].indexOf(a[1][0])-["green","blue","red","yellow"].indexOf(b[1][0]));
  let visible=[],active=0,filter="all";
- const labels=[["all","Todas"],["green","Favorables"],["blue","En seguimiento"],["yellow","Pendientes"],["red","Urgentes"]];
+ const labels=[["all","Todas"],["green","Enviadas"],["blue","En seguimiento"],["yellow","Pendientes"],["red","Urgentes"]];
  const line=(label,value)=>{const p=document.createElement("p"), b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(value));return p;};
  const update=()=>{counter.textContent=visible.length?(active+1)+" de "+visible.length:"0 fichas";back.disabled=active===0;forward.disabled=active>=visible.length-1;};
  const go=(n)=>{const i=Math.max(0,Math.min(n,visible.length-1)),child=strip.children[i];if(!child)return;active=i;
@@ -151,8 +155,8 @@ const renderHistory=(root,regionId,slot=null)=>{
  for(const [key,label] of labels){const b=document.createElement("button");b.type="button";b.dataset.filter=key;b.textContent=label;b.addEventListener("click",()=>{filter=key;draw();});bar.append(b);}
  const totals=document.createElement("section"), totalsTitle=document.createElement("h3");totals.className="category-totals";totalsTitle.textContent="Totales de esta categoría";totals.append(totalsTitle);
  const counted=key=>ranked.filter(([,s])=>s[0]===key).length;
- const applications=rows.filter(r=>/^(application_sent|postulacion enviada con acuse)$/.test(norm(r.status))).length;
- for(const [label,n] of [["Postulaciones registradas",applications],["Favorables",counted("green")],["En seguimiento",counted("blue")],["Pendientes",counted("yellow")],["Urgentes",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
+ const applications=rows.filter(r=>sentStatus(r.status)).length;
+ for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["En seguimiento",counted("blue")],["Pendientes",counted("yellow")],["Urgentes",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
  box.append(bar,summary,strip,pager,totals);draw();
 };
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
