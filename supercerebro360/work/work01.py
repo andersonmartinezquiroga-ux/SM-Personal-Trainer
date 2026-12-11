@@ -63,7 +63,7 @@ class Worker:
     def enqueue(self, payload, priority, role='01'):
         if not isinstance(role,str) or not (role == 'other' or (len(role)==2 and role.isdigit())):
             raise ValueError('invalid worker role')
-        identity=payload if role == '01' else role+'\\n'+payload
+        identity=payload if role == '01' else role+'|'+payload
         job=hashlib.sha256(identity.encode()).hexdigest()
         with self.tx() as db:
             db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',(job,payload,'queued',priority,role,time.time()))
