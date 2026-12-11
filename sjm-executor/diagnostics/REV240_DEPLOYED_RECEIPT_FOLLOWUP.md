@@ -30,6 +30,19 @@ REV240_DEPLOYED_WRITER_SOURCE=/absolute/path/to/checkout-at-5e75209 \\
 
 The existing Chat 10 consumer tests continue to run in the same workflow. CI checks out the deployed writer with \`persist-credentials: false\`; neither test suite uses a live database, mailbox, portal, Render service, or deployment.
 
+## Disposable PostgreSQL readback validation (11 Dec 2026)
+
+The exact four-SELECT readback file was checked against the actual Supabase metadata column-by-column. A second CI job now starts a disposable PostgreSQL 16 service and loads \`REV240_READONLY_RECEIPT_FOLLOWUP_FIXTURE.sql\`, which contains only fictional \`example.invalid\` URLs, synthetic case keys, synthetic UUIDs, and synthetic message IDs.
+
+\`test_rev240_readonly_receipt_followup_sql.py\` executes the real readback SQL file with psql against that disposable database. It verifies:
+1. Exact case + URL returns one claim, one receipt and one evidence row.
+2. A message ID collision across two synthetic cases is surfaced as a cross-case collision, while an unrelated event in the second case is not returned.
+3. A mismatched application URL returns no claim, receipt or receipt-evidence payload.
+
+The CI run completed successfully: 32 Chat 10 consumer tests + 24 deployed-writer/Gmail-boundary tests + 3 PostgreSQL readback tests = **59 passing tests**. This validates SQL syntax, actual selected column names, joins, exact matching and the synthetic dedupe behavior. It does not read production rows or authorize production access.
+
+Exact successful run: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48677919160
+
 ## Authorized route investigation
 
 No account-holder password, OAuth secret, refresh token, service-role key, or Render environment value was read.
