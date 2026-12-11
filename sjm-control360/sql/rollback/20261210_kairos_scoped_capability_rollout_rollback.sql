@@ -44,7 +44,7 @@ END;
 $preflight$;
 
 WITH owner_user AS (
-  SELECT u.id
+  SELECT DISTINCT u.id
   FROM auth.users u
   JOIN sjm_ops.kairos_mentor_allowed_v1 a
     ON a.email_sha256=pg_catalog.encode(
