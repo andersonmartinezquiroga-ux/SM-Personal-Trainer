@@ -224,19 +224,25 @@ ON CONFLICT(source_id) DO UPDATE
   SET checked_at=excluded.checked_at,source_sha256=excluded.source_sha256,
       eligibility_note=excluded.eligibility_note;
 
+WITH sync AS (
+  SELECT sjm_ops.c360_pulse_15m_command_center_v1() AS result
+)
 SELECT sjm_ops.qa_assert(
-  (sjm_ops.c360_pulse_15m_command_center_v1()->>'visited')::integer=8
-  AND (sjm_ops.c360_pulse_15m_command_center_v1()->>'updated')::integer=8,
-  'first scheduled refresh did not create exactly eight registry rows');
+  (result->>'visited')::integer=8 AND (result->>'updated')::integer=8,
+  'first scheduled refresh did not create exactly eight registry rows')
+FROM sync;
 
 -- Replay the same source IDs with only checked_at changed.
 UPDATE sjm_ops.radar_github_observations
 SET checked_at=checked_at+interval '1 minute';
 
+WITH sync AS (
+  SELECT sjm_ops.c360_pulse_15m_command_center_v1() AS result
+)
 SELECT sjm_ops.qa_assert(
-  (sjm_ops.c360_pulse_15m_command_center_v1()->>'visited')::integer=8
-  AND (sjm_ops.c360_pulse_15m_command_center_v1()->>'updated')::integer=0,
-  'replayed scheduled refresh was not idempotent');
+  (result->>'visited')::integer=8 AND (result->>'updated')::integer=0,
+  'replayed scheduled refresh was not idempotent')
+FROM sync;
 SELECT sjm_ops.qa_assert(
   (SELECT count(*) FROM sjm_ops.radar_github_observations)=8,
   'source connector created duplicate observation rows');
