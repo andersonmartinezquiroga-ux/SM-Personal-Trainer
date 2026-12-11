@@ -24,7 +24,7 @@ BEGIN
 
   IF pg_catalog.md5(
        pg_catalog.pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure)
-     ) <> '2693cbcc89e540da65213b1b5f4ded91' THEN
+     ) <> '673f613bab16c7aa3b8f1b9d66c6f458' THEN
     RAISE EXCEPTION 'live handoff function checksum differs from the reviewed rollback target';
   END IF;
 
