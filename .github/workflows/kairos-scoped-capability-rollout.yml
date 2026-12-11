@@ -1,0 +1,66 @@
+name: KAIRÓS scoped capability rollout — candidate and rollback proof
+
+on:
+  push:
+    branches:
+      - "control360/**"
+    paths:
+      - "sjm-control360/sql/candidates/20261210_kairos_scoped_capability_rollout.sql"
+      - "sjm-control360/sql/rollback/20261210_kairos_scoped_capability_rollout_rollback.sql"
+      - "sjm-control360/tests/kairos_scoped_capability_rollout_postgres.py"
+      - "sjm-control360/docs/KAIROS_SCOPED_CAPABILITY_ROLLOUT_2026-12-10.md"
+      - ".github/workflows/kairos-scoped-capability-rollout.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kairos-scoped-capability-rollout
+  cancel-in-progress: false
+
+jobs:
+  candidate-and-rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned PostgreSQL driver
+        run: python -m pip install "psycopg[binary]==3.2.3"
+      - name: Apply candidate, test scoped access and prove rollback
+        run: python sjm-control360/tests/kairos_scoped_capability_rollout_postgres.py
+      - name: Preserve rollout acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairos-scoped-capability-rollout
+          path: sjm-control360/evidence/kairos-scoped-capability-rollout.json
+          retention-days: 30
+          if-no-files-found: error
