@@ -9,6 +9,7 @@ on:
       - supercerebro360/test-chat-session.mjs
       - supercerebro360/chat-role-context.mjs
       - supercerebro360/test-chat-role-context.mjs
+      - supercerebro360/test-chat-runtime.mjs
       - supercerebro360/chat-runtime.mjs
       - supercerebro360/chat.html
       - .github/workflows/sjm-work045-role-router.yml
@@ -29,4 +30,4 @@ jobs:
           node --version
           git diff --check
           node --check supercerebro360/chat-runtime.mjs
-          node --test supercerebro360/test-chat-backup.mjs supercerebro360/test-chat-role-context.mjs supercerebro360/test-local-bridge.mjs supercerebro360/test-chat-session.mjs supercerebro360/test-mobile-voice.mjs supercerebro360/test-device-check.mjs
+          node --test supercerebro360/test-chat-runtime.mjs supercerebro360/test-chat-backup.mjs supercerebro360/test-chat-role-context.mjs supercerebro360/test-local-bridge.mjs supercerebro360/test-chat-session.mjs supercerebro360/test-mobile-voice.mjs supercerebro360/test-device-check.mjs
