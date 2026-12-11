@@ -52,7 +52,13 @@ class SpeechDiagnosticCompatibilityTests(unittest.TestCase):
         self.assertFalse(result["external_submission"])
 
     def test_missing_diagnostic_is_blocked(self):
-        self.assertEqual(handoff(None).get("reason"), "diagnostic_missing")
+        result = prepare_handoff_from_speech_diagnostic(
+            None,
+            fixture_id=FIXTURE["fixture_id"],
+            case_key=FIXTURE["case_key"],
+            application_url=FIXTURE["application_url"],
+        )
+        self.assertEqual(result.get("reason"), "diagnostic_missing")
 
     def test_online_diagnostic_is_blocked(self):
         probe = good_probe()
