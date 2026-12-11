@@ -7,7 +7,7 @@ import os
 import secrets
 import sqlite3
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, ExitStack
 from html.parser import HTMLParser
 from pathlib import Path
 from work_tools import build_calculator, OPERATIONS
@@ -31,7 +31,10 @@ class Worker:
         self.root.mkdir(parents=True, exist_ok=True)
         self.db = self.root / 'work.sqlite'
         with self.tx() as db:
-            db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL, priority INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, evidence TEXT, updated REAL NOT NULL)')
+            db.execute("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL, priority INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, evidence TEXT, role TEXT NOT NULL DEFAULT '01', updated REAL NOT NULL)")
+            columns = {row[1] for row in db.execute('PRAGMA table_info(jobs)')}
+            if 'role' not in columns:
+                db.execute("ALTER TABLE jobs ADD COLUMN role TEXT NOT NULL DEFAULT '01'")
     @contextmanager
     def tx(self):
         with closing(sqlite3.connect(self.db, timeout=5)) as db, db:
@@ -41,26 +44,28 @@ class Worker:
         if not isinstance(title,str) or not isinstance(description,str) or not title.strip() or len(title)>150 or len(description)>3000 or type(priority) is not int or not 0<=priority<=10:
             raise ValueError('invalid order')
         payload=json.dumps({'title':title,'description':description,'tool':'static_page'},sort_keys=True,ensure_ascii=False)
-        return self.enqueue(payload, priority)
+        return self.enqueue(payload, priority, role='04')
     def submit_calculator(self, operation, priority=0):
         if operation not in OPERATIONS or type(priority) is not int or not 0<=priority<=10:
             raise ValueError("invalid calculator order")
-        return self.enqueue(json.dumps({"tool":"calculator", "operation":operation},sort_keys=True), priority)
+        return self.enqueue(json.dumps({"tool":"calculator", "operation":operation},sort_keys=True), priority, role='01')
     def submit_research(self, query, sources, priority=0):
         validate_research(query, sources)
         if type(priority) is not int or not 0<=priority<=10:
             raise ValueError("invalid priority")
-        return self.enqueue(json.dumps({"tool":"research", "query":query,"sources":sources},sort_keys=True,ensure_ascii=False),priority)
+        return self.enqueue(json.dumps({"tool":"research", "query":query,"sources":sources},sort_keys=True,ensure_ascii=False),priority,role='02')
     def submit_data(self, text):
         parse_csv(text)
-        return self.enqueue(json.dumps({"tool":"data_report","csv":text},sort_keys=True,ensure_ascii=False),0)
+        return self.enqueue(json.dumps({"tool":"data_report","csv":text},sort_keys=True,ensure_ascii=False),0,role='05')
     def submit_diagnostic(self, check_id):
         validate_id(check_id)
-        return self.enqueue(json.dumps({"tool":"workspace_diagnostic","check_id":check_id},sort_keys=True),0)
-    def enqueue(self, payload, priority):
+        return self.enqueue(json.dumps({"tool":"workspace_diagnostic","check_id":check_id},sort_keys=True),0,role='06')
+    def enqueue(self, payload, priority, role='01'):
+        if not isinstance(role,str) or not (role == 'other' or (len(role)==2 and role.isdigit())):
+            raise ValueError('invalid worker role')
         job=hashlib.sha256(payload.encode()).hexdigest()
         with self.tx() as db:
-            db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,updated) VALUES (?,?,?,?,?)',(job,payload,'queued',priority,time.time()))
+            db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',(job,payload,'queued',priority,role,time.time()))
         return job
     def status(self, job):
         with self.tx() as db:
@@ -71,32 +76,65 @@ class Worker:
         old,new=transitions[action]
         with self.tx() as db:
             return db.execute('UPDATE jobs SET status=?,updated=? WHERE id=? AND status=?',(new,time.time(),job,old)).rowcount==1
-    def recover(self, min_age=300):
-        with execution_lock(self.root):
+    def _lock_name(self, role):
+        return 'worker-'+(role if role in ('01','02','04','06') else 'other')
+
+    def recover(self, min_age=300, role=None):
+        if role is not None:
+            with execution_lock(self.root,name=self._lock_name(role)):
+                return self._recover_locked(min_age,role)
+        with ExitStack() as stack:
+            for name in ('execution','worker-01','worker-02','worker-04','worker-06','worker-other'):
+                stack.enter_context(execution_lock(self.root,name=name))
             return self._recover_locked(min_age)
-    def _recover_locked(self, min_age):
-        # Only for cooperating executors; caller holds the OS lock.
+
+    def _recover_locked(self, min_age, role=None):
+        # Caller holds the global lock set or the selected role lock.
+        query="UPDATE jobs SET status=CASE WHEN attempts>=3 THEN 'failed' ELSE 'queued' END,updated=? WHERE status='running' AND updated<=?"
+        args=[time.time(),time.time()-min_age]
+        if role == 'other':
+            query+=" AND role NOT IN ('01','02','04','06')"
+        elif role is not None:
+            query+=" AND role=?"; args.append(role)
         with self.tx() as db:
-            return db.execute("UPDATE jobs SET status=CASE WHEN attempts>=3 THEN 'failed' ELSE 'queued' END,updated=? WHERE status='running' AND updated<=?",(time.time(),time.time()-min_age)).rowcount
-    def claim(self):
+            return db.execute(query,args).rowcount
+
+    def claim(self, role=None):
+        query="SELECT id,payload,attempts FROM jobs WHERE status='queued' AND attempts<3"
+        args=[]
+        if role == 'other':
+            query+=" AND role NOT IN ('01','02','04','06')"
+        elif role is not None:
+            query+=" AND role=?"; args.append(role)
+        query+=" ORDER BY priority DESC,updated,id LIMIT 1"
         with self.tx() as db:
-            row=db.execute("SELECT id,payload,attempts FROM jobs WHERE status='queued' AND attempts<3 ORDER BY priority DESC,updated,id LIMIT 1").fetchone()
+            row=db.execute(query,args).fetchone()
             if row is None: return None
             db.execute("UPDATE jobs SET status='running',attempts=attempts+1,updated=? WHERE id=?",(time.time(),row[0]))
             return row[0],json.loads(row[1]),row[2]+1
     def finish(self, job, attempt, status, evidence):
         with self.tx() as db:
             return db.execute("UPDATE jobs SET status=?,evidence=?,updated=? WHERE id=? AND status='running' AND attempts=?",(status,json.dumps(evidence,ensure_ascii=False),time.time(),job,attempt)).rowcount==1
-    def run_once(self, fail=False, *, recover_interrupted=False):
+    def run_once(self, fail=False, *, recover_interrupted=False, role=None):
         try:
-            with execution_lock(self.root):
+            if role is None:
+                # The unfiltered compatibility path takes every role lock before recovery.
+                with ExitStack() as stack:
+                    for name in ('execution','worker-01','worker-02','worker-04','worker-06','worker-other'):
+                        stack.enter_context(execution_lock(self.root,name=name))
+                    if recover_interrupted:
+                        self._recover_locked(0)
+                    return self._run_locked(fail)
+            if not isinstance(role,str) or not (role == 'other' or (len(role)==2 and role.isdigit())):
+                raise ValueError('invalid worker role')
+            with execution_lock(self.root,name=self._lock_name(role)):
                 if recover_interrupted:
-                    self._recover_locked(0)
-                return self._run_locked(fail)
+                    self._recover_locked(0,role)
+                return self._run_locked(fail,role)
         except Busy:
             return None
-    def _run_locked(self, fail):
-        item=self.claim()
+    def _run_locked(self, fail, role=None):
+        item=self.claim(role)
         if item is None: return None
         job,payload,attempt=item
         try:
