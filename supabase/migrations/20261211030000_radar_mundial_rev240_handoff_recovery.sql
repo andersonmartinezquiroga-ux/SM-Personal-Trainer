@@ -49,6 +49,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path TO ''
 AS $function$
+-- REV240_CHAT3_HANDOFF_RECOVERY_CANDIDATE_20261211
 DECLARE
   v_candidate record;
   v_item text;

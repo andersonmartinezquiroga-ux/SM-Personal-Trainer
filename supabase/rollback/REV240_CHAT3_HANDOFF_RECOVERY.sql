@@ -14,6 +14,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1) THEN
     RAISE EXCEPTION 'recovery table is not empty; export and reconcile rows before rollback';
   END IF;
+
+  IF pg_catalog.position(
+       'REV240_CHAT3_HANDOFF_RECOVERY_CANDIDATE_20261211'
+       IN pg_catalog.pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure)
+     ) = 0 THEN
+    RAISE EXCEPTION 'live handoff function no longer matches this rollback candidate';
+  END IF;
 END
 $rollback_guard$;
 

@@ -86,6 +86,8 @@ jobs:
             -f supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql
 
       - name: Verify guarded rollback on disposable database
+        env:
+          PGPASSWORD: postgres
         run: |
           set -euo pipefail
           PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
