@@ -1,3 +1,4 @@
+import {encodeHistory,decodeHistory} from './chat-backup.mjs';
 // Bounded ephemeral chat state. No storage, network, or automatic actions here.
 export function cleanAnswer(raw) {
   if(typeof raw!=='string')throw Error('Respuesta inválida');
@@ -12,6 +13,8 @@ export function createSession(){
     get busy(){return busy},
     get history(){return history.map(x=>({...x}))},
     attach(fn){if(busy||typeof fn!=='function')throw Error('Motor inválido');generator=fn},
+    exportHistory(){if(busy)throw Error('Generación en curso');return encodeHistory(history)},
+    restoreHistory(raw){if(busy)throw Error('Generación en curso');const next=decodeHistory(raw);history=next},
     clear(){if(busy)throw Error('Generación en curso');history=[]},
     async ask(value){
       if(busy)throw Error('Generación en curso');
