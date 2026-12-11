@@ -102,14 +102,14 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
                 official_url text NOT NULL,
                 api_url text NOT NULL,
                 job_id text NOT NULL,
-                observed_at timestamptz NOT NULL,
+                observed_at timestamptz,
                 state text NOT NULL,
-                http_status integer NOT NULL,
-                evidence_digest text NOT NULL,
-                returned_url text NOT NULL,
-                question_count integer NOT NULL,
-                required_count integer NOT NULL,
-                public_schema jsonb NOT NULL
+                http_status integer,
+                evidence_digest text,
+                returned_url text,
+                question_count integer,
+                required_count integer,
+                public_schema jsonb
             );
         """, prepare=False)
 
