@@ -168,7 +168,7 @@ class Work01AutonomyAcceptance(unittest.TestCase):
 
         # A new scheduler process must recover the claimed stage and finish the same mission.
         self.service = subprocess.Popen(
-            [sys.executable,str(HERE/'mission_service.py'),'--root',str(self.root),'--interval','0.05'],
+            [sys.executable,str(HERE/'mission_service.py'),'--root',str(self.root),'--interval','0.1'],
             cwd=HERE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE
         )
         deadline=time.monotonic()+20
@@ -208,7 +208,12 @@ class Work01AutonomyAcceptance(unittest.TestCase):
         event_names=[event['event'] for event in events]
         for required in ('mission_created','step_queued','step_verified','step_recovered','mission_completed','delivered'):
             self.assertIn(required,event_names)
-        self.assertIn('received',[event['event'] for event in self.missions.events('not-a-mission')]) if False else None
+        with self.worker.tx() as db:
+            proposal_events=[row[0] for row in db.execute(
+                'SELECT event FROM mission_events WHERE proposal_id=?',(proposal['id'],)
+            ).fetchall()]
+        for required in ('received','planned','approval_requested','approved'):
+            self.assertIn(required,proposal_events)
         with self.worker.tx() as db:
             self.assertEqual(db.execute("SELECT status FROM mission_proposals WHERE id=?",(proposal['id'],)).fetchone()[0],'approved')
             self.assertEqual(db.execute("SELECT count(*) FROM jobs WHERE status='complete'").fetchone()[0],4)
