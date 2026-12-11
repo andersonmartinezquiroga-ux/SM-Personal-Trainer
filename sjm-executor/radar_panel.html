@@ -70,6 +70,18 @@ body:has(#app:not([hidden])) .page-head h1,#app .side-top strong{font-size:28px;
 #app #report li,#app #overview li,#composer #command{font-size:23px;font-weight:400}
 #app #overview strong,#app #report strong{font-size:1.03em;font-weight:500}
 @media(max-width:760px){#app .side{width:min(92vw,370px)}}
+.radar-tree .activity-beacon,.radar-row-beacon{display:inline-flex;align-items:center;gap:5px;color:#b9f7ce;white-space:nowrap;font-size:16px;font-weight:500;margin-left:auto}.activity-beacon:before,.radar-row-beacon:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#68dc93;box-shadow:0 0 8px #69db9370}.case-badge{display:inline-block;border-radius:20px;padding:4px 10px;font-size:.78em;font-weight:500;margin:7px 0;color:#131313}.case-green{background:#87dfa6}.case-blue{background:#92c3ff}.case-yellow{background:#f1cf73}.case-red{background:#ffaeae}.history-list p{margin:.25em 0 .45em}.history-list .case-secondary{color:var(--hint);font-size:.78em}#app .radar-tree li button span:nth-child(2){flex:1}
+.opportunity-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,84%);gap:14px;align-items:stretch;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-x:contain;padding:0 8px 12px;margin:0;list-style:none;scroll-padding-inline:8px}
+#app #overview .opportunity-track>li{scroll-snap-align:start;min-width:0;margin:0;padding:16px 17px;border-radius:20px;border:1px solid #515151;background:#292929;overflow-wrap:anywhere}
+#app #overview .opportunity-track h3{font-size:30px;line-height:1.18;font-weight:500;margin:9px 0 8px}
+#app #overview .opportunity-track p{font-size:20px;line-height:1.36;margin:7px 0 13px}
+#app #overview .opportunity-track .opportunity-name{color:#c7cbd1;margin-top:0}
+.opportunity-stage{display:flex;align-items:center;gap:9px;font-size:17px;color:#ebebeb}.opportunity-stage:before{content:"";width:12px;height:12px;border-radius:50%;background:var(--status-color);flex:none}
+.opportunity-stage.green{--status-color:#87dfa6}.opportunity-stage.blue{--status-color:#92c3ff}.opportunity-stage.yellow{--status-color:#f1cf73}.opportunity-stage.red{--status-color:#ffaeae}
+.opportunity-nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:6px 0;padding-inline:8px}.opportunity-nav button{font-size:17px;min-height:42px}.opportunity-nav p{margin:0 auto;font-size:17px;color:#c6cddd}
+.opportunity-filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 9px}.opportunity-filters button{font-size:16px;font-weight:500;white-space:nowrap;padding:5px 10px;min-height:40px}
+.opportunity-filters button[aria-pressed=true]{border-color:#a9ccff;background:#394353}
+@media(min-width:780px){.opportunity-track{grid-auto-columns:minmax(255px,43%)}}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">

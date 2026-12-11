@@ -85,28 +85,71 @@ globalThis.addEventListener?.("pagehide",stopSearchWatch);
 byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show("catalog");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
-const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Azul: evidencia registrada · Gris: sin evidencia · Ámbar: en preparación.";radarTree.append(legend);
+const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros vigentes en esta sección. No indica aprobación.";radarTree.append(legend);
 document.querySelector("#app nav").prepend(radarTree);
 const regionKeys=["LAT","NAM","EUR","MENA","APAC","AFR"];
 const showState=s=>({application_sent:"Postulación registrada",query_sent:"Consulta enviada",awaiting_response:"En espera de respuesta",eligibility_review:"Revisando requisitos",rejected:"Descartado",rejected_or_ineligible:"Descartado o no elegible",paused:"Pausado",response:"Respuesta registrada",closed:"Cerrado",draft:"Borrador",identified:"Identificado"})[s]??s??"Sin estado";
+const regionLabel=["","Latinoamérica y Caribe","EE. UU. y Canadá","Europa y Eurasia europea","Oriente Medio y Norte de África","Asia y Oceanía","África subsahariana"];
+const proofRank=r=>r.verification==="acuse_referenciado_en_base"?3:r.verification==="referencia_de_comprobante"?2:r.next_step?1:0;
+const liveRows=(region,slot=null)=>{
+ const grouped=new Map();
+ for(const r of (latestReport?.history?.items??[])){
+  if(!r||r.archived===true||r.region!==region||(slot!==null&&r.slot!==slot))continue;
+  const key=norm(r.entity)+"\u241f"+norm(r.title);
+  const item=grouped.get(key);if(!item||proofRank(r)>proofRank(item))grouped.set(key,r);
+ }
+ return [...grouped.values()];
+};
+const addActivity=(target,count,cls)=>{
+ if(!count)return;
+ const mark=document.createElement("span");mark.className=cls;mark.textContent=String(count);mark.title=count+" registros vigentes";mark.setAttribute("aria-label",mark.title);target.append(mark);
+};
+const stateOf=r=>{
+ const s=norm(r.status), sent=/^(application_sent|awaiting_response|postulacion enviada con acuse|pendiente respuesta)$/.test(s), replied=/^(response|respuesta recibida)$/.test(s), approved=s==="approved";
+ const now=Date.now(), due=r.due?Date.parse(r.due):NaN;
+ if(approved)return ["green","Aprobación registrada","Revisar la aprobación y el siguiente paso."];
+ if(Number.isFinite(due)&&due>=now&&due-now<=86400000)return ["red","Vence pronto","Revisar los requisitos antes del cierre."];
+ if(s==="needs_owner_approval"||s==="requiere autorizacion")return ["red","Requiere autorización","Revisar el paso que requiere autorización."];
+ if(replied)return ["blue","Respuesta recibida","Revisar qué pide la respuesta."];
+ if(sent)return ["blue","En seguimiento","Revisar si llegó una respuesta."];
+ return ["yellow","Pendiente","Confirmar requisitos y preparar la gestión."];
+};
 const renderHistory=(root,regionId,slot=null)=>{
  const box=document.createElement("section"), title=document.createElement("h3"), summary=document.createElement("p");
  title.textContent=slot===null?"Historial de la región":"Historial de esta categoría";box.append(title,summary);root.append(box);
  const archive=latestReport?.history;
  if(!archive||!Array.isArray(archive.items)){summary.textContent="El historial aún no está disponible.";return;}
- const rows=archive.items.filter(r=>r&&r.archived!==true&&r.region===regionId&&(slot===null||r.slot===slot));
+ const rows=liveRows(regionId,slot);
  if(!rows.length){summary.textContent="No hay registros vigentes vinculados aquí. Los que no tienen categoría se ven en el historial de la región.";return;}
- const list=document.createElement("ul"), more=document.createElement("button");list.className="history-list";more.type="button";more.textContent="Ver más registros";box.append(list,more);
- let visible=0;
- summary.textContent=rows.length+" registros vinculados."+(archive.total>archive.items.length?" Se muestran los más recientes.":"")+(slot===null?" Incluye registros sin categoría asignada.":"");
- const append=()=>{for(const r of rows.slice(visible,visible+20)){
-  const li=document.createElement("li"), name=document.createElement("strong"), meta=document.createElement("p");
-  name.textContent=r.entity+" · "+r.title;
-  const proof=r.verification==="acuse_referenciado_en_base"?" · Referencia de acuse":r.verification==="referencia_de_comprobante"?" · Referencia de comprobante":r.verification?" · Sin acuse comprobado en esta vista":"";
-  meta.textContent=showState(r.status)+(r.due?" · Vence "+stampDate(r.due):"")+(r.slot===null?" · Sin categoría":"")+(r.updated?" · "+stampDate(r.updated):"")+proof;li.append(name,meta);
-  if(Array.isArray(r.events)&&r.events.length){const d=document.createElement("details"),s=document.createElement("summary"), events=document.createElement("ul");s.textContent="Ver "+r.events.length+" movimientos";d.append(s,events);for(const e of r.events){const a=document.createElement("li");a.textContent=(e.at?stampDate(e.at)+" · ":"")+showState(e.status??e.kind);events.append(a);}li.append(d);}
-  list.append(li);
- }visible+=20;more.hidden=visible>=rows.length;};more.addEventListener("click",append);append();
+ const strip=document.createElement("ul"), bar=document.createElement("div"), pager=document.createElement("div");
+ strip.className="opportunity-track";strip.tabIndex=0;strip.setAttribute("aria-label","Fichas de oportunidades, deslice de lado");
+ bar.className="opportunity-filters";bar.setAttribute("aria-label","Filtrar por estado");pager.className="opportunity-nav";
+ const back=document.createElement("button"), forward=document.createElement("button"), counter=document.createElement("p");
+ back.type="button";forward.type="button";back.textContent="Anterior";forward.textContent="Siguiente";counter.setAttribute("aria-live","polite");pager.append(back,counter,forward);
+ const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","blue","red","yellow"].indexOf(a[1][0])-["green","blue","red","yellow"].indexOf(b[1][0]));
+ let visible=[],active=0,filter="all";
+ const labels=[["all","Todas"],["green","Favorables"],["blue","En seguimiento"],["yellow","Pendientes"],["red","Urgentes"]];
+ const line=(label,value)=>{const p=document.createElement("p"), b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(value));return p;};
+ const update=()=>{counter.textContent=visible.length?(active+1)+" de "+visible.length:"0 fichas";back.disabled=active===0;forward.disabled=active>=visible.length-1;};
+ const go=(n)=>{const i=Math.max(0,Math.min(n,visible.length-1)),child=strip.children[i];if(!child)return;active=i;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;strip.scrollTo({left:child.offsetLeft-strip.children[0].offsetLeft,behavior:reduced?"auto":"smooth"});update();
+ };
+ strip.addEventListener("scroll",()=>{if(!visible.length)return;const base=strip.children[0].offsetLeft;let best=Infinity;for(let i=0;i<visible.length;i++){const d=Math.abs(strip.children[i].offsetLeft-base-strip.scrollLeft);if(d<best){best=d;active=i;}}update();},{passive:true});
+ back.addEventListener("click",()=>go(active-1));forward.addEventListener("click",()=>go(active+1));
+ strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(active+(e.key==="ArrowRight"?1:-1));}});
+ const draw=()=>{visible=ranked.filter(([,s])=>filter==="all"||s[0]===filter);active=0;strip.replaceChildren();strip.scrollLeft=0;
+  bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
+  summary.textContent=visible.length?visible.length+" fichas · Deslice de lado.":"No hay fichas vigentes de este estado.";
+  for(const [r,[tone,label,fallback]] of visible){
+    const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
+    stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
+    card.append(stage,company,opp,line("Ofrece",r.offer||"Monto o beneficio no confirmado"),line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",showState(r.status)),line("Qué toca",r.next_step||fallback));
+    if(r.due)card.append(line("Vence",stampDate(r.due)));
+    strip.append(card);
+  }update();pager.hidden=!visible.length;
+ };
+ for(const [key,label] of labels){const b=document.createElement("button");b.type="button";b.dataset.filter=key;b.textContent=label;b.addEventListener("click",()=>{filter=key;draw();});bar.append(b);}
+ box.append(bar,strip,pager);draw();
 };
 const regionHistory=(region,index,b)=>{
  const open=drawer.classList.contains("drawer-open");setDrawer(false,open);document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current","false"));radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));b.setAttribute("aria-current","true");
@@ -121,12 +164,12 @@ const buildRadarTree=panel=>{
     if(!regions.has(region)){
       const d=document.createElement("details"), s=document.createElement("summary"), ul=document.createElement("ul");
       d.className="radar-region";d.dataset.region=region;d.open=state.get(region)??false;
-      s.textContent=region;const hb=document.createElement("button");hb.type="button";hb.className="region-history";hb.textContent="Historial de la región";hb.setAttribute("aria-label","Historial de "+region);const index=regionKeys.indexOf(code.split("-")[0])+1;hb.addEventListener("click",()=>regionHistory(region,index,hb));d.append(s,hb,ul);radarTree.append(d);regions.set(region,ul);
+      s.textContent=region;const hb=document.createElement("button");hb.type="button";hb.className="region-history";hb.textContent="Historial de la región";hb.setAttribute("aria-label","Historial de "+region);const index=regionKeys.indexOf(code.split("-")[0])+1;addActivity(s,liveRows(index).length,"activity-beacon");hb.addEventListener("click",()=>regionHistory(region,index,hb));d.append(s,hb,ul);radarTree.append(d);regions.set(region,ul);
     }
     const row=radars.get(legacy), [kind,status]=radarDisplayState(row,legacy);
     const li=document.createElement("li"), b=document.createElement("button"), dot=document.createElement("span"), name=document.createElement("span");
     b.type="button";b.dataset.slot=code;b.setAttribute("aria-label",code+" · "+lane+" · "+status);dot.className="radar-dot "+kind;dot.title=status;dot.setAttribute("aria-hidden","true");name.textContent=lane;
-    b.append(dot,name);li.append(b);regions.get(region).append(li);
+    b.append(name);const count=liveRows(regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1])).length;addActivity(b,count,"radar-row-beacon");if(count)b.setAttribute("aria-label",code+" · "+lane+" · "+count+" registros vigentes");li.append(b);regions.get(region).append(li);
     b.addEventListener("click",()=>{
       const open=drawer.classList.contains("drawer-open");setDrawer(false,open);
       document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current","false"));
