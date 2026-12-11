@@ -39,7 +39,7 @@ class OfflineIdentity:
             "gmail", mid, "synthetic-thread", "sender@example.invalid",
             "example.invalid", "recipient@example.invalid", received.isoformat(),
             "Application update",
-            f"Application ID: {reference}\nYour application has been shortlisted.",
+            f"Application ID: {reference}\nWe invite you to an interview.",
             _seal=_IDENTITY_SEAL,
         )
 
