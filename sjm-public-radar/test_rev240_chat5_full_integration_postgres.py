@@ -288,21 +288,16 @@ begin
 end $function$;
 
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_validity_gate_v1(p_case_key text)
-RETURNS text LANGUAGE sql STABLE SET search_path TO 'pg_catalog'
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
 AS $function$
  select coalesce((select sjm_ops.radar_mundial_deadline_reader_v1(
-   concat_ws(E'\n',c.evidence,c.last_action,
-     (select string_agg(e.description_excerpt,E'\n')
-      from sjm_ops.radar_mundial_official_listing_evidence_v1 e
-      where e.case_key=c.case_key and e.official_url=c.source_url
-        and e.last_observed between now()-interval '48 hours' and now()),
-     (select string_agg(o.observation_note,E'\n')
-      from sjm_ops.factory360_source_observations_v1 o
-      join sjm_ops.factory360_items_v1 i on i.item_key=o.item_key
-      where i.origin_case_key=c.case_key and o.source_url=c.source_url
-        and o.verified_for_progress and o.observation_kind='published_vacancy'
-        and o.observed_at between now()-interval '48 hours' and now())
-   ),c.due_at,now()) from sjm_ops.cases c where c.case_key=p_case_key),'CASE_NOT_FOUND')
+ concat_ws(E'\n',c.evidence,c.last_action,
+ (select string_agg(e.description_excerpt,E'\n') from sjm_ops.radar_mundial_official_listing_evidence_v1 e where e.case_key=c.case_key and e.official_url=c.source_url and e.last_observed between now()-interval '48 hours' and now()),
+ (select string_agg(o.observation_note,E'\n') from sjm_ops.factory360_source_observations_v1 o join sjm_ops.factory360_items_v1 i on i.item_key=o.item_key where i.origin_case_key=c.case_key and o.source_url=c.source_url and o.verified_for_progress and o.observation_kind='published_vacancy' and o.observed_at between now()-interval '48 hours' and now())
+ ),c.due_at,now()) from sjm_ops.cases c where c.case_key=p_case_key),'CASE_NOT_FOUND')
 $function$;
 
 CREATE FUNCTION sjm_ops.radar_mundial_sync_preparation_action_v1()
