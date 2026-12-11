@@ -79,7 +79,23 @@ signals AS (
         AND a.observed_at BETWEEN now()-interval '24 hours' AND now()
         AND a.evidence_digest IS NOT NULL AND a.evidence_digest<>''
         -- The current API adapter is Greenhouse-only. Unknown ATS/API hosts fail closed.
-        AND a.api_url ~ '^https://boards-api[.]greenhouse[.]io/v1/boards/[A-Za-z0-9_-]+/jobs/[0-9]+([?][^#]*)?
+        AND a.api_url ~ '^https://boards-api[.]greenhouse[.]io/v1/boards/[A-Za-z0-9_-]+/jobs/[0-9]+([?][^#]*)?$'
+        AND b.source_url ~ '^https://job-boards([.]eu)?[.]greenhouse[.]io/[A-Za-z0-9_-]+/jobs/[0-9]+$'
+        AND split_part(split_part(a.api_url,'/v1/boards/',2),'/jobs/',1) =
+            split_part(split_part(b.source_url,'.io/',2),'/jobs/',1)
+        AND a.returned_url ~ '^https://'
+        AND (
+          a.returned_url = b.source_url
+          OR (
+            lower(substring(a.returned_url from '^https://([^/:?#]+)')) IN
+              ('job-boards.eu.greenhouse.io','job-boards.greenhouse.io')
+            AND lower(substring(b.source_url from '^https://([^/:?#]+)')) IN
+              ('job-boards.eu.greenhouse.io','job-boards.greenhouse.io')
+            AND regexp_replace(a.returned_url,'^https://[^/]+','') =
+                regexp_replace(b.source_url,'^https://[^/]+','')
+          )
+        )
+        AND a.job_id = substring(b.source_url from '/jobs/([0-9]+)')
         AND jsonb_typeof(a.public_schema)='object'
         AND jsonb_typeof(a.public_schema->'questions')='array'
         AND a.question_count > 0
