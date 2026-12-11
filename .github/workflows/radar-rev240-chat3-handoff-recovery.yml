@@ -93,6 +93,7 @@ jobs:
           PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
           candidate_md5=$($PSQL -Atq -c "SELECT md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure));")
           echo "REV240_CANDIDATE_FUNCTION_MD5=$candidate_md5"
+          $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
           $PSQL -v ON_ERROR_STOP=1 -c "INSERT INTO sjm_ops.factory360_handoff_recovery_v1 (item_key,proof_key,last_confirmed_station,resume_station,failure_sqlstate,failure_code,attempt_count,status) VALUES ('qa-concurrent','QA-ROLLBACK-GUARD',3,4,'P0001','manual_review',1,'needs_review');"
           if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-nonempty.log 2>&1; then
             echo "Rollback unexpectedly proceeded with recovery rows present."
@@ -100,7 +101,7 @@ jobs:
           fi
           grep -q "recovery table is not empty; export and reconcile rows before rollback" /tmp/rollback-nonempty.log
           echo "PASS: rollback refuses to discard nonempty recovery rows"
-          $PSQL -v ON_ERROR_STOP=1 -c "DELETE FROM sjm_ops.factory360_handoff_recovery_v1 WHERE proof_key='QA-ROLLBACK-GUARD';"
+          $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
           $PSQL -v ON_ERROR_STOP=1 -c "CREATE SCHEMA cron; CREATE TABLE cron.job(jobid bigint PRIMARY KEY, active boolean NOT NULL); CREATE TABLE cron.job_run_details(jobid bigint NOT NULL, status text NOT NULL); INSERT INTO cron.job VALUES (75,true); INSERT INTO cron.job_run_details VALUES (75,'succeeded');"
           if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-active-cron.log 2>&1; then
             echo "Rollback unexpectedly proceeded while cron job 75 was active."
@@ -116,6 +117,28 @@ jobs:
           grep -q "wait for cron job 75 to finish before rollback" /tmp/rollback-running-cron.log
           echo "PASS: rollback refuses while a cron job 75 run is active"
           $PSQL -v ON_ERROR_STOP=1 -c "UPDATE cron.job_run_details SET status='succeeded' WHERE jobid=75 AND status='running';"
+          PGAPPNAME=qa-handoff-lock-holder $PSQL -v ON_ERROR_STOP=1 -c "BEGIN; SELECT pg_advisory_xact_lock(9063601494); SELECT pg_sleep(5); COMMIT;" >/tmp/handoff-lock-holder.log 2>&1 &
+          lock_holder_pid=$!
+          lock_holder_active=0
+          for attempt in $(seq 1 50); do
+            lock_holder_active=$($PSQL -Atq -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa-handoff-lock-holder' AND state='active' AND query ILIKE '%pg_sleep%';")
+            if [ "$lock_holder_active" = "1" ]; then
+              break
+            fi
+            sleep 0.1
+          done
+          if [ "$lock_holder_active" != "1" ]; then
+            cat /tmp/handoff-lock-holder.log || true
+            echo "Advisory-lock holder did not reach its controlled pause."
+            exit 1
+          fi
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-lock.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while a handoff worker held its advisory lock."
+            exit 1
+          fi
+          grep -q "handoff recovery worker is active; wait for it to finish before rollback" /tmp/rollback-lock.log
+          echo "PASS: rollback refuses while a handoff recovery worker holds the advisory lock"
+          wait "$lock_holder_pid"
           $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql
           cat <<'SQL' | $PSQL -v ON_ERROR_STOP=1
           DO $rollback_verify$

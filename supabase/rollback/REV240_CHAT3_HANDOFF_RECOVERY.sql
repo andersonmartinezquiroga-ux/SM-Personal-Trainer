@@ -28,6 +28,10 @@ BEGIN
     RAISE EXCEPTION 'live handoff function checksum differs from the reviewed rollback target';
   END IF;
 
+  IF NOT pg_catalog.pg_try_advisory_xact_lock(9063601494) THEN
+    RAISE EXCEPTION 'handoff recovery worker is active; wait for it to finish before rollback';
+  END IF;
+
   -- In production, require cron job 75 to be paused and all of its runs stopped.
   -- Disposable CI omits cron entirely until the workflow creates a controlled fixture.
   IF pg_catalog.to_regclass('cron.job') IS NOT NULL THEN
