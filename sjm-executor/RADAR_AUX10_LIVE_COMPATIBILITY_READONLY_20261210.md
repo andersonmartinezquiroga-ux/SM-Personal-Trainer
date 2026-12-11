@@ -157,6 +157,7 @@ Resultado final: **33 pruebas aprobadas**:
 - 4 PostgreSQL efímeras: rollback, concurrencia/idempotencia, UUID/referencia cruzada y relevo exacto a la siguiente tarea.
 - 15 pruebas unitarias del almacén de comprobantes.
 - 7 pruebas HTTP locales y contrato de Edge Function.
+- 7 pruebas con el código TypeScript real de la Edge Function ejecutado localmente bajo Deno.
 
 El resumen PostgreSQL confirma: una sola fila de cola, comprobante guardado con identidad exacta, replay sin duplicado, siguiente trabajo correcto, cero envíos a portales y cero cambios productivos.
 
@@ -176,6 +177,7 @@ Pruebas de runtime:
 - Conflicto RPC 409: propagado como rechazo.
 
 Resultado de la ejecución `48684010589`: **33/33 pruebas aprobadas en 4.043 segundos**. La Edge Function real se ejecutó en Deno local; no se ejecutó la versión desplegada en Supabase.
+
 ### Alcance que sigue sin certificarse
 
 No se hizo llamada HTTP a la URL pública de Supabase, no se ejecutó la Edge Function desplegada, no se comparó el secreto Render con Vault y no se realizó una escritura de comprobante en Supabase productivo. La aceptación final sí ejecutó el código TypeScript real de la Edge Function bajo Deno local, con red restringida a loopback y RPC simulado; además conserva la prueba de cliente HTTP contra shim local y la inspección estática. La ruta de envío productiva permanece deshabilitada.
