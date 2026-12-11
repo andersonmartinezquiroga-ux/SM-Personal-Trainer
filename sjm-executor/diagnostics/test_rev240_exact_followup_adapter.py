@@ -3,7 +3,7 @@ from copy import deepcopy
 import unittest
 
 import test_rev240_deployed_receipt_followup as fixtures
-from rev240_exact_followup_adapter import consume_exact_reader
+from rev240_exact_followup_adapter import consume_exact_reader, resume_exact_reader
 from rev240_deployed_receipt_followup import APPLICATION_URL, CASE_KEY, FollowupBlocked
 
 
@@ -64,4 +64,23 @@ class ExactReaderBoundaryTests(unittest.TestCase):
         self.fx.writer_summary = None
         with self.assertRaisesRegex(FollowupBlocked, "deployed_writer_summary_missing"):
             self.consume()
+        self.assertEqual(self.mail.calls, [])
+
+    def test_restart_uses_only_persisted_bundle_and_checked_identity(self):
+        self.fx.writer_summary = None
+        self.bundle["contract"] = "sjm.rev240.exact-receipt-read/1"
+        result = resume_exact_reader(self.read, self.claim_id, self.message_id, self.adapter)
+        self.assertTrue(result["synthetic_only"])
+        self.assertFalse(result["production_followup_allowed"])
+        self.assertEqual(result["storage_writes"], 0)
+
+    def test_restart_requires_exact_reader_contract(self):
+        with self.assertRaisesRegex(FollowupBlocked, "durable_receipt_contract_invalid"):
+            resume_exact_reader(self.read, self.claim_id, self.message_id, self.adapter)
+
+    def test_restart_refuses_conflicting_receipt_and_never_reads_mail(self):
+        self.bundle["contract"] = "sjm.rev240.exact-receipt-read/1"
+        self.bundle["evidence"][0]["employer_reference"] = "OTHER-CLAIM-REF"
+        with self.assertRaisesRegex(FollowupBlocked, "persisted_reference_rows_mismatch"):
+            resume_exact_reader(self.read, self.claim_id, self.message_id, self.adapter)
         self.assertEqual(self.mail.calls, [])
