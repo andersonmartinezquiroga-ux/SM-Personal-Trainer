@@ -20,9 +20,67 @@ const data=async(tok)=>{const r=await request("/rest/v1/rpc/sjm_radar_command_re
 const stamp=v=>v===null||typeof v==="string"&&Number.isFinite(Date.parse(v));
 if(!p.radars.every((x,i)=>x.radar_id===i+1&&typeof x.activity_source_present==="boolean"&&stamp(x.last_source_evidence_at)&&(i<6?Number.isSafeInteger(x.regional_records)&&x.regional_records>=0:x.regional_records===null)))throw new Error("invalid_rows");
 if(!p.projects.every((x,i)=>x.name===["Supercerebro","Iglesia","IA 360","Marketing","Traductor"][i]&&(["verificado","reportado","bloqueado"].includes(x.status)? typeof x.summary==="string"&&x.summary.length>=10&&x.summary.length<=500&&stamp(x.sourceAt):x.status==="not_connected")))throw new Error("invalid_projects");if(!p.panels||!["urgent","important"].every(k=>Array.isArray(p.panels[k])&&p.panels[k].length<=12&&p.panels[k].every(x=>typeof x.entity==="string"&&typeof x.title==="string"&&Object.hasOwn(labels,x.status)&&stamp(x.due_at))))throw new Error("invalid_panels");return p;};
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;show("commands");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+let searchWatch=null;
+const stopSearchWatch=()=>{
+  if(!searchWatch)return;
+  clearTimeout(searchWatch.timer);
+  searchWatch.line.remove();
+  searchWatch=null;
+};
+const searchWatchRows=result=>{
+  if(!Array.isArray(result?.pendientes))return null;
+  const rows=result.pendientes.filter(r=>r?.tarea==="buscar");
+  if(rows.length!==18||rows.some(r=>!Number.isSafeInteger(r.radar)||r.radar<1||r.radar>18||!Number.isSafeInteger(r.id)||r.id<1))return null;
+  if(new Set(rows.map(r=>r.radar)).size!==18||new Set(rows.map(r=>r.id)).size!==18)return null;
+  return rows.map(({radar,id})=>({radar,id}));
+};
+const watchStamp=(result,id)=>{
+  const v=result?.avances?.[id]?.fecha;
+  return typeof v==="string"&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
+};
+const startSearchWatch=(result,token)=>{
+  stopSearchWatch();
+  const rows=searchWatchRows(result);
+  const line=document.createElement("p");
+  const st=byId("command-status");
+  st.insertAdjacentElement("afterend",line);
+  const watch={line,rows,token,timer:null,baseline:rows?.map(r=>watchStamp(result,r.id))};
+  searchWatch=watch;
+  const stop=()=>{if(searchWatch===watch)stopSearchWatch();};
+  if(!rows){line.textContent="No se verificaron 18 identificadores de orden distintos; no se inició seguimiento automático.";return;}
+  line.textContent="Seguimiento de 18 órdenes exactas: consulta de estado cada minuto con esta pestaña abierta.";
+  const next=()=>{if(searchWatch===watch&&session===token)watch.timer=setTimeout(tick,60000);};
+  const tick=async()=>{
+    if(searchWatch!==watch||session!==token){stop();return;}
+    if(document.hidden===true){next();return;}
+    try{
+      const response=await request("/rest/v1/rpc/sjm_mando18_v3",{t:"leer",n:0,v:null},token);
+      if(response.status===401||response.status===403){stop();return;}
+      if(!response.ok)throw new Error("status_unavailable");
+      const p=await response.json();
+      if(searchWatch!==watch||session!==token){stop();return;}
+      if(!Array.isArray(p?.pendientes)||!p?.avances||typeof p.avances!=="object"||Array.isArray(p.avances))throw new Error("invalid_status");
+      const pending=new Set(p.pendientes.filter(r=>r?.tarea==="buscar")
+        .map(r=>r.radar+":"+r.id));
+      let updates=0,noUpdates=0,unknown=0;
+      rows.forEach((r,i)=>{
+        if(!pending.has(r.radar+":"+r.id)){unknown++;return;}
+        const at=watchStamp(p,r.id);
+        const initial=watch.baseline[i];
+        if(at!==null&&(initial===null||at>initial))updates++;else noUpdates++;
+      });
+      line.textContent=updates+" con avance registrado · "+noUpdates+" sin novedad verificada · "+unknown+" no visibles en pendientes (cierre no confirmado). No acredita resultados ni postulaciones.";
+    }catch{
+      if(searchWatch===watch&&session===token)line.textContent="No se pudo verificar esta lectura. No se volvió a enviar la orden.";
+    }
+    next();
+  };
+  next();
+};
+globalThis.addEventListener?.("pagehide",stopSearchWatch);
+byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;show("commands");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
 const clearModePreview=()=>{pendingMode?.remove();pendingMode=null;};
 byId("command").addEventListener("input",()=>{clearModePreview();byId("report").replaceChildren();byId("command-status").textContent="";});
-byId("logout").addEventListener("click",()=>{clearModePreview();session=null;latestReport=null;byId("overview").replaceChildren();byId("app").hidden=true;byId("report").replaceChildren();byId("command-status").textContent="";byId("login-status").textContent="Sesión cerrada.";byId("login").hidden=false;});
-byId("command-form").addEventListener("submit",async e=>{e.preventDefault();const pane=byId("report"),st=byId("command-status");clearModePreview();pane.replaceChildren();const draft=previewRadarMode(byId("command").value,Boolean(session));if(draft){if(modeInFlight){st.textContent="Ya hay una orden en comprobación. No se envió otra.";return;}const token=session, isSearch=draft.params.t==="buscar", label=isSearch?"Buscar en":draft.params.t==="pausar"?"Pausar":"Reanudar";const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmar: "+label.toLowerCase()+" los 18 radares";st.textContent=isSearch?"Buscar en los 18 radares. Solo deja la orden en cola para los ciclos existentes; no envía postulaciones ni mensajes a chats. Aún no se puso en cola.":label+" los 18 radares. Cambia el modo de trabajo de Radar Mundial; no toca horarios, proyectos ni chats separados. Aún no se ejecutó la orden.";pendingMode=confirm;pane.replaceChildren(confirm);confirm.addEventListener("click",async()=>{if(pendingMode!==confirm||session!==token)return;pendingMode=null;modeInFlight=true;confirm.disabled=true;st.textContent="Comprobando la orden…";try{const r=await request("/rest/v1/rpc/"+draft.rpc,draft.params,token);if(!r.ok)throw new Error("command_denied");const result=await r.json();if(session!==token||!confirm.isConnected)return;if(isSearch){st.textContent=searchQueueReceipt(result);return;}if(result?.pausa!==(draft.params.t==="pausar"))throw new Error("unverified_state");st.textContent=result.pausa?"Radar Mundial está en pausa.":"Radar Mundial está activo.";}catch{if(session===token&&confirm.isConnected)st.textContent="No pude comprobar el estado de la orden. Consulte el estado antes de intentarlo de nuevo.";}finally{modeInFlight=false;confirm.remove();}});return;}if(!session||!command.test(norm(byId("command").value))){st.textContent="Por ahora use «Deme un informe de todos». No se ejecutó ninguna orden.";return;}const b=e.currentTarget.querySelector("button"),token=session;b.disabled=true;st.textContent="Consultando la nube…";try{const p=await data(token);if(session!==token)return;latestReport=p;const row=text=>{const li=document.createElement("li");li.textContent=text;return li;};const lines=p.radars.map(r=>row("Radar "+String(r.radar_id).padStart(2,"0")+": "+(r.last_source_evidence_at?"evidencia de fuente registrada":"sin evidencia de fuente")+(r.regional_records===null?" · sin fuente regional de expedientes":" · "+r.regional_records+" registros regionales")));lines.push(...p.projects.map(x=>{if(x.status==="not_connected")return row(x.name+": informe no conectado");const labels={verificado:"verificado",reportado:"reportado en el proyecto",bloqueado:"bloqueado"};const li=row(x.name+" ["+labels[x.status]+"]: "+x.summary);if(x.sourceAt)li.append(document.createTextNode(" · "+new Date(x.sourceAt).toLocaleDateString("es-CO",{timeZone:"America/Bogota"})));if(typeof x.sourceUrl==="string"&&/^https:\/\/(?:chatgpt\.com\/c\/[0-9a-f-]+|github\.com\/andersonmartinezquiroga-ux\/SM-Personal-Trainer\/actions\/runs\/\d+)$/.test(x.sourceUrl)){const link=document.createElement("a");link.href=x.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Ver fuente";li.append(document.createTextNode(" · "),link);}return li;}));pane.replaceChildren(...lines);const n=p.projects.filter(x=>x.status!=="not_connected").length;st.textContent="18 radares · "+n+" de 5 proyectos con último informe · 0 envíos."; }catch{if(session===token)st.textContent="No pude verificar un informe de la nube. No se enviaron órdenes.";}finally{b.disabled=false;}});
+byId("logout").addEventListener("click",()=>{clearModePreview();stopSearchWatch();session=null;latestReport=null;byId("overview").replaceChildren();byId("app").hidden=true;byId("report").replaceChildren();byId("command-status").textContent="";byId("login-status").textContent="Sesión cerrada.";byId("login").hidden=false;});
+byId("command-form").addEventListener("submit",async e=>{e.preventDefault();const pane=byId("report"),st=byId("command-status");clearModePreview();pane.replaceChildren();const draft=previewRadarMode(byId("command").value,Boolean(session));if(draft){if(modeInFlight){st.textContent="Ya hay una orden en comprobación. No se envió otra.";return;}const token=session, isSearch=draft.params.t==="buscar", label=isSearch?"Buscar en":draft.params.t==="pausar"?"Pausar":"Reanudar";const confirm=document.createElement("button");confirm.type="button";confirm.textContent="Confirmar: "+label.toLowerCase()+" los 18 radares";st.textContent=isSearch?"Buscar en los 18 radares. Solo deja la orden en cola para los ciclos existentes; no envía postulaciones ni mensajes a chats. Aún no se puso en cola.":label+" los 18 radares. Cambia el modo de trabajo de Radar Mundial; no toca horarios, proyectos ni chats separados. Aún no se ejecutó la orden.";pendingMode=confirm;pane.replaceChildren(confirm);confirm.addEventListener("click",async()=>{if(pendingMode!==confirm||session!==token)return;pendingMode=null;modeInFlight=true;confirm.disabled=true;st.textContent="Comprobando la orden…";try{const r=await request("/rest/v1/rpc/"+draft.rpc,draft.params,token);if(!r.ok)throw new Error("command_denied");const result=await r.json();if(session!==token||!confirm.isConnected)return;if(isSearch){st.textContent=searchQueueReceipt(result);startSearchWatch(result,token);return;}if(result?.pausa!==(draft.params.t==="pausar"))throw new Error("unverified_state");st.textContent=result.pausa?"Radar Mundial está en pausa.":"Radar Mundial está activo.";}catch{if(session===token&&confirm.isConnected)st.textContent="No pude comprobar el estado de la orden. Consulte el estado antes de intentarlo de nuevo.";}finally{modeInFlight=false;confirm.remove();}});return;}if(!session||!command.test(norm(byId("command").value))){st.textContent="Por ahora use «Deme un informe de todos». No se ejecutó ninguna orden.";return;}const b=e.currentTarget.querySelector("button"),token=session;b.disabled=true;st.textContent="Consultando la nube…";try{const p=await data(token);if(session!==token)return;latestReport=p;const row=text=>{const li=document.createElement("li");li.textContent=text;return li;};const lines=p.radars.map(r=>row("Radar "+String(r.radar_id).padStart(2,"0")+": "+(r.last_source_evidence_at?"evidencia de fuente registrada":"sin evidencia de fuente")+(r.regional_records===null?" · sin fuente regional de expedientes":" · "+r.regional_records+" registros regionales")));lines.push(...p.projects.map(x=>{if(x.status==="not_connected")return row(x.name+": informe no conectado");const labels={verificado:"verificado",reportado:"reportado en el proyecto",bloqueado:"bloqueado"};const li=row(x.name+" ["+labels[x.status]+"]: "+x.summary);if(x.sourceAt)li.append(document.createTextNode(" · "+new Date(x.sourceAt).toLocaleDateString("es-CO",{timeZone:"America/Bogota"})));if(typeof x.sourceUrl==="string"&&/^https:\/\/(?:chatgpt\.com\/c\/[0-9a-f-]+|github\.com\/andersonmartinezquiroga-ux\/SM-Personal-Trainer\/actions\/runs\/\d+)$/.test(x.sourceUrl)){const link=document.createElement("a");link.href=x.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Ver fuente";li.append(document.createTextNode(" · "),link);}return li;}));pane.replaceChildren(...lines);const n=p.projects.filter(x=>x.status!=="not_connected").length;st.textContent="18 radares · "+n+" de 5 proyectos con último informe · 0 envíos."; }catch{if(session===token)st.textContent="No pude verificar un informe de la nube. No se enviaron órdenes.";}finally{b.disabled=false;}});
