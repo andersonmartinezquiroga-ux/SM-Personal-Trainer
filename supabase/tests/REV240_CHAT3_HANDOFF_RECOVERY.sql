@@ -618,18 +618,21 @@ INSERT INTO sjm_ops.factory360_items_v1
   (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
 VALUES
   ('qa-proof-mismatch','empleo','radar1:qa-proof-mismatch',false,4,'blocked'),
-  ('qa-proof-tie','empleo','radar1:qa-proof-tie',false,4,'blocked');
+  ('qa-proof-tie','empleo','radar1:qa-proof-tie',false,4,'blocked'),
+  ('qa-downstream-pass','empleo','radar1:qa-downstream-pass',false,4,'blocked');
 
 INSERT INTO sjm_ops.cases
   (case_key,project_key,lane,entity,program,cycle,status,source_url)
 VALUES
   ('radar1:qa-proof-mismatch','commercial','radar','QA proof mismatch','QA','fixture','eligibility_review','https://jobs.example.test/qa-proof-mismatch'),
-  ('radar1:qa-proof-tie','commercial','radar','QA proof tie','QA','fixture','eligibility_review','https://jobs.example.test/qa-proof-tie');
+  ('radar1:qa-proof-tie','commercial','radar','QA proof tie','QA','fixture','eligibility_review','https://jobs.example.test/qa-proof-tie'),
+  ('radar1:qa-downstream-pass','commercial','radar','QA downstream pass','QA','fixture','eligibility_review','https://jobs.example.test/qa-downstream-pass');
 
 INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
 VALUES
   ('https://jobs.example.test/qa-proof-mismatch','QA fixture','listing',true),
-  ('https://jobs.example.test/qa-proof-tie','QA fixture','listing',true);
+  ('https://jobs.example.test/qa-proof-tie','QA fixture','listing',true),
+  ('https://jobs.example.test/qa-downstream-pass','QA fixture','listing',true);
 
 WITH t AS (
   SELECT clock_timestamp()-interval '2 minutes' AS old_observed,
@@ -659,6 +662,14 @@ SELECT
   t.tied_observed,
   '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-proof-tie"}'::jsonb
 FROM t;
+
+INSERT INTO sjm_ops.browser_jobs
+  (job_key,operation,target_url,state,completed_at,response_summary)
+VALUES (
+  'qa-job-downstream-pass','inspect','https://jobs.example.test/qa-downstream-pass','done',
+  clock_timestamp()-interval '1 minute',
+  '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-downstream-pass"}'::jsonb
+);
 
 INSERT INTO sjm_ops.factory360_source_proofs_v1
   (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
@@ -695,11 +706,25 @@ SELECT
 FROM sjm_ops.browser_jobs b
 WHERE b.job_key IN ('qa-job-proof-tie-a','qa-job-proof-tie-b');
 
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'F360-PUBLIC-INSPECT-'||md5('qa-downstream-pass:'||b.id::text),
+  'qa-downstream-pass','https://jobs.example.test/qa-downstream-pass','official_job_listing',
+  'official:https://jobs.example.test/qa-downstream-pass#sjm-browser-inspection-'||b.id::text,
+  b.completed_at,b.completed_at+interval '2 days',
+  'public_job_listing_only',repeat('verified public listing evidence ',4)
+FROM sjm_ops.browser_jobs b
+WHERE b.job_key='qa-job-downstream-pass';
+
 INSERT INTO sjm_ops.factory360_events_v1
   (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
 VALUES
   ('qa-proof-mismatch',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
-  ('qa-proof-tie',3,'pass','blocked','blocked',4,'confirmed-stage-3');
+  ('qa-proof-tie',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
+  ('qa-downstream-pass',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
+  ('qa-downstream-pass',4,'reconciled','blocked','blocked',5,'manual-reconciliation-already-recorded'),
+  ('qa-downstream-pass',5,'pass','blocked','blocked',6,'confirmed-downstream-stage-already-recorded');
 
 DO $proof_selection$
 DECLARE r jsonb;
@@ -712,7 +737,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM sjm_ops.factory360_items_v1
-    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie','qa-downstream-pass')
       AND current_station<>4
   ) THEN
     RAISE EXCEPTION 'proof-selection guard advanced an ambiguous/mismatched item';
@@ -720,7 +745,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM sjm_ops.factory360_events_v1
-    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie','qa-downstream-pass')
       AND station_no=4 AND outcome='pass'
   ) THEN
     RAISE EXCEPTION 'proof-selection guard wrote a station-4 pass for an ambiguous proof';
@@ -728,13 +753,14 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
-    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie')
+    WHERE item_key IN ('qa-proof-mismatch','qa-proof-tie','qa-downstream-pass')
   ) THEN
-    RAISE EXCEPTION 'proof-selection mismatch should be excluded, not create a retry record';
+    RAISE EXCEPTION 'proof-selection mismatch or already-confirmed downstream state should be excluded, not create a retry record';
   END IF;
 
   RAISE NOTICE 'PASS: newer non-listing proof excludes an older listing proof';
   RAISE NOTICE 'PASS: tied latest proof timestamps fail closed without handoff';
+  RAISE NOTICE 'PASS: stale station-4 row with later pass/reconciled events is excluded';
 END
 $proof_selection$;
 

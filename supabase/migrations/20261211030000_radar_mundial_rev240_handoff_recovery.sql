@@ -147,13 +147,14 @@ BEGIN
           AND ev.station_no = 3
           AND ev.outcome = 'pass'
       ) = 1
-      -- A confirmed station-4 event must never be replayed from station 4.
+      -- A stale station-4 queue row must not replay after ANY later
+      -- confirmed or manually reconciled station has already been recorded.
       AND NOT EXISTS (
         SELECT 1
-        FROM sjm_ops.factory360_events_v1 ev4
-        WHERE ev4.item_key = i.item_key
-          AND ev4.station_no = 4
-          AND ev4.outcome = 'pass'
+        FROM sjm_ops.factory360_events_v1 ev_after
+        WHERE ev_after.item_key = i.item_key
+          AND ev_after.station_no > 3
+          AND ev_after.outcome IN ('pass', 'reconciled')
       )
       AND NOT EXISTS (
         SELECT 1
