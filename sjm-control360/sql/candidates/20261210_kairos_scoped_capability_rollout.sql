@@ -272,7 +272,7 @@ DECLARE
     v_session text:=auth.jwt()->>'session_id';
     v_scope smallint;
 BEGIN
-    IF p_capability NOT IN (
+    IF p_capability IS NULL OR p_capability NOT IN (
       'alerts.read','alerts.acknowledge','radars.read',
       'workqueue.read','workqueue.submit','workqueue.review',
       'dashboard.read','control.siga','control.pause','control.resume',
@@ -665,7 +665,7 @@ GRANT EXECUTE ON FUNCTION public.sjm_kairos_access_admin_v1(uuid,text,smallint,t
 -- Bootstrap only the one existing, confirmed, allowlisted owner who also owns
 -- the sole enabled phone device. This does not add anyone to the legacy allowlist.
 WITH owner_user AS (
-  SELECT u.id
+  SELECT DISTINCT u.id
   FROM auth.users u
   JOIN sjm_ops.kairos_mentor_allowed_v1 a
     ON a.email_sha256=pg_catalog.encode(
