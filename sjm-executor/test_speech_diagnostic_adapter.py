@@ -120,14 +120,26 @@ class SpeechDiagnosticCompatibilityTests(unittest.TestCase):
         self.assertEqual(result["reason"], "unsafe_diagnostic_transition")
         self.assertTrue(result["submitted"])
 
-    def test_real_applicant_entrypoint_attaches_non_authorizing_handoff(self):
-        result = applicant.prepare_ypai_speech_owner_handoff_from_diagnostic(good_probe())
-        self.assertEqual(result["status"], "handoff_ready")
-        self.assertEqual(result["authorization_gate"]["decision"], "awaiting_owner")
-        self.assertFalse(result["consent_touched"])
-        self.assertFalse(result["submit_clicked"])
-        self.assertFalse(result["submitted"])
-        self.assertFalse(result["external_submission"])
+    def test_real_applicant_diagnostic_finalizer_attaches_non_authorizing_handoff(self):
+        result = applicant.finalize_ypai_speech_offline_probe(good_probe())
+        handoff_result = result["authorization_handoff"]
+        self.assertEqual(handoff_result["status"], "handoff_ready")
+        self.assertEqual(handoff_result["authorization_gate"]["decision"], "awaiting_owner")
+        self.assertFalse(handoff_result["consent_touched"])
+        self.assertFalse(handoff_result["submit_clicked"])
+        self.assertFalse(handoff_result["submitted"])
+        self.assertFalse(handoff_result["external_submission"])
+
+    def test_diagnostic_finalizer_preserves_unsafe_flags(self):
+        probe = good_probe()
+        probe["submitted"] = True
+        result = applicant.finalize_ypai_speech_offline_probe(probe)
+        self.assertTrue(result["submitted"])
+        self.assertEqual(
+            result["authorization_handoff"]["reason"],
+            "unsafe_diagnostic_transition",
+        )
+        self.assertTrue(result["authorization_handoff"]["submitted"])
 
     def test_extra_required_field_is_blocked(self):
         probe = good_probe()
