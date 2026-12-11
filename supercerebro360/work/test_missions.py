@@ -32,11 +32,11 @@ class Tests(unittest.TestCase):
         (Path(self.tmp.name)/s['steps'][0]['execution']['evidence']['path']).write_text('altered')
         self.assertEqual(self.m.advance(i)['status'],'blocked');self.assertIsNone(self.m.status(i)['steps'][1]['execution'])
     def test_unsupported(self):
-        with self.assertRaises(ValueError):self.m.submit([{'tool':'shell','command':'anything'}])
+        with self.assertRaises(ValueError):self.m.submit([{'tool':'shell','command':'anything'}],approved=True)
     def test_cancelled(self):
         i=self.m.submit(STEPS,approved=True);s=self.m.advance(i);self.w.control(s['steps'][0]['job_id'],'cancel');self.assertEqual(self.m.advance(i)['status'],'blocked')
     def test_no_repeat_completed(self):
-        i=self.m.submit(STEPS[:1]);self.m.tick(i);self.m.tick(i)
+        i=self.m.submit(STEPS[:1],approved=True);self.m.tick(i);self.m.tick(i)
         self.assertEqual(self.m.status(i)['steps'][0]['execution']['attempts'],1)
 
 if __name__=='__main__':unittest.main()
