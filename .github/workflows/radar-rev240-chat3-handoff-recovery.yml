@@ -1,0 +1,50 @@
+name: Radar Rev240 Chat 3 - isolated handoff recovery
+
+on:
+  push:
+    branches:
+      - radar-rev240-chat3-handoff-recovery-isolated-20261211
+    paths:
+      - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres-17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: radar_recovery_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d radar_recovery_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run isolated exception and no-duplicate regression
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d radar_recovery_test \
+            -v ON_ERROR_STOP=1 \
+            -f supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql
