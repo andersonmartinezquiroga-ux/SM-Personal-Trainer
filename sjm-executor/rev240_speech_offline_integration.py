@@ -53,6 +53,8 @@ if "playwright.sync_api" not in sys.modules:
     sys.modules["playwright.sync_api"] = _sync_api
 
 import workflow_engine
+import chat9_applicant
+import speech_diagnostic_adapter
 from authorization_gate import (
     load_shared_speech_fixture,
     prepare_ypai_speech_authorization_handoff,
@@ -564,6 +566,53 @@ class Rev240SpeechOfflineIntegrationTests(unittest.TestCase):
         # completed. No persistent data, owner information or portal was used.
         self.assertFalse(db_path.exists())
         self.assertEqual(harness.synthetic_marker_count, 1)
+
+
+    def test_chat9_applicant_diagnostic_finalizer_hands_observed_schema_to_chat8_gate(self):
+        def git_blob(path):
+            raw = Path(path).read_bytes()
+            header = b"blob " + str(len(raw)).encode() + b"\\0"
+            return hashlib.sha1(header + raw).hexdigest()
+
+        self.assertEqual(
+            git_blob(chat9_applicant.__file__),
+            "313a00f2fdb60e4433fdfdb586fd74a404a3fc25",
+        )
+        self.assertEqual(
+            git_blob(speech_diagnostic_adapter.__file__),
+            "1d31c0f19c2262b4cdecf8688012cd52befecd92",
+        )
+        fixture = load_shared_speech_fixture()
+        probe = {
+            "form_url": fixture["application_url"],
+            "offline": True,
+            "form_schema_verified": True,
+            "required_fields": ["name", "email", "consent"],
+            "verified_fields": ["name", "email"],
+            "verified_form_fields": [dict(row) for row in fixture["form_fields"]],
+            "stop_reason": "owner_consent_required",
+            "ready_to_submit": False,
+            "consent_touched": False,
+            "submit_clicked": False,
+            "submitted": False,
+            "external_submission": False,
+        }
+        finalized = chat9_applicant.finalize_ypai_speech_offline_probe(probe)
+        handoff = finalized["authorization_handoff"]
+        self.assertEqual(handoff["status"], "handoff_ready")
+        self.assertEqual(handoff["fixture_id"], fixture["fixture_id"])
+        self.assertEqual(handoff["case_key"], fixture["case_key"])
+        self.assertEqual(handoff["application_url"], fixture["application_url"])
+        self.assertEqual(handoff["authorization_gate"]["decision"], "awaiting_owner")
+        self.assertEqual(
+            handoff["authorization_gate"]["required_scopes"],
+            ["terms_or_privacy"],
+        )
+        self.assertFalse(handoff["consent_touched"])
+        self.assertFalse(handoff["submit_clicked"])
+        self.assertFalse(handoff["submitted"])
+        self.assertFalse(handoff["external_submission"])
+        self.assertFalse(handoff.get("owner_authorized", False))
 
 
 if __name__ == "__main__":
