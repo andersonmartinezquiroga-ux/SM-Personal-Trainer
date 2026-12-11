@@ -21,10 +21,10 @@ Replacing those existing RPCs in the first multi-user migration would increase t
 
 ## Latest isolated CI result
 
-GitHub Actions run: [48679730727](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48679730727)  
-Result: **40/40 assertions passed; 0 failed**, PostgreSQL 17.12.  
-Artifact: `kairos-scoped-capability-rollout` (ID `16471047769`).  
-The run applied the candidate only to a disposable database, tested the scoped RPCs, ran the rollback, confirmed audit/request history preservation, reapplied the candidate, and dropped the disposable database and temporary roles.
+GitHub Actions run: [48680703517](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48680703517)  
+Result: **45/45 assertions passed; 0 failed**, PostgreSQL 17.12.  
+Artifact: `kairos-scoped-capability-rollout` (ID `16471228354`).  
+The run applied the candidate only to a disposable database, tested the scoped RPCs, ran the rollback, confirmed audit/request history preservation, reapplied the candidate, and dropped the disposable database and temporary roles. It also tested caller-only access discovery, owner-only pending-request listing, and email-based delegation to confirmed accounts.
 
 ## Final live production recheck — 2026-12-11 00:16 UTC
 
@@ -33,7 +33,7 @@ A fresh read-only transaction against the live PostgreSQL 17.11 project confirme
 - `transaction_read_only=on`.
 - One legacy allowlist row, one matching confirmed account, and one enabled device owner.
 - None of the three proposed capability/audit/request tables exists in production.
-- The private authorization helper and all six new scoped RPC signatures are absent in production.
+- The private authorization helper and all nine new scoped RPC signatures are absent in production.
 - The legacy global queue still has 20 open rows; latest creation remains 2026-12-07 22:29 UTC.
 - No production DDL/DML, Auth change, role grant, RPC replacement, or queue mutation was performed.
 
@@ -111,7 +111,7 @@ The rollback:
 
 1. Requires the original single allowlisted owner and single enabled device owner to remain.
 2. Revokes every non-owner capability and writes a rollback audit record.
-3. Drops only the six new public RPCs and the private authorization helper.
+3. Drops all nine new public RPCs and the private authorization helper.
 4. Preserves the three private tables, access audit, request history, and all per-user alert receipts.
 5. Leaves every legacy owner RPC, the old allowlist, device registry, and existing queue untouched.
 
