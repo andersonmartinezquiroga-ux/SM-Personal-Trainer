@@ -1,0 +1,78 @@
+name: SC360 72H 20261211-09 - mobile voice and accessibility
+on:
+  push:
+    branches:
+      - lab/sc360-72h-20261211-09-mobile-accessibility
+    paths:
+      - supercerebro360/chat.html
+      - supercerebro360/chat-runtime.mjs
+      - supercerebro360/chat-session.mjs
+      - supercerebro360/chat-backup.mjs
+      - supercerebro360/mobile-voice.mjs
+      - supercerebro360/mobile-install.mjs
+      - supercerebro360/service-worker.js
+      - supercerebro360/device-check.html
+      - supercerebro360/manifest.webmanifest
+      - supercerebro360/test-*.mjs
+      - supercerebro360/acceptance-mobile-ui.cjs
+      - .github/workflows/sc360-72h-20261211-09-mobile.yml
+permissions:
+  contents: read
+jobs:
+  mobile-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Check syntax and run offline unit regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check
+          node --check supercerebro360/chat-runtime.mjs
+          node --check supercerebro360/mobile-voice.mjs
+          node --check supercerebro360/mobile-install.mjs
+          node --check supercerebro360/device-check.mjs
+          node --check supercerebro360/device-check-ui.mjs
+          node --check supercerebro360/service-worker.js
+          node --check supercerebro360/acceptance-mobile-ui.cjs
+          node --test \
+            supercerebro360/test-chat-runtime.mjs \
+            supercerebro360/test-chat-backup.mjs \
+            supercerebro360/test-chat-session.mjs \
+            supercerebro360/test-chat-role-context.mjs \
+            supercerebro360/test-local-bridge.mjs \
+            supercerebro360/test-mobile-voice.mjs \
+            supercerebro360/test-mobile-install.mjs \
+            supercerebro360/test-device-check.mjs
+      - name: Install isolated Chromium test dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Run mobile visual, install and consent-gated voice browser checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8091 --bind 127.0.0.1 >/tmp/sc360-mobile-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8091/supercerebro360/chat.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node supercerebro360/acceptance-mobile-ui.cjs
+      - name: Upload visual screenshots and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sc360-mobile-accessibility-evidence
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
