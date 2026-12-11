@@ -123,3 +123,24 @@ A fresh aggregate-only query against the active Supabase project returned:
 Only counts and table presence were queried; no applicant rows, identity digest, consent content or secrets were read. No claim was created. The last Chat 9 readiness snapshot still showed no fresh owner-review, final-form preflight or consent approvals; it was not refreshed in this task.
 
 The claim bridge and receipt writer SQL/Edge Function sources remain branch-only proposals. No production function, grant, table, Edge Function, claim, receipt, portal action or deployment was created.
+
+
+## Full reservation → receipt → Chat 8 chain — CI PASS
+
+Latest workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48677612222
+
+- Tested branch commit: `57c273581f50525be604db5af389cc6beef583a9`
+- Chat 8 readback validator pinned at `e557c76df4a9bf29ea24a2903daaf0453834e7d9`
+- Offline sealed-adapter/bridge tests: 15 passed.
+- Durable writer PostgreSQL 16 tests: 15 passed.
+- Reservation-only claim bridge PostgreSQL 16 tests: 6 passed.
+- Full synthetic reservation → durable receipt writer → Chat 8 chain: 2 passed.
+- Writer → Chat 8 readback regression: 17 passed (15 writer regressions rerun + 2 boundary tests).
+- Python compilation passed.
+- Deno type-check passed for both Speech Edge Function bridges.
+
+The full-chain test uses the existing claim-core contract as a synthetic PostgreSQL fixture, creates one exact reservation, writes one synthetic receipt, validates the writer's persisted readback through Chat 8, and verifies the final claim state is `receipt_verified`. The readiness-failure path creates no reservation, receipt or evidence. No browser, YPAI portal, Gmail, production database, applicant data or real identity is used.
+
+The 17-test boundary step also confirms that a changed employer reference is rejected by Chat 8. Both Chat 8 validators keep `production_followup_allowed=false`.
+
+All source remains isolated. The test does not apply either SQL proposal, deploy either Edge Function, call the production claim core, or create a live claim.
