@@ -764,6 +764,130 @@ BEGIN
 END
 $proof_selection$;
 
+-- QUERY_CANCELED (57014) is intentionally excluded from WHEN OTHERS.
+-- Verify it is checkpointed for manual review and cannot be retried every cron tick.
+INSERT INTO sjm_ops.factory360_items_v1
+  (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
+VALUES
+  ('qa-query-canceled','empleo','radar1:qa-query-canceled',false,4,'blocked');
+
+INSERT INTO sjm_ops.cases
+  (case_key,project_key,lane,entity,program,cycle,status,source_url)
+VALUES
+  ('radar1:qa-query-canceled','commercial','radar','QA query canceled','QA','fixture',
+   'eligibility_review','https://jobs.example.test/qa-query-canceled');
+
+INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
+VALUES ('https://jobs.example.test/qa-query-canceled','QA cancellation fixture','listing',true);
+
+WITH b AS (
+  INSERT INTO sjm_ops.browser_jobs
+    (job_key,operation,target_url,state,completed_at,response_summary)
+  VALUES (
+    'qa-job-query-canceled','inspect','https://jobs.example.test/qa-query-canceled','done',
+    clock_timestamp()-interval '1 minute',
+    '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-query-canceled"}'
+  )
+  RETURNING id,completed_at
+)
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'F360-PUBLIC-INSPECT-'||md5('qa-query-canceled:'||b.id::text),
+  'qa-query-canceled','https://jobs.example.test/qa-query-canceled','official_job_listing',
+  'official:https://jobs.example.test/qa-query-canceled#sjm-browser-inspection-'||b.id::text,
+  b.completed_at,b.completed_at+interval '2 days',
+  'public_job_listing_only',repeat('verified public listing evidence ',4)
+FROM b;
+
+INSERT INTO sjm_ops.factory360_events_v1
+  (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
+VALUES
+  ('qa-query-canceled',3,'pass','blocked','blocked',4,'confirmed-stage-3-before-query-cancel-test');
+
+CREATE OR REPLACE FUNCTION sjm_ops.qa_inject_query_canceled_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'pg_catalog','sjm_ops'
+AS $cancel$
+BEGIN
+  IF NEW.item_key='qa-query-canceled'
+     AND NEW.station_no=4
+     AND NEW.outcome='pass' THEN
+    RAISE EXCEPTION 'isolated query cancellation during station-4 handoff'
+      USING ERRCODE='57014';
+  END IF;
+  RETURN NEW;
+END
+$cancel$;
+
+CREATE TRIGGER qa_inject_query_canceled
+BEFORE INSERT ON sjm_ops.factory360_events_v1
+FOR EACH ROW EXECUTE FUNCTION sjm_ops.qa_inject_query_canceled_v1();
+
+DO $query_canceled$
+DECLARE r jsonb;
+BEGIN
+  r := sjm_ops.factory360_public_proof_handoff_v1();
+
+  IF (r->>'scoped_candidates_checked')::integer<>1
+     OR (r->>'retryable_errors')::integer<>1
+     OR (r->>'auto_retry_scheduled')::integer<>0
+     OR (r->>'needs_review_errors')::integer<>1 THEN
+    RAISE EXCEPTION 'query cancellation was not checkpointed for manual review: %',r;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(r->'handoff_failures') f
+    WHERE f->>'item_key'='qa-query-canceled'
+      AND f->>'error_sqlstate'='57014'
+      AND f->>'failure_code'='query_canceled_requires_review'
+      AND f->>'retryable'='false'
+      AND f->>'recovery_state'='needs_review'
+      AND (f->>'attempt_count')::integer=1
+  ) THEN
+    RAISE EXCEPTION 'query-cancel failure report omitted its SQLSTATE or manual-review state: %',r;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
+    WHERE item_key='qa-query-canceled'
+      AND last_confirmed_station=3
+      AND resume_station=4
+      AND failure_sqlstate='57014'
+      AND failure_code='query_canceled_requires_review'
+      AND status='needs_review'
+      AND attempt_count=1
+      AND next_retry_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'query cancellation did not persist a non-retrying recovery checkpoint';
+  END IF;
+
+  IF (SELECT current_station FROM sjm_ops.factory360_items_v1
+      WHERE item_key='qa-query-canceled')<>4
+     OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
+         WHERE item_key='qa-query-canceled' AND station_no=3 AND outcome='pass')<>1
+     OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
+         WHERE item_key='qa-query-canceled' AND station_no=4 AND outcome='pass')<>0 THEN
+    RAISE EXCEPTION 'query cancellation did not roll back partial station-4 writes';
+  END IF;
+
+  r := sjm_ops.factory360_public_proof_handoff_v1();
+  IF (r->>'scoped_candidates_checked')::integer<>0 THEN
+    RAISE EXCEPTION 'query-canceled item was automatically retried after manual-review checkpoint: %',r;
+  END IF;
+
+  IF (SELECT count(*) FROM sjm_ops.official_application_receipts_v1)<>0
+     OR (SELECT count(*) FROM sjm_ops.application_submission_claims_v1)<>0 THEN
+    RAISE EXCEPTION 'query-cancel test touched receipt or submission-claim storage';
+  END IF;
+
+  RAISE NOTICE 'PASS: SQLSTATE 57014 is caught explicitly despite WHEN OTHERS exclusion';
+  RAISE NOTICE 'PASS: query cancellation preserves station 3 and rolls back partial station-4 writes';
+  RAISE NOTICE 'PASS: query cancellation is recorded for manual review, not retried every cron tick';
+END
+$query_canceled$;
+
 -- Persist a fresh, isolated candidate for a two-session advisory-lock test.
 BEGIN;
 INSERT INTO sjm_ops.factory360_items_v1
