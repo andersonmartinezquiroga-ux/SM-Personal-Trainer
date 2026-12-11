@@ -7,11 +7,13 @@ on:
     paths:
       - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
       - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
       - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
   pull_request:
     paths:
       - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
       - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
       - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
 
 permissions:
