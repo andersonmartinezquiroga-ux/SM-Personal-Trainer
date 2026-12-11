@@ -44,6 +44,7 @@ const path=require('node:path');
     assert.equal(await page.locator('#input').isDisabled(),true);
     assert.equal(await page.locator('#history').getAttribute('role'),'log');
     assert.equal(await page.locator('label[for="input"]').count(),1);
+    assert.deepEqual(await page.evaluate(()=>window.__voiceCalls),{micStarts:0,micAborts:0,speech:[],cancels:0,installPrompts:0});
     const targets=await page.locator('button:visible').evaluateAll(buttons=>buttons.map(button=>({
       id:button.id,height:Math.round(button.getBoundingClientRect().height)
     })));
@@ -55,7 +56,14 @@ const path=require('node:path');
     assert.equal(manifest.scope,'./');
     report.installation.push('relative manifest paths match /supercerebro360/');
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:10000});
     report.installation.push('static-shell service worker installed in test origin');
+    await context.setOffline(true);
+    await page.reload({waitUntil:'domcontentloaded'});
+    assert.match(await page.title(),/SJM 360/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await context.setOffline(false);
+    report.installation.push('cached mobile chat shell reloads without network');
 
     // The user must explicitly select and confirm a local text file. It is never uploaded.
     dialogDecision='accept';
