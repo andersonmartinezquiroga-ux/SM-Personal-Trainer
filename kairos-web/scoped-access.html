@@ -189,6 +189,8 @@ function renderAccess(access){
  const select=$("radar-select");select.replaceChildren();
  for(const radar of state.radars){const o=node("option","Radar "+radar);o.value=String(radar);select.append(o)}
  if(state.radars.length)select.value=String(state.radars[0]);
+ const canReadQueue=(access.capabilities||[]).some(c=>c.capability==="workqueue.read");
+ $("load-queue").hidden=!canReadQueue;
  reveal("request-form",state.operatorRadars.length>0);
  const targetRadar=$("target-radar");targetRadar.replaceChildren();
  for(let n=1;n<=18;n++){const o=node("option","Radar "+n);o.value=String(n);targetRadar.append(o)}
@@ -316,9 +318,8 @@ async function start(){
   const {data}=await state.client.auth.getSession();
   if(data?.session)await enterWithSession(data.session);
   else status("Conexión lista. Inicia sesión con una cuenta autorizada.");
-  state.client.auth.onAuthStateChange((event,session)=>{
+  state.client.auth.onAuthStateChange((event)=>{
    if(event==="SIGNED_OUT"){state.session=null;state.access=null;reveal("app-panel",false);reveal("login-panel",true);reveal("logout",false);status("Sesión cerrada.")}
-   else if(event==="SIGNED_IN"&&session)void enterWithSession(session);
   });
  }catch(e){status("No se pudo conectar con Supabase: "+e.message,"error")}
 }
