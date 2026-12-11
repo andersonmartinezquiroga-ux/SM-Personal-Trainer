@@ -6,10 +6,16 @@ retrieve the mailbox, construct durable writer verification, or write events.
 import re
 from uuid import UUID
 
-from rev240_deployed_receipt_followup import (
-    APPLICATION_URL, CASE_KEY, FollowupBlocked, consume_deployed_receipt_followup,
-    validate_deployed_receipt_readback, consume_durable_receipt_followup,
-)
+if __package__:
+    from .rev240_deployed_receipt_followup import (
+        APPLICATION_URL, CASE_KEY, FollowupBlocked, consume_deployed_receipt_followup,
+        validate_deployed_receipt_readback, consume_durable_receipt_followup,
+    )
+else:
+    from rev240_deployed_receipt_followup import (
+        APPLICATION_URL, CASE_KEY, FollowupBlocked, consume_deployed_receipt_followup,
+        validate_deployed_receipt_readback, consume_durable_receipt_followup,
+    )
 
 
 def _read_bound(read_exact, claim_id, message_id, identity_adapter):
