@@ -167,3 +167,18 @@ The Speech writer proposal branch now checks out this Chat 8 validator at commit
 Separate Chat 8 validator CI: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48675499085 — 14/14 tests passed.
 
 This proves the proposed code-to-code contract on synthetic data and an ephemeral database only. It does not mean the writer is deployed, the production case has a reservation/receipt, or Gmail follow-up is enabled.
+
+
+## Full Speech reservation-to-receipt chain — 2026-12-11
+
+A new isolated CI run now verifies the upstream Speech reservation bridge, the durable PostgreSQL receipt writer proposal, and this Chat 8 production readback validator in one synthetic chain.
+
+- Workflow: https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48677612222
+- Writer branch commit: `57c273581f50525be604db5af389cc6beef583a9`
+- Chat 8 validator pinned at: `e557c76df4a9bf29ea24a2903daaf0453834e7d9`
+- Full chain: 2/2 tests passed. The exact claim reservation created by the mock Speech core is passed to the writer; the writer's committed readback is passed directly to this validator.
+- The final state is `receipt_verified`, with one claim, one summary receipt and one append-only Speech evidence row in disposable PostgreSQL 16.
+- A readiness-failure fixture creates no reservation, receipt or evidence.
+- The readback remains `production_followup_allowed=false`; no authenticated Gmail identity is inferred.
+
+The workflow also reruns the 15 writer PostgreSQL tests and the 2 writer-to-Chat-8 boundary tests. It type-checks both Speech Edge Function proposals with Deno. This is synthetic CI evidence only: no production claim, receipt, portal action, Gmail read, deployment or permission change occurred.
