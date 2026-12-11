@@ -1,0 +1,45 @@
+BEGIN;
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA vault; CREATE SCHEMA sjm_ops;
+CREATE TABLE vault.decrypted_secrets (name text, decrypted_secret text);
+INSERT INTO vault.decrypted_secrets VALUES ('sjm_radar_followup_read_token_v1',repeat('t',32));
+CREATE TABLE sjm_ops.application_submission_claims_v1 (claim_id uuid PRIMARY KEY,case_key text,application_url text,state text,claimed_at timestamptz);
+CREATE TABLE sjm_ops.official_application_receipts_v1 (case_key text,application_url text,role_label text,receipt_origin text,employer_reference text,received_at timestamptz,recorded_at timestamptz);
+CREATE TABLE sjm_ops.official_application_receipt_evidence_v1 (claim_id uuid PRIMARY KEY,case_key text,application_url text,role_label text,receipt_origin text,employer_reference text,attempt_started_at timestamptz,received_at timestamptz,recorded_at timestamptz);
+CREATE TABLE sjm_ops.c360_radar_email_events_v1 (gmail_message_id text);
+INSERT INTO sjm_ops.application_submission_claims_v1 VALUES
+('00000000-0000-4000-8000-000000000888','radar:commercial:ingresos-ypai-motion-performer-co-20261124','https://freelancer.ypai.ai/jobs/openings/motion-performer-co','receipt_verified',now()-interval '5 min'),
+('00000000-0000-4000-8000-000000000889','synthetic-other','https://example.invalid/other','receipt_verified',now()-interval '5 min');
+INSERT INTO sjm_ops.official_application_receipts_v1
+SELECT case_key,application_url,'Synthetic role','site_confirmation',claim_id::text,now()-interval '2 min',now()-interval '1 min'
+FROM sjm_ops.application_submission_claims_v1;
+INSERT INTO sjm_ops.official_application_receipt_evidence_v1
+SELECT c.claim_id,r.case_key,r.application_url,r.role_label,r.receipt_origin,r.employer_reference,now()-interval '3 min',r.received_at,r.recorded_at
+FROM sjm_ops.application_submission_claims_v1 c JOIN sjm_ops.official_application_receipts_v1 r USING(case_key,application_url);
+INSERT INTO sjm_ops.c360_radar_email_events_v1 VALUES ('aaaaaaaaaaaaaaaa');
+\ir radar_followup_receipt_read_candidate_v1.sql
+DO $test$
+DECLARE a record; b record; x jsonb; token text:=repeat('t',32);
+BEGIN
+ SELECT * INTO STRICT a FROM sjm_ops.application_submission_claims_v1 WHERE claim_id='00000000-0000-4000-8000-000000000888';
+ SELECT * INTO STRICT b FROM sjm_ops.application_submission_claims_v1 WHERE claim_id='00000000-0000-4000-8000-000000000889';
+ x:=public.sjm_radar_followup_receipt_read_v1(token,a.claim_id,a.case_key,a.application_url,'b0123456789abcde');
+ IF x->>'ok' IS DISTINCT FROM 'true' OR x->>'checked_message_id' IS DISTINCT FROM 'b0123456789abcde'
+ OR x->>'contract' IS DISTINCT FROM 'sjm.rev240.exact-receipt-read/1'
+ OR x#>>'{receipts,0,employer_reference}' IS DISTINCT FROM a.claim_id::text THEN RAISE EXCEPTION 'positive failed: %',x; END IF;
+ x:=public.sjm_radar_followup_receipt_read_v1(token,b.claim_id,a.case_key,a.application_url,'b0123456789abcde');
+ IF x->>'reason' IS DISTINCT FROM 'exact_verified_receipt_missing' THEN RAISE EXCEPTION 'cross claim failed: %',x; END IF;
+ x:=public.sjm_radar_followup_receipt_read_v1(token,b.claim_id,b.case_key,b.application_url,'b0123456789abcde');
+ IF x->>'reason' IS DISTINCT FROM 'invalid_exact_identity' THEN RAISE EXCEPTION 'foreign fixture failed: %',x; END IF;
+ x:=public.sjm_radar_followup_receipt_read_v1(token,a.claim_id,a.case_key,a.application_url,'aaaaaaaaaaaaaaaa');
+ IF x->>'reason' IS DISTINCT FROM 'gmail_message_already_present' THEN RAISE EXCEPTION 'duplicate failed: %',x; END IF;
+ x:=public.sjm_radar_followup_receipt_read_v1('wrong',a.claim_id,a.case_key,a.application_url,'b0123456789abcde');
+ IF x->>'reason' IS DISTINCT FROM 'unauthorized_executor' THEN RAISE EXCEPTION 'credential check failed: %',x; END IF;
+ UPDATE sjm_ops.official_application_receipt_evidence_v1 SET recorded_at=now()+interval '1 min' WHERE claim_id=a.claim_id;
+ x:=public.sjm_radar_followup_receipt_read_v1(token,a.claim_id,a.case_key,a.application_url,'b0123456789abcde');
+ IF x->>'reason' IS DISTINCT FROM 'exact_verified_receipt_missing' THEN RAISE EXCEPTION 'future evidence failed: %',x; END IF;
+ IF has_function_privilege('service_role','public.sjm_radar_followup_receipt_read_v1(text,uuid,text,text,text)','execute') THEN RAISE EXCEPTION 'unexpected runtime grant'; END IF;
+END
+$test$;
+ROLLBACK;
+SELECT 'isolated exact reader: 7 assertions passed' AS proof;
