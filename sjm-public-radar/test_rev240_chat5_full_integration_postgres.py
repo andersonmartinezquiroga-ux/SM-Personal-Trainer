@@ -8,7 +8,8 @@ import os
 import sys
 import unittest
 from pathlib import Path
-from datetime import timedelta
+from datetime import timedelta, datetime, time
+from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -408,6 +409,10 @@ class Chat5FullIntegrationPostgresTests(unittest.TestCase):
         now = cls.conn.execute("SELECT now()").fetchone()[0]
         observed = now - timedelta(minutes=1)
         valid_through = now + timedelta(hours=1)
+        bogota = ZoneInfo("America/Bogota")
+        deadline_date = now.astimezone(bogota).date() + timedelta(days=5)
+        deadline_at = datetime.combine(deadline_date, time(23, 59), tzinfo=bogota)
+        deadline_text = f"fecha límite {deadline_date.isoformat()}"
 
         questions = [
             {
@@ -466,10 +471,10 @@ class Chat5FullIntegrationPostgresTests(unittest.TestCase):
             """
             INSERT INTO sjm_ops.cases
                 (case_key,source_url,project_key,lane,status,due_at,evidence,next_action)
-            VALUES (%s,%s,'commercial','radar','identified',%s,
-                    'fecha límite 2026-12-15','review official requirements')
+            VALUES (%s,%s,'commercial','radar','identified',%s,%s,
+                    'review official requirements')
             """,
-            (CASE_KEY, OFFICIAL_URL, now + timedelta(days=5)),
+            (CASE_KEY, OFFICIAL_URL, deadline_at, deadline_text),
         )
         cls.conn.execute(
             """
