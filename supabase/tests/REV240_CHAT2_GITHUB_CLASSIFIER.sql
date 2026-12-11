@@ -169,6 +169,18 @@ SELECT sjm_ops.qa_assert(
     jsonb_build_object('program','Remote Work From Home: Record Colombian Spanish')) IS NOT DISTINCT FROM 1,
   'Colombian demonym did not route to Radar 1');
 SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-transperfect-audio',
+    jsonb_build_object('program','Audio QA Reviewer Spanish Colombia')) IS NOT DISTINCT FROM 1,
+  'TransPerfect Colombia listing title did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-transperfect-voice',
+    jsonb_build_object('program','Voice Director Spanish Colombia')) IS NOT DISTINCT FROM 1,
+  'TransPerfect voice director listing title did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-welo-automotive',
+    jsonb_build_object('program','English to Spanish (Latin America) Automotive Linguist')) IS NOT DISTINCT FROM 1,
+  'Latin America automotive linguist listing title did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
   sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-techstars',
     jsonb_build_object('program','Techstars Anywhere')) IS NOT DISTINCT FROM 2,
   'existing Techstars Radar 2 rule changed');
