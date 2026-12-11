@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>KAIRÓS · Acceso delegado</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#eaf2fb;background:#07111f;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 20% 0%,#193657 0,#0b1c30 35%,#07111f 75%);color:#eaf2fb}
+button,input,select{font:inherit}
+button{cursor:pointer;border:1px solid #42617f;background:#19324c;color:#f4f8fc;border-radius:12px;padding:11px 15px;font-weight:650}
+button:hover{background:#244766}
+button:disabled{opacity:.55;cursor:not-allowed}
+input,select{width:100%;border:1px solid #45617d;border-radius:10px;background:#0a1727;color:#f4f8fc;padding:12px}
+label{display:grid;gap:7px;color:#bdcddd;font-size:14px}
+small,.muted{color:#9db0c5}
+header{max-width:1120px;margin:auto;padding:28px 22px 14px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#d9e7f5,#6786a8);color:#09213b;font-weight:900;font-size:20px;box-shadow:0 8px 30px #0006}
+h1{font-size:clamp(22px,4vw,32px);margin:0;letter-spacing:.02em}
+header p{margin:5px 0 0;color:#a9bdd2;font-size:13px}
+main{max-width:1120px;margin:auto;padding:14px 22px 60px}
+.card{background:linear-gradient(145deg,#10243aee,#0c1b2ded);border:1px solid #2d4a66;border-radius:18px;padding:22px;margin:0 0 18px;box-shadow:0 16px 42px #0003}
+.card h2{font-size:20px;margin:0 0 7px}
+.card p{line-height:1.55;color:#afc2d6}
+#login-panel{max-width:480px;margin:40px auto}
+form.stack{display:grid;gap:15px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.primary{background:linear-gradient(120deg,#d9e6f4,#8fa9c5);color:#071b31;border:0}
+.status{border:1px solid #365674;background:#10243a;border-radius:12px;padding:12px 14px;color:#c7d7e7;margin:0 0 18px}
+.status.error{border-color:#8c4b54;color:#ffd7db;background:#321c27}
+.status.good{border-color:#42765f;color:#c8f3da;background:#102a25}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.section{margin-top:18px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pill{border:1px solid #46627e;background:#142c44;border-radius:999px;padding:6px 10px;color:#cfe0f1;font-size:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.item{border:1px solid #2d4964;border-radius:13px;padding:13px;margin:9px 0;background:#0b1a2a}
+.item h3{font-size:15px;margin:0 0 6px}
+.item p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+.item .actions{margin-top:9px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#081523;border:1px solid #29445f;padding:14px;border-radius:12px;color:#d7e6f5;max-height:420px;overflow:auto}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.note{border-left:3px solid #7397ba;padding:8px 12px;color:#aebfd0;font-size:13px;line-height:1.5;margin-top:12px}
+.hidden{display:none!important}
+footer{max-width:1120px;margin:auto;padding:0 22px 30px;color:#8096ad;font-size:12px}
+@media(max-width:700px){header{padding:20px 16px 10px;align-items:flex-start}main{padding:12px 14px 40px}.grid,.field-grid{grid-template-columns:1fr}.card{padding:17px}.actions button{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <div class="logo" aria-hidden="true">K</div>
+  <div><h1>KAIRÓS · Acceso delegado</h1><p>CONTROL 360 · permisos individuales y por radar</p></div>
+ </div>
+ <button id="logout" class="hidden" type="button">Cerrar sesión</button>
+</header>
+<main>
+ <div id="status" class="status" role="status" aria-live="polite">Conectando con el servicio de autenticación…</div>
+ <section id="login-panel" class="card">
+  <h2>Iniciar sesión</h2>
+  <p>Acceso exclusivo para cuentas creadas y confirmadas por el administrador. Esta pantalla no crea cuentas ni solicita permisos globales.</p>
+  <form id="login-form" class="stack">
+   <label>Correo electrónico
+    <input id="email" type="email" autocomplete="username" maxlength="254" required placeholder="tu correo autorizado">
+   </label>
+   <label>Contraseña
+    <input id="password" type="password" autocomplete="current-password" required>
+   </label>
+   <button id="login-button" class="primary" type="submit">Entrar</button>
+  </form>
+  <p class="note">Si tu cuenta no tiene capacidades activas, el sistema denegará el acceso. No compartas tu contraseña ni códigos de autenticación.</p>
+ </section>
+
+ <section id="app-panel" class="hidden">
+  <section class="card">
+   <div class="row"><div><h2>Mi acceso</h2><p id="identity" class="muted">Consultando capacidades…</p></div><button id="refresh-access" type="button">Actualizar permisos</button></div>
+   <div id="profile-pills" class="pills"></div>
+   <div id="access-detail" class="muted"></div>
+  </section>
+
+  <section id="alerts-panel" class="card hidden">
+   <div class="row"><div><h2>Alertas prioritarias</h2><p>El estado de lectura es individual; no cambia el estado compartido del expediente.</p></div><button id="refresh-alerts" type="button">Actualizar</button></div>
+   <div id="alerts-list"></div>
+  </section>
+
+  <section id="radar-panel" class="card hidden">
+   <div class="row"><div><h2>Mi radar</h2><p>Solo puedes consultar los radares asignados a tu cuenta.</p></div></div>
+   <div class="field-grid">
+    <label>Radar asignado<select id="radar-select"></select></label>
+    <div class="actions" style="align-items:end"><button id="load-radar" type="button" class="primary">Consultar radar</button><button id="load-queue" type="button">Consultar cola</button></div>
+   </div>
+   <div id="radar-result" class="section"></div>
+   <div id="queue-result" class="section"></div>
+   <form id="request-form" class="section hidden">
+    <label>Solicitar trabajo para este radar
+     <select id="request-task">
+      <option value="buscar">Buscar oportunidades</option>
+      <option value="depurar">Depurar expedientes</option>
+      <option value="reparar">Revisar o reparar un defecto</option>
+      <option value="seguimiento">Preparar seguimiento</option>
+      <option value="pendientes">Revisar pendientes</option>
+     </select>
+    </label>
+    <div class="actions"><button class="primary" type="submit">Enviar solicitud para revisión</button></div>
+    <p class="note">La solicitud queda pendiente de revisión del propietario. No ejecuta SIGA, no modifica la cola global y no se despacha automáticamente.</p>
+   </form>
+  </section>
+
+  <section id="owner-panel" class="card hidden">
+   <h2>Administración del propietario</h2>
+   <p>Las acciones de esta sección se limitan a revisar solicitudes y asignar los tres perfiles delegables. No se crean usuarios ni se concede acceso global.</p>
+   <div class="section">
+    <div class="row"><h3>Solicitudes pendientes</h3><button id="refresh-requests" type="button">Actualizar solicitudes</button></div>
+    <div id="requests-list"></div>
+   </div>
+   <div class="section">
+    <h3>Asignar o revocar un perfil</h3>
+    <form id="access-form" class="stack">
+     <label>Correo de la cuenta ya confirmada
+      <input id="target-email" type="email" maxlength="254" required placeholder="persona@example.com">
+     </label>
+     <div class="field-grid">
+      <label>Perfil
+       <select id="target-profile">
+        <option value="alerts_viewer">Lector de alertas</option>
+        <option value="radar_viewer">Lector de un radar</option>
+        <option value="radar_operator">Operador de un radar</option>
+       </select>
+      </label>
+      <label id="target-radar-wrap">Radar
+       <select id="target-radar"></select>
+      </label>
+     </div>
+     <label>Acción
+      <select id="target-action"><option value="grant">Conceder (90 días)</option><option value="revoke">Revocar</option></select>
+     </label>
+     <div class="actions"><button id="save-access" class="primary" type="submit">Aplicar cambio de permisos</button></div>
+    </form>
+    <p class="note">El correo debe pertenecer a un usuario existente y confirmado en Supabase Auth. Las concesiones caducan en 90 días como máximo. El propietario no puede modificarse a sí mismo ni delegar el perfil system_owner.</p>
+   </div>
+  </section>
+ </section>
+</main>
+<footer>KAIRÓS / CONTROL 360 · Cliente de permisos delegados. No contiene claves de servicio, no ejecuta acciones globales y no sustituye la aprobación humana.</footer>
+
+<script type="module">
+const SUPABASE_URL="https://dfqjwlsgqetyxdrsuviy.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_P2OnnQQ1JBHfDRRKut-trg_V-2isCjX";
+const $=id=>document.getElementById(id);
+const state={client:null,session:null,access:null,busy:false,radars:[],operatorRadars:[]};
+
+function status(message,kind=""){
+ const node=$("status");node.textContent=String(message);node.className="status"+(kind?" "+kind:"");
+}
+function reveal(id,visible){$(id).classList.toggle("hidden",!visible)}
+function buttonBusy(id,busy,label){
+ const b=$(id);if(!b)return;b.disabled=busy;if(label)b.textContent=busy?"Procesando…":label;
+}
+async function rpc(name,args={}){
+ if(!state.client||!state.session?.access_token)throw new Error("Inicia sesión primero.");
+ const {data,error}=await state.client.rpc(name,args);
+ if(error)throw new Error(error.message||"La operación no fue aceptada.");
+ return data;
+}
+function node(tag,text,className=""){
+ const el=document.createElement(tag);if(text!==undefined&&text!==null)el.textContent=String(text);if(className)el.className=className;return el;
+}
+function renderAccess(access){
+ state.access=access;
+ state.radars=Array.isArray(access.radars)?access.radars.map(Number):[];
+ state.operatorRadars=Array.isArray(access.operator_radars)?access.operator_radars.map(Number):[];
+ $("identity").textContent="Cuenta autenticada · "+String(access.user_id||"");
+ const pills=$("profile-pills");pills.replaceChildren();
+ if(access.is_owner)pills.append(node("span","Propietario SJM","pill"));
+ if(access.can_read_alerts)pills.append(node("span","Alertas","pill"));
+ if(state.radars.length)pills.append(node("span","Radares: "+state.radars.join(", "),"pill"));
+ if(state.operatorRadars.length)pills.append(node("span","Operación: "+state.operatorRadars.join(", "),"pill"));
+ if(access.can_review_queue)pills.append(node("span","Revisión de solicitudes","pill"));
+ if(access.can_manage_access)pills.append(node("span","Administración de accesos","pill"));
+ $("access-detail").textContent=(access.capabilities||[]).length+" capacidades activas. Los permisos vencidos o revocados no se muestran.";
+ reveal("alerts-panel",access.can_read_alerts===true);
+ reveal("radar-panel",state.radars.length>0);
+ reveal("owner-panel",access.is_owner===true);
+ reveal("logout",true);
+
+ const select=$("radar-select");select.replaceChildren();
+ for(const radar of state.radars){const o=node("option","Radar "+radar);o.value=String(radar);select.append(o)}
+ if(state.radars.length)select.value=String(state.radars[0]);
+ reveal("request-form",state.operatorRadars.length>0);
+ const targetRadar=$("target-radar");targetRadar.replaceChildren();
+ for(let n=1;n<=18;n++){const o=node("option","Radar "+n);o.value=String(n);targetRadar.append(o)}
+ updateTargetProfile();
+}
+function updateTargetProfile(){
+ const profile=$("target-profile").value;
+ reveal("target-radar-wrap",profile!=="alerts_viewer");
+}
+function renderJson(target,value){
+ target.replaceChildren();
+ if(value===null||value===undefined){target.append(node("p","Sin datos disponibles.","muted"));return}
+ target.append(node("pre",JSON.stringify(value,null,2)));
+}
+async function loadAccess(){
+ const data=await rpc("sjm_kairos_my_access_v1");
+ if(!data||data.authorized!==true)throw new Error("El servidor no confirmó capacidades activas.");
+ renderAccess(data);
+}
+async function loadAlerts(){
+ if(!state.access?.can_read_alerts)throw new Error("Tu cuenta no tiene acceso a alertas.");
+ buttonBusy("refresh-alerts",true,"Actualizar");
+ try{
+  const rows=await rpc("sjm_kairos_ui_alert_v2",{visto:null});
+  const list=$("alerts-list");list.replaceChildren();
+  if(!Array.isArray(rows)||!rows.length){list.append(node("p","No hay alertas prioritarias vigentes.","muted"));return}
+  for(const item of rows){
+   const card=node("article",undefined,"item");
+   card.append(node("h3",item.empresa||"Alerta prioritaria"));
+   card.append(node("p",item.resultado||"Revisar mensaje"));
+   card.append(node("p","Vence: "+(item.vence||"Sin fecha")+(item.visto?" · Ya vista":" · Sin leer"),"muted"));
+   if(item.url){const link=node("a","Abrir correo original");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";card.append(link)}
+   if(!item.visto){
+    const b=node("button","Marcar como vista");b.type="button";
+    b.onclick=async()=>{b.disabled=true;try{await rpc("sjm_kairos_ui_alert_v2",{visto:item.id});await loadAlerts();status("Alerta marcada como vista para esta cuenta.","good")}catch(e){b.disabled=false;status(e.message,"error")}};
+    card.append(b);
+   }
+   list.append(card);
+  }
+ }finally{buttonBusy("refresh-alerts",false,"Actualizar")}
+}
+function selectedRadar(){
+ const n=Number($("radar-select").value);
+ if(!state.radars.includes(n))throw new Error("El radar seleccionado no está asignado a esta cuenta.");
+ return n;
+}
+async function loadRadar(){
+ const radar=selectedRadar();buttonBusy("load-radar",true,"Consultar radar");
+ try{renderJson($("radar-result"),await rpc("sjm_kairos_radar_read_v1",{p_radar:radar}))}
+ finally{buttonBusy("load-radar",false,"Consultar radar")}
+}
+async function loadQueue(){
+ const radar=selectedRadar();
+ if(!state.access?.is_owner&&!state.operatorRadars.includes(radar))throw new Error("No tienes permiso para consultar la cola de este radar.");
+ buttonBusy("load-queue",true,"Consultar cola");
+ try{renderJson($("queue-result"),await rpc("sjm_kairos_queue_read_v1",{p_radar:radar}))}
+ finally{buttonBusy("load-queue",false,"Consultar cola")}
+}
+async function submitRequest(event){
+ event.preventDefault();
+ const radar=selectedRadar();
+ if(!state.operatorRadars.includes(radar))throw new Error("No tienes permiso para solicitar trabajo en este radar.");
+ const task=$("request-task").value;
+ const result=await rpc("sjm_kairos_queue_request_v1",{p_radar:radar,p_task:task});
+ status("Solicitud registrada para revisión. No se despachó ninguna tarea. Referencia: "+result.request_id,"good");
+}
+async function loadRequests(){
+ if(!state.access?.can_review_queue)throw new Error("Solo el propietario puede revisar solicitudes.");
+ buttonBusy("refresh-requests",true,"Actualizar solicitudes");
+ try{
+  const rows=await rpc("sjm_kairos_queue_requests_read_v1",{p_state:"pending_review"});
+  const list=$("requests-list");list.replaceChildren();
+  if(!Array.isArray(rows)||!rows.length){list.append(node("p","No hay solicitudes pendientes.","muted"));return}
+  for(const item of rows){
+   const card=node("article",undefined,"item");
+   card.append(node("h3","Radar "+item.radar_id+" · "+item.task));
+   card.append(node("p","Solicitante: "+item.requester_id));
+   card.append(node("p","Creada: "+item.created_at,"muted"));
+   const actions=node("div",undefined,"actions");
+   for(const [decision,label] of [["approve","Aprobar para despacho manual"],["reject","Rechazar"]]){
+    const b=node("button",label);b.type="button";
+    b.onclick=async()=>{b.disabled=true;try{const r=await rpc("sjm_kairos_queue_review_v1",{p_request_id:item.request_id,p_decision:decision});status(r.dispatched===false?"Decisión guardada. No se despachó ninguna tarea.":"Respuesta de revisión recibida.","good");await loadRequests()}catch(e){b.disabled=false;status(e.message,"error")}};
+    actions.append(b);
+   }
+   card.append(actions);list.append(card);
+  }
+ }finally{buttonBusy("refresh-requests",false,"Actualizar solicitudes")}
+}
+async function saveAccess(event){
+ event.preventDefault();
+ if(!state.access?.can_manage_access)throw new Error("Solo el propietario puede administrar accesos.");
+ const profile=$("target-profile").value;
+ const radar=profile==="alerts_viewer"?null:Number($("target-radar").value);
+ const email=$("target-email").value.trim();
+ const action=$("target-action").value;
+ buttonBusy("save-access",true,"Aplicar cambio de permisos");
+ try{
+  const result=await rpc("sjm_kairos_access_admin_email_v1",{
+   p_target_email:email,p_profile:profile,p_radar:radar,p_action:action,p_expires_at:null
+  });
+  $("target-email").value="";
+  status("Permisos actualizados. Perfil: "+profile+" · acción: "+action+" · cambios: "+result.changed_count+
+    (result.expires_at?" · vence: "+result.expires_at:""),"good");
+ }finally{buttonBusy("save-access",false,"Aplicar cambio de permisos")}
+}
+async function enterWithSession(session){
+ state.session=session;
+ reveal("login-panel",false);reveal("app-panel",true);reveal("logout",true);
+ try{
+  await loadAccess();
+  status("Sesión verificada. Se muestran únicamente tus capacidades activas.","good");
+  if(state.access.can_read_alerts)await loadAlerts();
+  if(state.access.can_review_queue)await loadRequests();
+ }catch(e){
+  reveal("app-panel",false);reveal("login-panel",true);
+  status("Acceso no autorizado o RPC todavía no desplegado: "+e.message,"error");
+ }
+}
+async function start(){
+ try{
+  const mod=await import("https://esm.sh/@supabase/supabase-js@2.76.1");
+  state.client=mod.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  });
+  const {data}=await state.client.auth.getSession();
+  if(data?.session)await enterWithSession(data.session);
+  else status("Conexión lista. Inicia sesión con una cuenta autorizada.");
+  state.client.auth.onAuthStateChange((event,session)=>{
+   if(event==="SIGNED_OUT"){state.session=null;state.access=null;reveal("app-panel",false);reveal("login-panel",true);reveal("logout",false);status("Sesión cerrada.")}
+   else if(event==="SIGNED_IN"&&session)void enterWithSession(session);
+  });
+ }catch(e){status("No se pudo conectar con Supabase: "+e.message,"error")}
+}
+$("login-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!state.client){status("El servicio de autenticación no está disponible.","error");return}
+ buttonBusy("login-button",true,"Entrar");
+ try{
+  const {data,error}=await state.client.auth.signInWithPassword({
+   email:$("email").value.trim(),password:$("password").value
+  });
+  if(error)throw error;
+  $("password").value="";
+  if(!data.session)throw new Error("Supabase no entregó una sesión válida.");
+  await enterWithSession(data.session);
+ }catch(e){$("password").value="";status("No se pudo iniciar sesión: "+e.message,"error")}
+ finally{buttonBusy("login-button",false,"Entrar")}
+});
+$("logout").addEventListener("click",async()=>{if(state.client)await state.client.auth.signOut()});
+$("refresh-access").addEventListener("click",async()=>{try{await loadAccess();status("Permisos actualizados.","good")}catch(e){status(e.message,"error")}});
+$("refresh-alerts").addEventListener("click",()=>loadAlerts().catch(e=>status(e.message,"error")));
+$("load-radar").addEventListener("click",()=>loadRadar().catch(e=>status(e.message,"error")));
+$("load-queue").addEventListener("click",()=>loadQueue().catch(e=>status(e.message,"error")));
+$("request-form").addEventListener("submit",event=>submitRequest(event).catch(e=>status(e.message,"error")));
+$("refresh-requests").addEventListener("click",()=>loadRequests().catch(e=>status(e.message,"error")));
+$("access-form").addEventListener("submit",event=>saveAccess(event).catch(e=>status(e.message,"error")));
+$("target-profile").addEventListener("change",updateTargetProfile);
+start();
+</script>
+</body>
+</html>
