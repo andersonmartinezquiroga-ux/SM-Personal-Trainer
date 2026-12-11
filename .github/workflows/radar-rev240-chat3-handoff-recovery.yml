@@ -94,6 +94,21 @@ jobs:
           candidate_md5=$($PSQL -Atq -c "SELECT md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure));")
           echo "REV240_CANDIDATE_FUNCTION_MD5=$candidate_md5"
           $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
+          $PSQL -v ON_ERROR_STOP=1 -c "CREATE SCHEMA cron; CREATE TABLE cron.job(jobid bigint PRIMARY KEY, active boolean NOT NULL); CREATE TABLE cron.job_run_details(jobid bigint NOT NULL, status text NOT NULL); INSERT INTO cron.job VALUES (75,true); INSERT INTO cron.job_run_details VALUES (75,'succeeded');"
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-active-cron.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while cron job 75 was active."
+            exit 1
+          fi
+          grep -q "pause cron job 75 before rollback" /tmp/rollback-active-cron.log
+          echo "PASS: rollback refuses while cron job 75 is active"
+          $PSQL -v ON_ERROR_STOP=1 -c "UPDATE cron.job SET active=false WHERE jobid=75; INSERT INTO cron.job_run_details VALUES (75,'running');"
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-running-cron.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while cron job 75 was running."
+            exit 1
+          fi
+          grep -q "wait for cron job 75 to finish before rollback" /tmp/rollback-running-cron.log
+          echo "PASS: rollback refuses while a cron job 75 run is active"
+          $PSQL -v ON_ERROR_STOP=1 -c "UPDATE cron.job_run_details SET status='succeeded' WHERE jobid=75 AND status='running';"
           $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql
           cat <<'SQL' | $PSQL -v ON_ERROR_STOP=1
           DO $rollback_verify$

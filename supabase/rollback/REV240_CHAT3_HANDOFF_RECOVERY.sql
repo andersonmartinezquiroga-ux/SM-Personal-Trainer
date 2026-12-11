@@ -21,6 +21,42 @@ BEGIN
      ) = 0 THEN
     RAISE EXCEPTION 'live handoff function no longer matches this rollback candidate';
   END IF;
+
+  IF pg_catalog.md5(
+       pg_catalog.pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure)
+     ) <> '2d4d7bdc09a1d1b05c978d778bdc4002' THEN
+    RAISE EXCEPTION 'live handoff function checksum differs from the reviewed rollback target';
+  END IF;
+
+  -- In production, require cron job 75 to be paused and all of its runs stopped.
+  -- Disposable CI omits cron entirely until the workflow creates a controlled fixture.
+  IF pg_catalog.to_regclass('cron.job') IS NOT NULL THEN
+    IF pg_catalog.to_regclass('cron.job_run_details') IS NULL THEN
+      RAISE EXCEPTION 'cannot verify cron job 75 is stopped; cron.job_run_details is unavailable';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM cron.job WHERE jobid = 75 AND active IS FALSE
+    ) THEN
+      RAISE EXCEPTION 'pause cron job 75 before rollback';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM cron.job_run_details
+      WHERE jobid = 75 AND status = 'running'
+    ) THEN
+      RAISE EXCEPTION 'wait for cron job 75 to finish before rollback';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM pg_catalog.pg_stat_activity
+      WHERE pid <> pg_catalog.pg_backend_pid()
+        AND state = 'active'
+        AND query ILIKE '%factory360_safe_cycle_v1%'
+    ) THEN
+      RAISE EXCEPTION 'a safe-cycle worker is still active; wait before rollback';
+    END IF;
+  END IF;
 END
 $rollback_guard$;
 
