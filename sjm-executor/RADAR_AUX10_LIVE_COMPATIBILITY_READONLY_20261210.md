@@ -112,3 +112,13 @@ No se intentó comprobar esos puntos mediante una llamada de escritura porque es
 - No se desplegó Render ni Supabase.
 - No se tocaron \`main\`, permisos, horarios, postulaciones, portales ni candidatos reales.
 - AutoDeploy de Render permanece desactivado.
+
+
+## Verificación adicional de contrato de respuesta
+
+Se comparó por catálogo la función PostgreSQL real con los campos que exige \`official_receipt_store.py\` para confirmar el readback:
+- Campos de respuesta esperados: 24.
+- Campos presentes en la definición de la función activa: 24.
+- Campos faltantes: ninguno.
+
+Esto confirma compatibilidad de forma entre la respuesta RPC y el cliente Python. No invocó la RPC ni produjo escrituras.
