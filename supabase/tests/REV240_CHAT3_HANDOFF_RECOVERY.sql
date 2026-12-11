@@ -1,75 +1,79 @@
 \set ON_ERROR_STOP on
 
+-- Reconstruct the live table shapes, constraints, indexes, RLS posture and
+-- source-proof gate used by factory360_public_proof_handoff_v1.
+-- No production rows, receipt identities or application URLs are copied.
+-- Everything runs in a disposable PostgreSQL 17 database and is rolled back.
+
 DO $roles$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
 END
 $roles$;
 
 BEGIN;
 CREATE SCHEMA sjm_ops;
 
-CREATE TABLE sjm_ops.factory360_items_v1 (
-  item_key text PRIMARY KEY,
-  origin_case_key text NOT NULL,
-  is_synthetic boolean NOT NULL,
-  current_station smallint NOT NULL,
-  run_state text NOT NULL,
-  last_error text,
-  changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+-- Minimal referenced parent table; no production project data is imported.
+CREATE TABLE sjm_ops.projects (
+  project_key text PRIMARY KEY
 );
 
 CREATE TABLE sjm_ops.cases (
-  case_key text PRIMARY KEY,
-  project_key text NOT NULL,
-  lane text NOT NULL,
-  source_url text NOT NULL,
-  status text NOT NULL
+  case_key text PRIMARY KEY
+    CHECK (length(case_key) >= 10 AND length(case_key) <= 180),
+  project_key text NOT NULL REFERENCES sjm_ops.projects(project_key),
+  lane text NOT NULL CHECK (lane IN ('radar','creation','design','operations','funding','commercial')),
+  entity text NOT NULL,
+  program text NOT NULL,
+  cycle text NOT NULL,
+  status text NOT NULL CHECK (status IN
+    ('identified','eligibility_review','draft','query_sent','application_sent','response','approved','rejected','paused')),
+  source_url text NOT NULL DEFAULT '',
+  evidence text NOT NULL DEFAULT '',
+  last_action text NOT NULL DEFAULT '',
+  next_action text NOT NULL DEFAULT '',
+  due_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE (project_key,lane,entity,program,cycle)
 );
 
 CREATE TABLE sjm_ops.public_job_site_allowlist (
-  url text PRIMARY KEY,
-  enabled boolean NOT NULL
+  url text PRIMARY KEY CHECK (length(url) <= 500 AND url LIKE 'https://%'),
+  site_label text NOT NULL,
+  inspection_class text NOT NULL CHECK (inspection_class IN ('form','listing')),
+  enabled boolean NOT NULL DEFAULT true,
+  added_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE sjm_ops.factory360_source_proofs_v1 (
-  proof_key text PRIMARY KEY,
-  item_key text NOT NULL REFERENCES sjm_ops.factory360_items_v1(item_key),
-  source_url text NOT NULL,
-  proof_kind text NOT NULL,
-  evidence_scope text NOT NULL,
-  source_ref text NOT NULL,
-  observed_at timestamptz NOT NULL,
-  valid_through timestamptz NOT NULL,
-  evidence_note text NOT NULL
-);
-
-CREATE TABLE sjm_ops.browser_jobs (
-  id bigint PRIMARY KEY,
-  target_url text NOT NULL,
-  operation text NOT NULL,
-  state text NOT NULL,
-  completed_at timestamptz NOT NULL,
-  response_summary jsonb NOT NULL
-);
-
-CREATE TABLE sjm_ops.official_application_receipts_v1 (
-  case_key text NOT NULL,
-  application_url text NOT NULL
-);
-
-CREATE TABLE sjm_ops.application_submission_claims_v1 (
-  case_key text NOT NULL,
-  application_url text NOT NULL
+CREATE TABLE sjm_ops.factory360_items_v1 (
+  item_key text PRIMARY KEY,
+  item_kind text NOT NULL CHECK (item_kind IN ('empleo','equipo','patrocinio','subvencion','cliente','alianza','otro')),
+  origin_case_key text,
+  is_synthetic boolean NOT NULL DEFAULT true,
+  current_station smallint NOT NULL DEFAULT 1 CHECK (current_station BETWEEN 1 AND 14),
+  run_state text NOT NULL DEFAULT 'ready' CHECK (run_state IN ('ready','blocked','completed')),
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  changed_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (is_synthetic OR run_state = 'blocked')
 );
 
 CREATE TABLE sjm_ops.factory360_events_v1 (
   event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   item_key text NOT NULL REFERENCES sjm_ops.factory360_items_v1(item_key),
   station_no smallint NOT NULL CHECK (station_no BETWEEN 1 AND 14),
-  outcome text NOT NULL CHECK (outcome IN ('pass', 'fail', 'reconciled')),
+  outcome text NOT NULL CHECK (outcome IN ('pass','fail','reconciled')),
   before_state text NOT NULL,
   after_state text NOT NULL,
   next_station smallint NOT NULL CHECK (next_station BETWEEN 1 AND 14),
@@ -77,12 +81,107 @@ CREATE TABLE sjm_ops.factory360_events_v1 (
   happened_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
-\i supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql
+CREATE TABLE sjm_ops.factory360_source_proofs_v1 (
+  proof_key text PRIMARY KEY,
+  item_key text NOT NULL REFERENCES sjm_ops.factory360_items_v1(item_key),
+  source_url text NOT NULL,
+  proof_kind text NOT NULL CHECK (proof_kind IN ('official_platform_reminder','official_job_listing')),
+  source_ref text NOT NULL,
+  observed_at timestamptz NOT NULL,
+  valid_through timestamptz NOT NULL,
+  evidence_scope text NOT NULL,
+  evidence_note text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CHECK (valid_through > observed_at AND valid_through <= observed_at + interval '10 days'),
+  UNIQUE (item_key,source_ref)
+);
 
+CREATE TABLE sjm_ops.browser_jobs (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  job_key text NOT NULL UNIQUE,
+  operation text NOT NULL CHECK (operation IN ('self_test','inspect')),
+  target_url text,
+  state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','waiting','done','failed')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  dispatched_at timestamptz,
+  completed_at timestamptz,
+  last_checked_at timestamptz,
+  request_id bigint UNIQUE,
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0 AND attempts <= 3),
+  response_summary jsonb,
+  last_error text,
+  CHECK (
+    (operation = 'self_test' AND target_url IS NULL)
+    OR (operation = 'inspect' AND target_url IS NOT NULL)
+  ),
+  CHECK (length(COALESCE(target_url,'')) < 650)
+);
+
+CREATE UNIQUE INDEX sjm_browser_active_exact_url_once_v1
+  ON sjm_ops.browser_jobs(target_url)
+  WHERE operation = 'inspect' AND state IN ('queued','waiting');
+
+CREATE OR REPLACE FUNCTION sjm_ops.guard_browser_self_test_submission_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'pg_catalog','sjm_ops'
+AS $guard$
+BEGIN
+  IF NEW.operation = 'self_test'
+     AND NEW.response_summary IS NOT NULL
+     AND NEW.response_summary->>'submitted' = 'true' THEN
+    NEW.response_summary := jsonb_set(
+      jsonb_set(NEW.response_summary,'{qa_original_submitted_flag}','true'::jsonb,true),
+      '{submitted}','false'::jsonb,true
+    );
+  END IF;
+  RETURN NEW;
+END
+$guard$;
+
+CREATE TRIGGER browser_self_test_submission_truth_guard_v1
+BEFORE INSERT OR UPDATE OF operation,response_summary
+ON sjm_ops.browser_jobs
+FOR EACH ROW EXECUTE FUNCTION sjm_ops.guard_browser_self_test_submission_v1();
+
+-- These tables are represented with the exact live columns and key constraints.
+-- The production-specific URL allowlists and all production records are omitted.
+CREATE TABLE sjm_ops.official_application_receipts_v1 (
+  application_url text PRIMARY KEY,
+  case_key text NOT NULL UNIQUE,
+  role_label text NOT NULL,
+  receipt_origin text NOT NULL CHECK (receipt_origin IN ('verified_employer_email','site_confirmation')),
+  gmail_message_id text,
+  employer_reference text,
+  received_at timestamptz NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE sjm_ops.application_submission_claims_v1 (
+  case_key text PRIMARY KEY,
+  application_url text NOT NULL UNIQUE,
+  claim_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  state text NOT NULL DEFAULT 'reserved'
+    CHECK (state IN ('reserved','receipt_verified','manual_review'))
+);
+
+-- Match production's RLS posture on the participating tables: enabled, no policies.
+ALTER TABLE sjm_ops.projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.public_job_site_allowlist ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.factory360_items_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.factory360_events_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.factory360_source_proofs_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.browser_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.official_application_receipts_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sjm_ops.application_submission_claims_v1 ENABLE ROW LEVEL SECURITY;
+
+-- Exact production source-proof gate body, not a simplified test substitute.
 CREATE OR REPLACE FUNCTION sjm_ops.factory360_source_proof_gate_v1(p_item_key text)
 RETURNS jsonb
 LANGUAGE plpgsql
-SET search_path TO 'pg_catalog', 'sjm_ops'
+SET search_path TO 'pg_catalog','sjm_ops'
 AS $gate$
 DECLARE
   v_item sjm_ops.factory360_items_v1%rowtype;
@@ -91,17 +190,17 @@ DECLARE
 BEGIN
   SELECT * INTO v_item
   FROM sjm_ops.factory360_items_v1
-  WHERE item_key = p_item_key
+  WHERE item_key=p_item_key
   FOR UPDATE;
 
   IF NOT FOUND OR v_item.is_synthetic
-     OR v_item.current_station <> 4 OR v_item.run_state <> 'blocked' THEN
+     OR v_item.current_station<>4 OR v_item.run_state <> 'blocked' THEN
     RAISE EXCEPTION 'factory_source_proof_requires_blocked_real_station4';
   END IF;
 
   SELECT * INTO v_case
   FROM sjm_ops.cases
-  WHERE case_key = v_item.origin_case_key;
+  WHERE case_key=v_item.origin_case_key;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'factory_missing_source_case';
@@ -109,95 +208,96 @@ BEGIN
 
   SELECT * INTO v_proof
   FROM sjm_ops.factory360_source_proofs_v1
-  WHERE item_key = p_item_key
-    AND source_url = v_case.source_url
-    AND valid_through > clock_timestamp()
-    AND observed_at <= clock_timestamp()
-    AND observed_at >= clock_timestamp() - interval '48 hours'
+  WHERE item_key=p_item_key
+    AND source_url=v_case.source_url
+    AND valid_through>clock_timestamp()
+    AND observed_at<=clock_timestamp()
+    AND observed_at>=clock_timestamp()-interval '48 hours'
   ORDER BY observed_at DESC
   LIMIT 1;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object(
-      'item_key', p_item_key, 'blocked', true,
-      'reason', 'NO_RECENT_VALID_OFFICIAL_EVIDENCE',
-      'station', 4, 'no_submission', true
+      'item_key',p_item_key,'blocked',true,
+      'reason','NO_RECENT_VALID_OFFICIAL_EVIDENCE','station',4,'no_submission',true
     );
   END IF;
 
-  IF v_case.status IN ('paused', 'rejected') THEN
+  -- A vacancy proof demonstrates public listing freshness, not an application.
+  IF v_case.status IN ('paused','rejected') THEN
     RETURN jsonb_build_object(
-      'item_key', p_item_key, 'blocked', true,
-      'reason', 'CASE_PAUSED_OR_REJECTED',
-      'station', 4, 'no_submission', true
+      'item_key',p_item_key,'blocked',true,
+      'reason','CASE_PAUSED_OR_REJECTED','station',4,'no_submission',true
     );
   END IF;
 
-  IF v_proof.proof_kind = 'official_job_listing'
-     AND (
-       v_proof.evidence_scope <> 'public_job_listing_only'
-       OR v_proof.source_ref NOT LIKE 'official:https://%'
-       OR position(v_case.source_url IN v_proof.source_ref) = 0
-       OR length(btrim(v_proof.evidence_note)) < 70
-     ) THEN
+  IF v_proof.proof_kind='official_job_listing' AND (
+    v_proof.evidence_scope <> 'public_job_listing_only'
+    OR v_proof.source_ref NOT LIKE 'official:https://%'
+    OR position(v_case.source_url IN v_proof.source_ref)=0
+    OR length(btrim(v_proof.evidence_note))<70
+  ) THEN
     RETURN jsonb_build_object(
-      'item_key', p_item_key, 'blocked', true,
-      'reason', 'JOB_LISTING_PROOF_SCOPE_OR_SOURCE_INVALID',
-      'station', 4, 'no_submission', true
+      'item_key',p_item_key,'blocked',true,
+      'reason','JOB_LISTING_PROOF_SCOPE_OR_SOURCE_INVALID','station',4,'no_submission',true
     );
   END IF;
 
-  IF v_proof.proof_kind = 'official_platform_reminder'
-     AND (
-       v_case.source_url NOT LIKE 'https://www.teacheron.com/%'
-       OR v_proof.evidence_scope <> 'existing_incomplete_profile_completion_only'
-       OR v_proof.source_ref NOT LIKE 'gmail:%'
-     ) THEN
+  IF v_proof.proof_kind='official_platform_reminder' AND (
+    v_case.source_url NOT LIKE 'https://www.teacheron.com/%'
+    OR v_proof.evidence_scope <> 'existing_incomplete_profile_completion_only'
+    OR v_proof.source_ref NOT LIKE 'gmail:%'
+  ) THEN
     RAISE EXCEPTION 'factory_proof_type_source_mismatch';
   END IF;
 
   UPDATE sjm_ops.factory360_items_v1
-  SET current_station = 5,
-      last_error = 'WAIT_REAL_ELIGIBILITY',
-      changed_at = clock_timestamp()
-  WHERE item_key = p_item_key;
+  SET current_station=5,last_error='WAIT_REAL_ELIGIBILITY',
+      changed_at=clock_timestamp()
+  WHERE item_key=p_item_key;
 
-  INSERT INTO sjm_ops.factory360_events_v1 (
-    item_key, station_no, outcome, before_state, after_state,
-    next_station, diagnostic
-  )
-  VALUES (
-    p_item_key, 4, 'pass', 'blocked', 'blocked', 5,
-    'official_source_proof=' || v_proof.proof_key ||
-    ';scope=' || v_proof.evidence_scope ||
-    ';registration_only_no_submission'
-  );
+  INSERT INTO sjm_ops.factory360_events_v1
+    (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
+  VALUES
+    (p_item_key,4,'pass','blocked','blocked',5,
+     'official_source_proof='||v_proof.proof_key||
+     ';scope='||v_proof.evidence_scope||
+     ';observed='||v_proof.observed_at::text||
+     ';expires='||v_proof.valid_through::text||
+     ';registration_only_no_public_profile_no_submission');
 
   RETURN jsonb_build_object(
-    'item_key', p_item_key, 'station_4', 'pass',
-    'next_station', 5, 'application_submitted', false,
-    'eligibility_verified', false, 'no_submission', true
+    'item_key',p_item_key,'station_4','pass',
+    'next_station',5,'remaining_block','WAIT_REAL_ELIGIBILITY',
+    'proof_kind',v_proof.proof_kind,'scope',v_proof.evidence_scope,
+    'valid_through',v_proof.valid_through,
+    'public_profile_verified',false,
+    'vacancy_verified',v_proof.proof_kind='official_job_listing',
+    'eligibility_verified',false,'owner_session_verified',false,
+    'application_submitted',false,'no_submission',true
   );
 END
 $gate$;
 
+-- One-shot SQLSTATE injection: transaction rollback restores station 4 while
+-- the non-transactional sequence lets the next natural attempt succeed.
 CREATE SEQUENCE sjm_ops.qa_stage4_deadlock_once_seq START 1;
 
 CREATE OR REPLACE FUNCTION sjm_ops.qa_inject_handoff_exception_v1()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path TO 'pg_catalog', 'sjm_ops'
+SET search_path TO 'pg_catalog','sjm_ops'
 AS $fault$
 BEGIN
-  IF NEW.station_no = 4 AND NEW.outcome = 'pass' THEN
-    IF NEW.item_key = 'qa-retryable'
-       AND nextval('sjm_ops.qa_stage4_deadlock_once_seq') = 1 THEN
-      RAISE EXCEPTION 'isolated deadlock during station-4 handoff'
-        USING ERRCODE = '40P01';
+  IF NEW.station_no=4 AND NEW.outcome='pass' THEN
+    IF NEW.item_key='qa-retryable'
+       AND nextval('sjm_ops.qa_stage4_deadlock_once_seq')=1 THEN
+      RAISE EXCEPTION 'isolated injected deadlock during station-4 handoff'
+        USING ERRCODE='40P01';
     END IF;
-    IF NEW.item_key = 'qa-permanent' THEN
+    IF NEW.item_key='qa-permanent' THEN
       RAISE EXCEPTION 'isolated permanent handoff contract failure'
-        USING ERRCODE = 'P0001';
+        USING ERRCODE='P0001';
     END IF;
   END IF;
   RETURN NEW;
@@ -208,134 +308,125 @@ CREATE TRIGGER qa_inject_handoff_exception
 BEFORE INSERT ON sjm_ops.factory360_events_v1
 FOR EACH ROW EXECUTE FUNCTION sjm_ops.qa_inject_handoff_exception_v1();
 
+-- Apply the proposed table + function change against the production-shaped
+-- fixture and the exact live source-proof gate above.
+\i supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql
+
+INSERT INTO sjm_ops.projects(project_key) VALUES ('commercial');
+
 INSERT INTO sjm_ops.factory360_items_v1
-  (item_key, origin_case_key, is_synthetic, current_station, run_state)
+  (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
 VALUES
-  ('qa-retryable', 'radar1:qa-retryable', false, 4, 'blocked'),
-  ('qa-permanent', 'radar1:qa-permanent', false, 4, 'blocked');
+  ('qa-retryable','empleo','radar1:qa-retryable',false,4,'blocked'),
+  ('qa-permanent','empleo','radar1:qa-permanent',false,4,'blocked');
 
-INSERT INTO sjm_ops.cases(case_key, project_key, lane, source_url, status)
+INSERT INTO sjm_ops.cases
+  (case_key,project_key,lane,entity,program,cycle,status,source_url)
 VALUES
-  ('radar1:qa-retryable', 'commercial', 'radar', 'https://jobs.example.test/qa-retryable', 'eligibility_review'),
-  ('radar1:qa-permanent', 'commercial', 'radar', 'https://jobs.example.test/qa-permanent', 'eligibility_review');
+  ('radar1:qa-retryable','commercial','radar','QA retryable','QA','fixture','eligibility_review','https://jobs.example.test/qa-retryable'),
+  ('radar1:qa-permanent','commercial','radar','QA permanent','QA','fixture','eligibility_review','https://jobs.example.test/qa-permanent');
 
-INSERT INTO sjm_ops.public_job_site_allowlist(url, enabled)
+INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
 VALUES
-  ('https://jobs.example.test/qa-retryable', true),
-  ('https://jobs.example.test/qa-permanent', true);
+  ('https://jobs.example.test/qa-retryable','QA fixture','listing',true),
+  ('https://jobs.example.test/qa-permanent','QA fixture','listing',true);
 
-INSERT INTO sjm_ops.browser_jobs(id, target_url, operation, state, completed_at, response_summary)
+INSERT INTO sjm_ops.browser_jobs
+  (job_key,operation,target_url,state,completed_at,response_summary)
 VALUES
-  (101, 'https://jobs.example.test/qa-retryable', 'inspect', 'done', clock_timestamp() - interval '1 minute',
+  ('qa-job-retryable','inspect','https://jobs.example.test/qa-retryable','done',
+   clock_timestamp()-interval '1 minute',
    '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-retryable"}'),
-  (102, 'https://jobs.example.test/qa-permanent', 'inspect', 'done', clock_timestamp() - interval '1 minute',
+  ('qa-job-permanent','inspect','https://jobs.example.test/qa-permanent','done',
+   clock_timestamp()-interval '1 minute',
    '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-permanent"}');
 
 INSERT INTO sjm_ops.factory360_source_proofs_v1
-  (proof_key, item_key, source_url, proof_kind, evidence_scope, source_ref, observed_at, valid_through, evidence_note)
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
 SELECT
-  'F360-PUBLIC-INSPECT-' || md5('qa-retryable:101'),
-  'qa-retryable',
-  'https://jobs.example.test/qa-retryable',
-  'official_job_listing',
+  'F360-PUBLIC-INSPECT-'||md5(i.item_key||':'||b.id::text),
+  i.item_key,c.source_url,'official_job_listing',
+  'official:'||c.source_url||'#sjm-browser-inspection-'||b.id::text,
+  b.completed_at, b.completed_at+interval '2 days',
   'public_job_listing_only',
-  'official:https://jobs.example.test/qa-retryable#sjm-browser-inspection-101',
-  b.completed_at,
-  clock_timestamp() + interval '2 days',
-  repeat('verified public listing evidence ', 4)
-FROM sjm_ops.browser_jobs b WHERE b.id = 101;
-
-INSERT INTO sjm_ops.factory360_source_proofs_v1
-  (proof_key, item_key, source_url, proof_kind, evidence_scope, source_ref, observed_at, valid_through, evidence_note)
-SELECT
-  'F360-PUBLIC-INSPECT-' || md5('qa-permanent:102'),
-  'qa-permanent',
-  'https://jobs.example.test/qa-permanent',
-  'official_job_listing',
-  'public_job_listing_only',
-  'official:https://jobs.example.test/qa-permanent#sjm-browser-inspection-102',
-  b.completed_at,
-  clock_timestamp() + interval '2 days',
-  repeat('verified public listing evidence ', 4)
-FROM sjm_ops.browser_jobs b WHERE b.id = 102;
+  repeat('verified public listing evidence ',4)
+FROM sjm_ops.factory360_items_v1 i
+JOIN sjm_ops.cases c ON c.case_key=i.origin_case_key
+JOIN sjm_ops.browser_jobs b ON b.job_key=CASE i.item_key
+  WHEN 'qa-retryable' THEN 'qa-job-retryable'
+  WHEN 'qa-permanent' THEN 'qa-job-permanent'
+END;
 
 INSERT INTO sjm_ops.factory360_events_v1
-  (item_key, station_no, outcome, before_state, after_state, next_station, diagnostic)
+  (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
 VALUES
-  ('qa-retryable', 3, 'pass', 'blocked', 'blocked', 4, 'confirmed-stage-3'),
-  ('qa-permanent', 3, 'pass', 'blocked', 'blocked', 4, 'confirmed-stage-3');
+  ('qa-retryable',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
+  ('qa-permanent',3,'pass','blocked','blocked',4,'confirmed-stage-3');
 
 DO $first$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
-  IF (r->>'scoped_candidates_checked')::integer <> 2
-     OR (r->>'retryable_errors')::integer <> 2
-     OR (r->>'auto_retry_scheduled')::integer <> 1
-     OR (r->>'needs_review_errors')::integer <> 1
-     OR jsonb_array_length(r->'handoff_failures') <> 2 THEN
-    RAISE EXCEPTION 'first-cycle failure accounting mismatch: %', r;
+
+  IF (r->>'scoped_candidates_checked')::integer<>2
+     OR (r->>'retryable_errors')::integer<>2
+     OR (r->>'auto_retry_scheduled')::integer<>1
+     OR (r->>'needs_review_errors')::integer<>1
+     OR jsonb_array_length(r->'handoff_failures')<>2 THEN
+    RAISE EXCEPTION 'first-cycle failure accounting mismatch: %',r;
   END IF;
 
-  IF COALESCE((r->>'external_submission')::boolean, true) IS DISTINCT FROM false
-     OR COALESCE((r->>'eligibility_verified')::boolean, true) IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'handoff result exceeded its read-only review scope: %', r;
+  IF COALESCE((r->>'external_submission')::boolean,true) IS DISTINCT FROM false
+     OR COALESCE((r->>'eligibility_verified')::boolean,true) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'handoff result exceeded registration-only scope: %',r;
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements(r->'handoff_failures') f
-    WHERE f->>'item_key' = 'qa-retryable'
-      AND (f->>'last_confirmed_station')::integer = 3
-      AND (f->>'resume_from_station')::integer = 4
-      AND f->>'error_sqlstate' = '40P01'
+    SELECT 1 FROM jsonb_array_elements(r->'handoff_failures') f
+    WHERE f->>'item_key'='qa-retryable'
+      AND (f->>'last_confirmed_station')::integer=3
+      AND (f->>'resume_from_station')::integer=4
+      AND f->>'error_sqlstate'='40P01'
   ) THEN
-    RAISE EXCEPTION 'failure report omitted the confirmed checkpoint and resume station: %', r;
+    RAISE EXCEPTION 'failure report omitted confirmed checkpoint and resume station: %',r;
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM sjm_ops.factory360_items_v1
-    WHERE item_key IN ('qa-retryable', 'qa-permanent')
-      AND current_station <> 4
+    WHERE item_key IN ('qa-retryable','qa-permanent') AND current_station<>4
   ) THEN
-    RAISE EXCEPTION 'unexpected exception did not preserve station 4';
+    RAISE EXCEPTION 'exception did not preserve station 4';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key IN ('qa-retryable', 'qa-permanent')
-        AND station_no = 3 AND outcome = 'pass') <> 2 THEN
+      WHERE item_key IN ('qa-retryable','qa-permanent')
+        AND station_no=3 AND outcome='pass')<>2 THEN
     RAISE EXCEPTION 'last confirmed station 3 was not preserved exactly once';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key IN ('qa-retryable', 'qa-permanent')
-        AND station_no = 4 AND outcome = 'pass') <> 0 THEN
-    RAISE EXCEPTION 'failed handoff left a partial station-4 pass event';
+      WHERE item_key IN ('qa-retryable','qa-permanent')
+        AND station_no=4 AND outcome='pass')<>0 THEN
+    RAISE EXCEPTION 'failed handoff left a partial station-4 event';
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
-    WHERE item_key = 'qa-retryable'
-      AND last_confirmed_station = 3
-      AND resume_station = 4
-      AND failure_sqlstate = '40P01'
-      AND status = 'retry_wait'
-      AND attempt_count = 1
-      AND next_retry_at > clock_timestamp()
+    WHERE item_key='qa-retryable' AND last_confirmed_station=3
+      AND resume_station=4 AND failure_sqlstate='40P01'
+      AND status='retry_wait' AND attempt_count=1
+      AND next_retry_at>clock_timestamp()
   ) THEN
-    RAISE EXCEPTION 'retryable exception was not checkpointed from station 3';
+    RAISE EXCEPTION 'transient error was not checkpointed from station 3';
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
-    WHERE item_key = 'qa-permanent'
-      AND last_confirmed_station = 3
-      AND resume_station = 4
-      AND failure_sqlstate = 'P0001'
-      AND status = 'needs_review'
-      AND next_retry_at IS NULL
+    WHERE item_key='qa-permanent' AND last_confirmed_station=3
+      AND resume_station=4 AND failure_sqlstate='P0001'
+      AND status='needs_review' AND next_retry_at IS NULL
   ) THEN
-    RAISE EXCEPTION 'non-retryable exception did not fail closed';
+    RAISE EXCEPTION 'permanent error did not fail closed';
   END IF;
 END
 $first$;
@@ -344,50 +435,50 @@ DO $not_due$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
-  IF (r->>'scoped_candidates_checked')::integer <> 0 THEN
-    RAISE EXCEPTION 'retry ran before retry_after or permanent error retried: %', r;
+  IF (r->>'scoped_candidates_checked')::integer<>0 THEN
+    RAISE EXCEPTION 'retry ran before retry_after or permanent error retried: %',r;
   END IF;
 END
 $not_due$;
 
 -- Advance only the disposable fixture clock; no production queue is touched.
 UPDATE sjm_ops.factory360_handoff_recovery_v1
-SET next_retry_at = clock_timestamp() - interval '1 second'
-WHERE item_key = 'qa-retryable' AND status = 'retry_wait';
+SET next_retry_at=clock_timestamp()-interval '1 second'
+WHERE item_key='qa-retryable' AND status='retry_wait';
 
 DO $resume$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
-  IF (r->>'scoped_candidates_checked')::integer <> 1
-     OR (r->>'advanced_to_eligibility')::integer <> 1
-     OR (r->>'retryable_errors')::integer <> 0 THEN
-    RAISE EXCEPTION 'natural retry did not resume from station 4: %', r;
+
+  IF (r->>'scoped_candidates_checked')::integer<>1
+     OR (r->>'advanced_to_eligibility')::integer<>1
+     OR (r->>'retryable_errors')::integer<>0 THEN
+    RAISE EXCEPTION 'natural retry did not resume from station 4: %',r;
   END IF;
 
   IF (SELECT current_station FROM sjm_ops.factory360_items_v1
-      WHERE item_key = 'qa-retryable') <> 5 THEN
+      WHERE item_key='qa-retryable')<>5 THEN
     RAISE EXCEPTION 'retryable item did not advance to station 5';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key = 'qa-retryable' AND station_no = 3 AND outcome = 'pass') <> 1
+      WHERE item_key='qa-retryable' AND station_no=3 AND outcome='pass')<>1
      OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
-         WHERE item_key = 'qa-retryable' AND station_no = 4 AND outcome = 'pass') <> 1 THEN
+         WHERE item_key='qa-retryable' AND station_no=4 AND outcome='pass')<>1 THEN
     RAISE EXCEPTION 'confirmed stages were duplicated or omitted';
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
-    WHERE item_key = 'qa-retryable'
-      AND status = 'completed'
+    WHERE item_key='qa-retryable' AND status='completed'
       AND next_retry_at IS NULL
   ) THEN
     RAISE EXCEPTION 'successful retry was not closed';
   END IF;
 
   IF (SELECT current_station FROM sjm_ops.factory360_items_v1
-      WHERE item_key = 'qa-permanent') <> 4 THEN
+      WHERE item_key='qa-permanent')<>4 THEN
     RAISE EXCEPTION 'permanent failure was incorrectly advanced';
   END IF;
 END
@@ -397,19 +488,20 @@ DO $no_duplicate$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
-  IF (r->>'scoped_candidates_checked')::integer <> 0 THEN
-    RAISE EXCEPTION 'completed handoff was selected again: %', r;
+
+  IF (r->>'scoped_candidates_checked')::integer<>0 THEN
+    RAISE EXCEPTION 'completed handoff was selected again: %',r;
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key = 'qa-retryable' AND station_no = 3 AND outcome = 'pass') <> 1
+      WHERE item_key='qa-retryable' AND station_no=3 AND outcome='pass')<>1
      OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
-         WHERE item_key = 'qa-retryable' AND station_no = 4 AND outcome = 'pass') <> 1 THEN
+         WHERE item_key='qa-retryable' AND station_no=4 AND outcome='pass')<>1 THEN
     RAISE EXCEPTION 'repeat cycle duplicated a confirmed stage';
   END IF;
 
-  IF (SELECT count(*) FROM sjm_ops.official_application_receipts_v1) <> 0
-     OR (SELECT count(*) FROM sjm_ops.application_submission_claims_v1) <> 0 THEN
+  IF (SELECT count(*) FROM sjm_ops.official_application_receipts_v1)<>0
+     OR (SELECT count(*) FROM sjm_ops.application_submission_claims_v1)<>0 THEN
     RAISE EXCEPTION 'test touched receipt or submission-claim storage';
   END IF;
 END
@@ -417,10 +509,10 @@ $no_duplicate$;
 
 DO $success_notices$
 BEGIN
-  RAISE NOTICE 'PASS: unexpected handoff exception rolls back partial stage writes';
-  RAISE NOTICE 'PASS: last confirmed stage is preserved and retry resumes from station 4';
-  RAISE NOTICE 'PASS: transient exception retries after backoff; permanent exception stays in review';
-  RAISE NOTICE 'PASS: station 3 and station 4 events are not duplicated';
+  RAISE NOTICE 'PASS: live-shaped tables, constraints, RLS posture and exact source-proof gate compile';
+  RAISE NOTICE 'PASS: unexpected 40P01 rolls back partial station-4 writes and preserves station 3';
+  RAISE NOTICE 'PASS: retry resumes at station 4 after backoff; permanent P0001 stays in review';
+  RAISE NOTICE 'PASS: confirmed station events are not duplicated';
   RAISE NOTICE 'PASS: receipt and submission-claim storage remains untouched';
 END
 $success_notices$;
