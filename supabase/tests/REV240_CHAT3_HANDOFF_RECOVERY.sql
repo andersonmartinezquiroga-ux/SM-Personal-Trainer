@@ -270,6 +270,10 @@ BEGIN
       RAISE EXCEPTION 'isolated permanent handoff contract failure'
         USING ERRCODE='P0001';
     END IF;
+    IF NEW.item_key='qa-exhausted' THEN
+      RAISE EXCEPTION 'isolated repeated deadlock for retry exhaustion'
+        USING ERRCODE='40P01';
+    END IF;
   END IF;
   RETURN NEW;
 END
@@ -311,18 +315,21 @@ INSERT INTO sjm_ops.factory360_items_v1
   (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
 VALUES
   ('qa-retryable','empleo','radar1:qa-retryable',false,4,'blocked'),
-  ('qa-permanent','empleo','radar1:qa-permanent',false,4,'blocked');
+  ('qa-permanent','empleo','radar1:qa-permanent',false,4,'blocked'),
+  ('qa-exhausted','empleo','radar1:qa-exhausted',false,4,'blocked');
 
 INSERT INTO sjm_ops.cases
   (case_key,project_key,lane,entity,program,cycle,status,source_url)
 VALUES
   ('radar1:qa-retryable','commercial','radar','QA retryable','QA','fixture','eligibility_review','https://jobs.example.test/qa-retryable'),
-  ('radar1:qa-permanent','commercial','radar','QA permanent','QA','fixture','eligibility_review','https://jobs.example.test/qa-permanent');
+  ('radar1:qa-permanent','commercial','radar','QA permanent','QA','fixture','eligibility_review','https://jobs.example.test/qa-permanent'),
+  ('radar1:qa-exhausted','commercial','radar','QA exhausted','QA','fixture','eligibility_review','https://jobs.example.test/qa-exhausted');
 
 INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
 VALUES
   ('https://jobs.example.test/qa-retryable','QA fixture','listing',true),
-  ('https://jobs.example.test/qa-permanent','QA fixture','listing',true);
+  ('https://jobs.example.test/qa-permanent','QA fixture','listing',true),
+  ('https://jobs.example.test/qa-exhausted','QA fixture','listing',true);
 
 INSERT INTO sjm_ops.browser_jobs
   (job_key,operation,target_url,state,completed_at,response_summary)
@@ -332,7 +339,10 @@ VALUES
    '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-retryable"}'),
   ('qa-job-permanent','inspect','https://jobs.example.test/qa-permanent','done',
    clock_timestamp()-interval '1 minute',
-   '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-permanent"}');
+   '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-permanent"}'),
+  ('qa-job-exhausted','inspect','https://jobs.example.test/qa-exhausted','done',
+   clock_timestamp()-interval '1 minute',
+   '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-exhausted"}');
 
 INSERT INTO sjm_ops.factory360_source_proofs_v1
   (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
@@ -348,24 +358,26 @@ JOIN sjm_ops.cases c ON c.case_key=i.origin_case_key
 JOIN sjm_ops.browser_jobs b ON b.job_key=CASE i.item_key
   WHEN 'qa-retryable' THEN 'qa-job-retryable'
   WHEN 'qa-permanent' THEN 'qa-job-permanent'
+  WHEN 'qa-exhausted' THEN 'qa-job-exhausted'
 END;
 
 INSERT INTO sjm_ops.factory360_events_v1
   (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
 VALUES
   ('qa-retryable',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
-  ('qa-permanent',3,'pass','blocked','blocked',4,'confirmed-stage-3');
+  ('qa-permanent',3,'pass','blocked','blocked',4,'confirmed-stage-3'),
+  ('qa-exhausted',3,'pass','blocked','blocked',4,'confirmed-stage-3');
 
 DO $first$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
 
-  IF (r->>'scoped_candidates_checked')::integer<>2
-     OR (r->>'retryable_errors')::integer<>2
-     OR (r->>'auto_retry_scheduled')::integer<>1
+  IF (r->>'scoped_candidates_checked')::integer<>3
+     OR (r->>'retryable_errors')::integer<>3
+     OR (r->>'auto_retry_scheduled')::integer<>2
      OR (r->>'needs_review_errors')::integer<>1
-     OR jsonb_array_length(r->'handoff_failures')<>2 THEN
+     OR jsonb_array_length(r->'handoff_failures')<>3 THEN
     RAISE EXCEPTION 'first-cycle failure accounting mismatch: %',r;
   END IF;
 
@@ -380,25 +392,36 @@ BEGIN
       AND (f->>'last_confirmed_station')::integer=3
       AND (f->>'resume_from_station')::integer=4
       AND f->>'error_sqlstate'='40P01'
+      AND (f->>'attempt_count')::integer=1
   ) THEN
-    RAISE EXCEPTION 'failure report omitted confirmed checkpoint and resume station: %',r;
+    RAISE EXCEPTION 'failure report omitted retryable checkpoint and resume station: %',r;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
+    WHERE item_key='qa-exhausted' AND last_confirmed_station=3
+      AND resume_station=4 AND failure_sqlstate='40P01'
+      AND status='retry_wait' AND attempt_count=1
+      AND next_retry_at>clock_timestamp()
+  ) THEN
+    RAISE EXCEPTION 'repeated deadlock did not start retry budget';
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM sjm_ops.factory360_items_v1
-    WHERE item_key IN ('qa-retryable','qa-permanent') AND current_station<>4
+    WHERE item_key IN ('qa-retryable','qa-permanent','qa-exhausted') AND current_station<>4
   ) THEN
     RAISE EXCEPTION 'exception did not preserve station 4';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key IN ('qa-retryable','qa-permanent')
-        AND station_no=3 AND outcome='pass')<>2 THEN
+      WHERE item_key IN ('qa-retryable','qa-permanent','qa-exhausted')
+        AND station_no=3 AND outcome='pass')<>3 THEN
     RAISE EXCEPTION 'last confirmed station 3 was not preserved exactly once';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
-      WHERE item_key IN ('qa-retryable','qa-permanent')
+      WHERE item_key IN ('qa-retryable','qa-permanent','qa-exhausted')
         AND station_no=4 AND outcome='pass')<>0 THEN
     RAISE EXCEPTION 'failed handoff left a partial station-4 event';
   END IF;
@@ -437,17 +460,19 @@ $not_due$;
 -- Advance only the disposable fixture clock; no production queue is touched.
 UPDATE sjm_ops.factory360_handoff_recovery_v1
 SET next_retry_at=clock_timestamp()-interval '1 second'
-WHERE item_key='qa-retryable' AND status='retry_wait';
+WHERE item_key IN ('qa-retryable','qa-exhausted') AND status='retry_wait';
 
 DO $resume$
 DECLARE r jsonb;
 BEGIN
   r := sjm_ops.factory360_public_proof_handoff_v1();
 
-  IF (r->>'scoped_candidates_checked')::integer<>1
+  IF (r->>'scoped_candidates_checked')::integer<>2
      OR (r->>'advanced_to_eligibility')::integer<>1
-     OR (r->>'retryable_errors')::integer<>0 THEN
-    RAISE EXCEPTION 'natural retry did not resume from station 4: %',r;
+     OR (r->>'retryable_errors')::integer<>1
+     OR (r->>'auto_retry_scheduled')::integer<>1
+     OR (r->>'needs_review_errors')::integer<>0 THEN
+    RAISE EXCEPTION 'second natural retry did not advance one item and reschedule the repeated deadlock: %',r;
   END IF;
 
   IF (SELECT current_station FROM sjm_ops.factory360_items_v1
@@ -470,12 +495,61 @@ BEGIN
     RAISE EXCEPTION 'successful retry was not closed';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
+    WHERE item_key='qa-exhausted' AND status='retry_wait'
+      AND attempt_count=2 AND failure_sqlstate='40P01'
+      AND next_retry_at>clock_timestamp()
+  ) THEN
+    RAISE EXCEPTION 'second transient failure did not consume retry attempt 2';
+  END IF;
+
   IF (SELECT current_station FROM sjm_ops.factory360_items_v1
-      WHERE item_key='qa-permanent')<>4 THEN
-    RAISE EXCEPTION 'permanent failure was incorrectly advanced';
+      WHERE item_key IN ('qa-permanent','qa-exhausted')
+      ORDER BY item_key LIMIT 1) IS NULL THEN
+    RAISE EXCEPTION 'expected station-4 failures disappeared';
+  END IF;
+
+  IF (SELECT current_station FROM sjm_ops.factory360_items_v1
+      WHERE item_key='qa-permanent')<>4
+     OR (SELECT current_station FROM sjm_ops.factory360_items_v1
+         WHERE item_key='qa-exhausted')<>4 THEN
+    RAISE EXCEPTION 'failed or exhausted item advanced without a successful handoff';
   END IF;
 END
 $resume$;
+
+UPDATE sjm_ops.factory360_handoff_recovery_v1
+SET next_retry_at=clock_timestamp()-interval '1 second'
+WHERE item_key='qa-exhausted' AND status='retry_wait';
+
+DO $retry_exhausted$
+DECLARE r jsonb;
+BEGIN
+  r := sjm_ops.factory360_public_proof_handoff_v1();
+
+  IF (r->>'scoped_candidates_checked')::integer<>1
+     OR (r->>'retryable_errors')::integer<>1
+     OR (r->>'auto_retry_scheduled')::integer<>0
+     OR (r->>'needs_review_errors')::integer<>1 THEN
+    RAISE EXCEPTION 'third transient failure was not capped into manual review: %',r;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM sjm_ops.factory360_handoff_recovery_v1
+    WHERE item_key='qa-exhausted' AND status='needs_review'
+      AND attempt_count=3 AND failure_sqlstate='40P01'
+      AND next_retry_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'retry budget was not capped at three attempts';
+  END IF;
+
+  IF (SELECT current_station FROM sjm_ops.factory360_items_v1
+      WHERE item_key='qa-exhausted')<>4 THEN
+    RAISE EXCEPTION 'exhausted item advanced despite three failed handoffs';
+  END IF;
+END
+$retry_exhausted$;
 
 DO $no_duplicate$
 DECLARE r jsonb;
@@ -489,8 +563,12 @@ BEGIN
   IF (SELECT count(*) FROM sjm_ops.factory360_events_v1
       WHERE item_key='qa-retryable' AND station_no=3 AND outcome='pass')<>1
      OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
-         WHERE item_key='qa-retryable' AND station_no=4 AND outcome='pass')<>1 THEN
-    RAISE EXCEPTION 'repeat cycle duplicated a confirmed stage';
+         WHERE item_key='qa-retryable' AND station_no=4 AND outcome='pass')<>1
+     OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
+         WHERE item_key='qa-exhausted' AND station_no=3 AND outcome='pass')<>1
+     OR (SELECT count(*) FROM sjm_ops.factory360_events_v1
+         WHERE item_key='qa-exhausted' AND station_no=4 AND outcome='pass')<>0 THEN
+    RAISE EXCEPTION 'repeat cycle duplicated a confirmed stage or replayed an exhausted item';
   END IF;
 
   IF (SELECT count(*) FROM sjm_ops.official_application_receipts_v1)<>0
@@ -505,6 +583,7 @@ BEGIN
   RAISE NOTICE 'PASS: live-shaped tables, constraints, RLS posture and exact source-proof gate compile';
   RAISE NOTICE 'PASS: unexpected 40P01 rolls back partial station-4 writes and preserves station 3';
   RAISE NOTICE 'PASS: retry resumes at station 4 after backoff; permanent P0001 stays in review';
+  RAISE NOTICE 'PASS: repeated 40P01 is retried twice and capped at attempt 3 into needs_review';
   RAISE NOTICE 'PASS: confirmed station events are not duplicated';
   RAISE NOTICE 'PASS: receipt and submission-claim storage remains untouched';
 END
