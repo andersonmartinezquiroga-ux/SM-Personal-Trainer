@@ -427,6 +427,15 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
         if schema != "expected_form_schema":
             probe["stop_reason"] = schema
             return probe
+        # Export only observed public field metadata, never entered values.
+        # The downstream adapter compares this exact schema with the pinned
+        # shared fixture and fails closed on any additional or changed field.
+        probe["verified_form_fields"] = [
+            {key: metadata[key] for key in ("name", "type", "required", "label")}
+            for node in form.locator("input, select, textarea").all()
+            for metadata in [public_field_metadata(node)]
+        ]
+        probe["form_schema_verified"] = True
         probe["cv_optional"] = any(
             node.get_attribute("name") == "cv"
             and (node.get_attribute("type") or "").lower() == "file"
