@@ -582,6 +582,23 @@ def consume_deployed_receipt_followup(
     if writer_summary.get("automatic_retry_allowed") is not False:
         raise FollowupBlocked("deployed_writer_retry_flag_invalid")
 
+    return _consume_validated(receipt, gmail_message_id, identity_adapter, existing_events)
+
+
+def consume_durable_receipt_followup(receipt_readback, gmail_message_id, identity_adapter):
+    """Resume from the trusted exact-reader response, not transient writer flags."""
+    if not isinstance(receipt_readback, dict) or receipt_readback.get("ok") is not True:
+        raise FollowupBlocked("durable_receipt_readback_denied")
+    if receipt_readback.get("contract") != "sjm.rev240.exact-receipt-read/1":
+        raise FollowupBlocked("durable_receipt_contract_invalid")
+    if receipt_readback.get("checked_message_id") != gmail_message_id:
+        raise FollowupBlocked("durable_receipt_message_mismatch")
+    receipt = validate_deployed_receipt_readback(receipt_readback)
+    return _consume_validated(receipt, gmail_message_id, identity_adapter,
+                              receipt_readback.get("existing_events"))
+
+
+def _consume_validated(receipt, gmail_message_id, identity_adapter, existing_events):
     if identity_adapter is None:
         raise FollowupBlocked("gmail_reply_identity_adapter_unavailable")
     identity = identity_adapter.authenticate(gmail_message_id)
