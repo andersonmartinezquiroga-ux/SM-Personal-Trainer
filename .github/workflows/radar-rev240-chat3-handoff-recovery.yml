@@ -41,10 +41,42 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Run isolated exception and no-duplicate regression
+      - name: Run isolated exception, retry and concurrency regression
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h 127.0.0.1 -U postgres -d radar_recovery_test \
-            -v ON_ERROR_STOP=1 \
-            -f supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql
+          set -euo pipefail
+          PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
+          $PSQL -v ON_ERROR_STOP=1 -f supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql
+
+          PGAPPNAME=qa-handoff-primary $PSQL -Atq \
+            -c "SELECT sjm_ops.factory360_public_proof_handoff_v1();" \
+            > /tmp/qa-handoff-primary.json &
+          primary_pid=$!
+
+          sleeping=0
+          for attempt in $(seq 1 50); do
+            sleeping=$($PSQL -Atq -c \
+              "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa-handoff-primary' AND wait_event='PgSleep';")
+            if [ "$sleeping" = "1" ]; then
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [ "$sleeping" != "1" ]; then
+            cat /tmp/qa-handoff-primary.json || true
+            echo "Primary worker did not reach the controlled station-4 pause."
+            exit 1
+          fi
+
+          concurrent_status=$($PSQL -Atq -c \
+            "SELECT sjm_ops.factory360_public_proof_handoff_v1()->>'status';")
+          if [ "$concurrent_status" != "busy" ]; then
+            echo "Expected overlapping worker status=busy, got: $concurrent_status"
+            exit 1
+          fi
+
+          wait "$primary_pid"
+          $PSQL -v ON_ERROR_STOP=1 \
+            -f supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql

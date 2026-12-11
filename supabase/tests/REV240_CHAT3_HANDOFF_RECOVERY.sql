@@ -510,4 +510,64 @@ BEGIN
 END
 $success_notices$;
 
-ROLLBACK;
+COMMIT;
+
+-- Persist a fresh, isolated candidate for a two-session advisory-lock test.
+BEGIN;
+INSERT INTO sjm_ops.factory360_items_v1
+  (item_key,item_kind,origin_case_key,is_synthetic,current_station,run_state)
+VALUES
+  ('qa-concurrent','empleo','radar1:qa-concurrent',false,4,'blocked');
+
+INSERT INTO sjm_ops.cases
+  (case_key,project_key,lane,entity,program,cycle,status,source_url)
+VALUES
+  ('radar1:qa-concurrent','commercial','radar','QA concurrent','QA','fixture',
+   'eligibility_review','https://jobs.example.test/qa-concurrent');
+
+INSERT INTO sjm_ops.public_job_site_allowlist(url,site_label,inspection_class,enabled)
+VALUES ('https://jobs.example.test/qa-concurrent','QA concurrent fixture','listing',true);
+
+WITH b AS (
+  INSERT INTO sjm_ops.browser_jobs
+    (job_key,operation,target_url,state,completed_at,response_summary)
+  VALUES (
+    'qa-job-concurrent','inspect','https://jobs.example.test/qa-concurrent','done',
+    clock_timestamp()-interval '5 seconds',
+    '{"passed":true,"submitted":false,"http_status":"200","semantic_status":"inspection_candidate_only","listing_visible":true,"application_form_visible":true,"challenge_detected":false,"final_url":"https://jobs.example.test/qa-concurrent"}'
+  )
+  RETURNING id,completed_at
+)
+INSERT INTO sjm_ops.factory360_source_proofs_v1
+  (proof_key,item_key,source_url,proof_kind,source_ref,observed_at,valid_through,evidence_scope,evidence_note)
+SELECT
+  'F360-PUBLIC-INSPECT-'||md5('qa-concurrent:'||b.id::text),
+  'qa-concurrent','https://jobs.example.test/qa-concurrent','official_job_listing',
+  'official:https://jobs.example.test/qa-concurrent#sjm-browser-inspection-'||b.id::text,
+  b.completed_at,b.completed_at+interval '2 days',
+  'public_job_listing_only',repeat('verified public listing evidence ',4)
+FROM b;
+
+INSERT INTO sjm_ops.factory360_events_v1
+  (item_key,station_no,outcome,before_state,after_state,next_station,diagnostic)
+VALUES
+  ('qa-concurrent',3,'pass','blocked','blocked',4,'confirmed-stage-3-before-concurrency-test');
+
+CREATE OR REPLACE FUNCTION sjm_ops.qa_delay_concurrent_handoff_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'pg_catalog','sjm_ops'
+AS $delay$
+BEGIN
+  PERFORM pg_sleep(4);
+  RETURN NEW;
+END
+$delay$;
+
+CREATE TRIGGER qa_delay_concurrent_handoff
+BEFORE INSERT ON sjm_ops.factory360_events_v1
+FOR EACH ROW
+WHEN (NEW.item_key='qa-concurrent' AND NEW.station_no=4 AND NEW.outcome='pass')
+EXECUTE FUNCTION sjm_ops.qa_delay_concurrent_handoff_v1();
+
+COMMIT;
