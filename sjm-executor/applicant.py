@@ -381,6 +381,25 @@ def prepare_ypai_speech_owner_handoff_from_diagnostic(probe):
         }
 
 
+def finalize_ypai_speech_offline_probe(probe):
+    """Preserve safety flags and attach the non-authorizing handoff result."""
+    if not isinstance(probe, dict):
+        return {
+            "status": "blocked",
+            "reason": "diagnostic_missing",
+            "consent_touched": False,
+            "submit_clicked": False,
+            "submitted": False,
+            "external_submission": False,
+        }
+    probe.setdefault("submit_clicked", False)
+    probe.setdefault("consent_touched", False)
+    probe.setdefault("submitted", False)
+    probe.setdefault("external_submission", False)
+    probe["authorization_handoff"] = prepare_ypai_speech_owner_handoff_from_diagnostic(probe)
+    return probe
+
+
 def run_ypai_speech_offline_diagnostic(page, context, url):
     """Simulate the reviewed form locally; never touch consent or click Submit."""
     probe = {
@@ -501,11 +520,7 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
         probe["diagnostic_error"] = type(exc).__name__
     finally:
         # Preserve any unsafe flag if a regression ever sets one; never erase it.
-        probe.setdefault("submit_clicked", False)
-        probe.setdefault("consent_touched", False)
-        probe.setdefault("submitted", False)
-        probe.setdefault("external_submission", False)
-        probe["authorization_handoff"] = prepare_ypai_speech_owner_handoff_from_diagnostic(probe)
+        finalize_ypai_speech_offline_probe(probe)
     return probe
 
 
