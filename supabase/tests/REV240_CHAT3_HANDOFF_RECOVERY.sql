@@ -250,6 +250,17 @@ begin
   'application_submitted',false,'no_submission',true);
 end;
 $function$;
+
+DO $source_gate_integrity$
+BEGIN
+  IF md5(pg_get_functiondef('sjm_ops.factory360_source_proof_gate_v1(text)'::regprocedure))
+     <> '40c3b0b4328869d9db884372e6e444e8' THEN
+    RAISE EXCEPTION 'fixture source-proof gate differs from the reviewed live production definition';
+  END IF;
+  RAISE NOTICE 'PASS: source-proof gate fixture matches the exact reviewed production function checksum';
+END
+$source_gate_integrity$;
+
 -- One-shot SQLSTATE injection: transaction rollback restores station 4 while
 -- the non-transactional sequence lets the next natural attempt succeed.
 CREATE SEQUENCE sjm_ops.qa_stage4_deadlock_once_seq START 1;
