@@ -171,6 +171,37 @@ class OfficialReceiptStoreTests(unittest.TestCase):
         self.assertTrue(result["receipt_writeback_verified"])
         self.assertTrue(result["ready_for_followup"])
 
+    def test_readback_accepts_equivalent_timezone_offsets(self):
+        payload = make_payload()
+        response = readback(payload)
+        local_offset = timezone(timedelta(hours=-5))
+        for key in ("attempt_started_at", "received_at"):
+            response[key] = datetime.fromisoformat(response[key]).astimezone(
+                local_offset
+            ).isoformat()
+        result = persist_official_receipt(
+            payload, transport=lambda _data: response
+        )
+        self.assertEqual(result["receipt_storage_state"], "recorded")
+        self.assertTrue(result["receipt_writeback_verified"])
+
+    def test_readback_rejects_timestamp_changed_by_one_microsecond(self):
+        payload = make_payload()
+        response = readback(payload)
+        response["received_at"] = (
+            datetime.fromisoformat(response["received_at"])
+            + timedelta(microseconds=1)
+        ).isoformat()
+        result = persist_official_receipt(
+            payload, transport=lambda _data: response
+        )
+        self.assertEqual(result["receipt_storage_state"], "write_uncertain")
+        self.assertEqual(
+            result["receipt_storage_reason"],
+            "writer_readback_mismatch_received_at",
+        )
+        self.assertFalse(result["ready_for_followup"])
+
     def test_mismatched_readback_never_enables_followup(self):
         payload = make_payload()
         def mismatch(_data):
