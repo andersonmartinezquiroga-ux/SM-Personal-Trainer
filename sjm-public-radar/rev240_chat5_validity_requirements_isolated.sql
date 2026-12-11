@@ -1,5 +1,5 @@
 -- ISOLATED REGRESSION TEST — Chat 5 / Rev. 240
--- Base checkpoint: latest shared revision 589; latest DB migration: 20261210214152 (sjm_radar_private_panel_sections_v3). Original SQL recovered from Supabase migration history: prep view 20261210135951; dispatch view 20261209195848 plus deadline follow-up 20261210024446; sync function 20261210024325; supporting document requirements/handoff 20261210180219.
+-- Base checkpoint: latest shared revision 598; latest DB migration: 20261210214152 (sjm_radar_private_panel_sections_v3). Original SQL recovered from Supabase migration history: prep view 20261210135951; dispatch view 20261209195848 plus deadline follow-up 20261210024446; sync function 20261210024325; supporting document requirements/handoff 20261210180219.
 -- Executes the exact DDL inside a PL/pgSQL subtransaction and rolls it back.
 -- A current official fixture is used; synthetic deadline changes are savepoint-rolled back.
 -- The sync worker is not invoked. No application or external call is made.
@@ -493,7 +493,10 @@ END $function$ $function_ddl$;
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1 r WHERE r.case_key=v_case OR r.application_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case)) THEN RAISE EXCEPTION 'receipt_or_claim_exists'; END IF;
 
     BEGIN
-      UPDATE sjm_ops.cases SET due_at=now()-interval '2 days' WHERE case_key=v_case;
+      UPDATE sjm_ops.cases
+      SET due_at=now()-interval '2 days',
+          evidence='fecha límite ' || to_char((now()-interval '2 days') at time zone 'America/Bogota','YYYY-MM-DD')
+      WHERE case_key=v_case;
       SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
       IF v_gate IS DISTINCT FROM 'EXPIRED_DEADLINE' THEN RAISE EXCEPTION 'expired_not_blocked: %',v_gate; END IF;
       IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'expired_entered_preparation'; END IF;
@@ -514,6 +517,28 @@ END $function$ $function_ddl$;
       IF v_dispatch IS DISTINCT FROM 'RECHECK_OFFICIAL_DATES_AND_RULES' THEN RAISE EXCEPTION 'contradictory_dispatch_not_blocked: %',v_dispatch; END IF;
       RAISE SQLSTATE 'ZX003';
     EXCEPTION WHEN SQLSTATE 'ZX003' THEN NULL;
+    END;
+
+    BEGIN
+      UPDATE sjm_ops.cases SET due_at=NULL,evidence='Deadline: 04/05/2027' WHERE case_key=v_case;
+      SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
+      IF v_gate IS DISTINCT FROM 'AMBIGUOUS_DEADLINE' THEN RAISE EXCEPTION 'ambiguous_date_not_blocked: %',v_gate; END IF;
+      IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'ambiguous_date_entered_preparation'; END IF;
+      SELECT dispatch INTO v_dispatch FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
+      IF v_dispatch IS DISTINCT FROM 'RECHECK_OFFICIAL_DATES_AND_RULES' THEN RAISE EXCEPTION 'ambiguous_date_dispatch_wrong: %',v_dispatch; END IF;
+      RAISE SQLSTATE 'ZX005';
+    EXCEPTION WHEN SQLSTATE 'ZX005' THEN NULL;
+    END;
+
+    BEGIN
+      UPDATE sjm_ops.cases SET due_at=NULL,evidence='Deadline: 2027-02-30' WHERE case_key=v_case;
+      SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
+      IF v_gate IS DISTINCT FROM 'INVALID_DEADLINE' THEN RAISE EXCEPTION 'invalid_calendar_date_not_blocked: %',v_gate; END IF;
+      IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'invalid_calendar_date_entered_preparation'; END IF;
+      SELECT dispatch INTO v_dispatch FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
+      IF v_dispatch IS DISTINCT FROM 'RECHECK_OFFICIAL_DATES_AND_RULES' THEN RAISE EXCEPTION 'invalid_calendar_date_dispatch_wrong: %',v_dispatch; END IF;
+      RAISE SQLSTATE 'ZX006';
+    EXCEPTION WHEN SQLSTATE 'ZX006' THEN NULL;
     END;
 
     IF NOT EXISTS (SELECT 1 FROM sjm_ops.cases c WHERE c.case_key=v_case AND c.due_at IS NOT DISTINCT FROM v_original_due AND c.evidence IS NOT DISTINCT FROM v_original_evidence) THEN RAISE EXCEPTION 'fixture_not_restored'; END IF;
