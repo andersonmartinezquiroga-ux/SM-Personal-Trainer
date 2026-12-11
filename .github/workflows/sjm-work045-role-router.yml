@@ -3,6 +3,10 @@ on:
   push:
     branches: [lab/sjm-supercerebro-045-role-router]
     paths:
+      - supercerebro360/chat-backup.mjs
+      - supercerebro360/test-chat-backup.mjs
+      - supercerebro360/chat-session.mjs
+      - supercerebro360/test-chat-session.mjs
       - supercerebro360/chat-role-context.mjs
       - supercerebro360/test-chat-role-context.mjs
       - supercerebro360/chat-runtime.mjs
@@ -24,4 +28,5 @@ jobs:
           set -euo pipefail
           node --version
           git diff --check
-          node --test supercerebro360/test-chat-role-context.mjs supercerebro360/test-local-bridge.mjs supercerebro360/test-chat-session.mjs supercerebro360/test-mobile-voice.mjs supercerebro360/test-device-check.mjs
+          node --check supercerebro360/chat-runtime.mjs
+          node --test supercerebro360/test-chat-backup.mjs supercerebro360/test-chat-role-context.mjs supercerebro360/test-local-bridge.mjs supercerebro360/test-chat-session.mjs supercerebro360/test-mobile-voice.mjs supercerebro360/test-device-check.mjs
