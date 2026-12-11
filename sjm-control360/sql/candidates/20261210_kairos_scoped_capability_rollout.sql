@@ -861,7 +861,7 @@ BEGIN
       RAISE EXCEPTION 'Gestión de accesos reservada al propietario' USING ERRCODE='42501';
     END IF;
     IF pg_catalog.length(v_email)<5 OR pg_catalog.length(v_email)>254
-       OR pg_catalog.position('@' IN v_email)=0 THEN
+       OR pg_catalog.strpos(v_email,'@')=0 THEN
       RAISE EXCEPTION 'Correo destino no válido' USING ERRCODE='22023';
     END IF;
 
