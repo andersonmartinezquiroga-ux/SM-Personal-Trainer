@@ -58,6 +58,10 @@ jobs:
 
           git show "$CHAT9:sjm-executor/speech_preattempt_lab.py" \
             > "$ROOT/sjm-executor/speech_preattempt_lab.py"
+          git show "$CHAT9_COMPAT:sjm-executor/applicant.py" \
+            > "$ROOT/sjm-executor/chat9_applicant.py"
+          git show "$CHAT9_COMPAT:sjm-executor/speech_diagnostic_adapter.py" \
+            > "$ROOT/sjm-executor/speech_diagnostic_adapter.py"
 
           git show "$CHAT10_WRITER:sjm-executor/speech_receipt_sqlite_lab.py" \
             > "$ROOT/sjm-executor/speech_receipt_sqlite_lab.py"
@@ -72,7 +76,8 @@ jobs:
           cd "$ROOT/sjm-executor"
           python -m py_compile \
             applicant.py form_adapter.py authorization_gate.py workflow_engine.py \
-            speech_preattempt_lab.py speech_receipt_sqlite_lab.py \
+            speech_preattempt_lab.py chat9_applicant.py speech_diagnostic_adapter.py \
+            speech_receipt_sqlite_lab.py \
             test_speech_receipt_sqlite_lab.py test_speech_receipt_restart.py \
             rev240_speech_offline_integration.py
 
