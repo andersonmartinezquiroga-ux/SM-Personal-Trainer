@@ -41,6 +41,22 @@ body:has(#app:not([hidden])) .page-head{padding-left:49px}
 .radar-tree .radar-region{margin-inline-start:8px}.radar-tree ul{list-style:none;padding:0 0 4px 10px;margin:0}.radar-tree li button{width:100%;display:flex;align-items:center;gap:8px;font-size:.94rem;padding:8px;overflow-wrap:anywhere}
 .radar-tree .tree-legend{font-size:.75rem;line-height:1.45;margin:6px 9px;color:#bbb}.radar-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9a9a9a;flex:none}.radar-dot.evidence{background:#8bbaff}.radar-dot.preparation{background:#e2ba75}
 .radar-detail{background:#292929;padding:14px 17px;border:1px solid #424242;border-radius:17px}.radar-detail p:last-child{margin-bottom:0}
+
+/* Large-text view: keep disclosure arrows and region labels in one column. */
+:root{--drawer:302px}
+#app .side-top strong,#app .radar-tree>summary{font-size:24px;line-height:1.22}
+#app .radar-tree .radar-region{margin-inline-start:0}
+#app .radar-tree summary{justify-content:flex-start;text-align:left;gap:7px;padding:10px 7px;min-height:48px;overflow-wrap:anywhere}
+#app .radar-tree summary::before{width:15px;flex:0 0 15px;text-align:center;line-height:1}
+#app .radar-tree .radar-region>summary{font-size:22px;line-height:1.24}
+#app .radar-tree li button,#app nav>button{font-size:20px;line-height:1.26;min-height:48px}
+#app .radar-tree .tree-legend,#composer #dictation-feedback{font-size:16px;line-height:1.4}
+#app #section{font-size:21px;line-height:1.5;padding-bottom:calc(180px + env(safe-area-inset-bottom,0px))}
+#app #section-title{font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+#app #report li,#app #overview li,#composer #command{font-size:20px;line-height:1.4}
+body:has(#app:not([hidden])) .page-head h1{font-size:24px}
+body:has(#app:not([hidden])) .page-head p{font-size:16px;line-height:1.35}
+@media(max-width:760px){#app .side{width:min(90vw,340px)}}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">
