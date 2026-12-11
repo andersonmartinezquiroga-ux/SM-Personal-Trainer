@@ -83,6 +83,9 @@ Authorization checks the current \`auth.uid()\`, the JWT role, a live \`auth.ses
 | \`sjm_kairos_queue_request_v1(smallint,text)\` | \`workqueue.submit\` for exact radar | Writes a separate request with authenticated requester identity and \`pending_review\` state. Never inserts into or dispatches the global MANDO18 queue. \`siga\` and radar 0 are rejected. |
 | \`sjm_kairos_queue_review_v1(uuid,text)\` | \`workqueue.review\` | Owner-only. Approval marks \`approved_for_manual_dispatch\`; it does not dispatch. |
 | \`sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz)\` | \`access.manage\` | Owner-only delegation/revocation of the three safe profiles, maximum 90 days. |
+| sjm_kairos_my_access_v1() | Authenticated session plus active capability | Returns only the caller's own active capabilities and assigned radar scopes. |
+| sjm_kairos_queue_requests_read_v1(text) | workqueue.review | Owner-only listing of pending, approved, rejected, or all scoped requests; read-only. |
+| sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz) | access.manage | Owner-only delegation by confirmed email; no account directory is exposed. |
 
 The new public RPCs are postgres-owned SECURITY DEFINER functions with an empty locked search path. Their EXECUTE ACL is granted to \`authenticated\` only; \`PUBLIC\` and \`anon\` are explicitly revoked. The private helper is not executable by either API role. The three new private tables have RLS enabled, no policies, and no direct grants to API roles.
 
