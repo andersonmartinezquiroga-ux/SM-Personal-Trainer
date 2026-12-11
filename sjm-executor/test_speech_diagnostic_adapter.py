@@ -1,6 +1,23 @@
 """Offline compatibility tests; no browser, network, consent or portal calls."""
+import sys
+import types
 import unittest
 
+# Import the real applicant module without making a browser available.
+if "playwright.sync_api" not in sys.modules:
+    _playwright = types.ModuleType("playwright")
+    _sync_api = types.ModuleType("playwright.sync_api")
+
+    def _browser_forbidden(*args, **kwargs):
+        raise AssertionError("browser_forbidden_in_offline_compatibility_test")
+
+    _sync_api.sync_playwright = _browser_forbidden
+    _sync_api.TimeoutError = TimeoutError
+    _playwright.sync_api = _sync_api
+    sys.modules["playwright"] = _playwright
+    sys.modules["playwright.sync_api"] = _sync_api
+
+import applicant
 from authorization_gate import load_shared_speech_fixture
 from speech_diagnostic_adapter import prepare_handoff_from_speech_diagnostic
 
@@ -95,6 +112,22 @@ class SpeechDiagnosticCompatibilityTests(unittest.TestCase):
         result = handoff(probe)
         self.assertEqual(result["reason"], "unsafe_diagnostic_transition")
         self.assertTrue(result["external_submission"])
+
+    def test_submitted_state_is_blocked_and_reported(self):
+        probe = good_probe()
+        probe["submitted"] = True
+        result = handoff(probe)
+        self.assertEqual(result["reason"], "unsafe_diagnostic_transition")
+        self.assertTrue(result["submitted"])
+
+    def test_real_applicant_entrypoint_attaches_non_authorizing_handoff(self):
+        result = applicant.prepare_ypai_speech_owner_handoff_from_diagnostic(good_probe())
+        self.assertEqual(result["status"], "handoff_ready")
+        self.assertEqual(result["authorization_gate"]["decision"], "awaiting_owner")
+        self.assertFalse(result["consent_touched"])
+        self.assertFalse(result["submit_clicked"])
+        self.assertFalse(result["submitted"])
+        self.assertFalse(result["external_submission"])
 
     def test_extra_required_field_is_blocked(self):
         probe = good_probe()
