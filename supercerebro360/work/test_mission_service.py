@@ -30,12 +30,12 @@ class Tests(unittest.TestCase):
     def test_service_consumes_mission(self):
         p=self.start()
         try:
-            mid=self.m.submit(STEPS);s=self.wait(mid)
+            mid=self.m.submit(STEPS,approved=True);s=self.wait(mid)
             self.assertEqual(s['verified_steps'],3)
             for entry in s['steps']:self.assertIsNotNone(read_verified(self.w,entry['job_id']))
         finally:self.stop(p)
     def test_restart_process(self):
-        mid=self.m.submit(STEPS)
+        mid=self.m.submit(STEPS,approved=True)
         p=subprocess.run([sys.executable,str(HERE/'mission_service.py'),'--root',self.tmp.name,'--once'],cwd=HERE,capture_output=True,timeout=10)
         self.assertEqual(p.returncode,0,p.stderr);self.assertEqual(self.m.status(mid)['verified_steps'],1)
         p=self.start()
@@ -51,6 +51,6 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.m.status(first)['status'],'active')
         self.assertTrue(all(self.m.status(i)['status']=='complete' for i in ids if i!=first))
     def test_blocked_not_repeated(self):
-        mid=self.m.submit(STEPS);s=self.m.advance(mid);self.w.control(s['steps'][0]['job_id'],'cancel');scheduler=Scheduler(self.w);scheduler.cycle();self.assertEqual(self.m.status(mid)['status'],'blocked');self.assertEqual(scheduler.active(),[])
+        mid=self.m.submit(STEPS,approved=True);s=self.m.advance(mid);self.w.control(s['steps'][0]['job_id'],'cancel');scheduler=Scheduler(self.w);scheduler.cycle();self.assertEqual(self.m.status(mid)['status'],'blocked');self.assertEqual(scheduler.active(),[])
 
 if __name__=='__main__':unittest.main()
