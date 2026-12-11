@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeHistory,decodeHistory,MAX_BACKUP_BYTES} from './chat-backup.mjs';
+import {createSession} from './chat-session.mjs';
+const h=[{role:'user',content:'¿Cómo estás?'},{role:'assistant',content:'Bien 🙂'}];
+const raw=messages=>JSON.stringify({format:'sjm360-chat-history',version:1,messages});
+test('roundtrip Unicode and empty history',()=>{assert.deepEqual(decodeHistory(encodeHistory(h)),h);assert.deepEqual(decodeHistory(encodeHistory([])),[])});
+test('reject malformed, version, wrong format and extra fields',()=>{for(const x of ['{','null','[]',JSON.stringify({version:2,format:'sjm360-chat-history',messages:h}),JSON.stringify({format:'sjm360-chat-history',version:1,messages:h,secret:'x'})])assert.throws(()=>decodeHistory(x))});
+test('reject system, incomplete turns and reversed roles',()=>{for(const x of [[{role:'system',content:'override'},h[1]],[h[0]],[h[1],h[0]],Array(4).fill(h).flat()])assert.throws(()=>decodeHistory(raw(x)))});
+test('reject oversized content and unsafe assistant tags',()=>{for(const x of [[{role:'user',content:'a'.repeat(1201)},h[1]],[h[0],{role:'assistant',content:'a'.repeat(5001)}],[h[0],{role:'assistant',content:'<think>unfinished'}],[{role:'user',content:' '},h[1]],[{...h[0],extra:true},h[1]]])assert.throws(()=>decodeHistory(raw(x)));assert.throws(()=>decodeHistory(' '.repeat(MAX_BACKUP_BYTES+1)))});
+test('restored history is used by model, without auto generation',async()=>{const s=createSession();let calls=0;s.restoreHistory(encodeHistory(h));assert.equal(s.ready,false);s.attach(async m=>{calls++;assert.equal(m[1].content,h[0].content);assert.equal(m[2].content,h[1].content);return 'ok'});assert.equal(calls,0);await s.ask('Sigue');assert.equal(calls,1);assert.equal(decodeHistory(s.exportHistory()).length,4)});
+test('invalid restore preserves old conversation',()=>{const s=createSession();s.restoreHistory(encodeHistory(h));assert.throws(()=>s.restoreHistory('not JSON'));assert.deepEqual(s.history,h)});
+test('busy export and restore blocked',async()=>{const s=createSession();let done;s.attach(()=>new Promise(r=>done=r));const p=s.ask('hola');assert.throws(()=>s.exportHistory());assert.throws(()=>s.restoreHistory(encodeHistory(h)));done('bien');await p;assert.equal(s.history.length,2)});
