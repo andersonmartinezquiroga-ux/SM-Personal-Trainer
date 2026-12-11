@@ -571,7 +571,7 @@ class Rev240SpeechOfflineIntegrationTests(unittest.TestCase):
     def test_chat9_applicant_diagnostic_finalizer_hands_observed_schema_to_chat8_gate(self):
         def git_blob(path):
             raw = Path(path).read_bytes()
-            header = b"blob " + str(len(raw)).encode() + b"\\0"
+            header = b"blob " + str(len(raw)).encode() + b"\0"
             return hashlib.sha1(header + raw).hexdigest()
 
         self.assertEqual(
