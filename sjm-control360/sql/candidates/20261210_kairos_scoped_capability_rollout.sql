@@ -214,7 +214,10 @@ BEGIN
        OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_read_v1(smallint)') IS NOT NULL
        OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_request_v1(smallint,text)') IS NOT NULL
        OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_review_v1(uuid,text)') IS NOT NULL
-       OR pg_catalog.to_regprocedure('public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamp with time zone)') IS NOT NULL THEN
+       OR pg_catalog.to_regprocedure('public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamp with time zone)') IS NOT NULL
+       OR pg_catalog.to_regprocedure('public.sjm_kairos_my_access_v1()') IS NOT NULL
+       OR pg_catalog.to_regprocedure('public.sjm_kairos_queue_requests_read_v1(text)') IS NOT NULL
+       OR pg_catalog.to_regprocedure('public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz)') IS NOT NULL THEN
         RAISE EXCEPTION 'Stopped: one or more new RPC signatures already exist; inspect before continuing';
     END IF;
 
@@ -709,12 +712,191 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION public.sjm_kairos_my_access_v1()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_uid uuid:=auth.uid();
+    v_session text:=auth.jwt()->>'session_id';
+    v_caps jsonb;
+    v_radars jsonb;
+    v_operator_radars jsonb;
+BEGIN
+    IF v_uid IS NULL
+       OR COALESCE(auth.jwt()->>'role','')<>'authenticated'
+       OR v_session IS NULL
+       OR NOT EXISTS(
+         SELECT 1 FROM auth.sessions s
+         WHERE s.user_id=v_uid AND s.id::text=v_session
+           AND (s.not_after IS NULL OR s.not_after>pg_catalog.statement_timestamp())
+       )
+       OR NOT EXISTS(
+         SELECT 1 FROM auth.users u
+         WHERE u.id=v_uid AND u.email_confirmed_at IS NOT NULL
+           AND u.is_anonymous=false AND u.deleted_at IS NULL
+           AND (u.banned_until IS NULL OR u.banned_until<=pg_catalog.statement_timestamp())
+       ) THEN
+      RAISE EXCEPTION 'Sesión autenticada no válida' USING ERRCODE='42501';
+    END IF;
+
+    SELECT pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object(
+        'capability',c.capability,
+        'radar_scope',c.radar_scope,
+        'expires_at',c.expires_at
+      ) ORDER BY c.capability,c.radar_scope
+    )
+    INTO v_caps
+    FROM sjm_ops.kairos_principal_capabilities_v1 c
+    WHERE c.user_id=v_uid AND c.revoked_at IS NULL
+      AND (c.expires_at IS NULL OR c.expires_at>pg_catalog.statement_timestamp());
+
+    IF v_caps IS NULL THEN
+      RAISE EXCEPTION 'No hay permisos activos para esta cuenta' USING ERRCODE='42501';
+    END IF;
+
+    SELECT COALESCE(pg_catalog.jsonb_agg(x.radar_scope ORDER BY x.radar_scope),'[]'::jsonb)
+    INTO v_radars
+    FROM (
+      SELECT DISTINCT c.radar_scope
+      FROM sjm_ops.kairos_principal_capabilities_v1 c
+      WHERE c.user_id=v_uid AND c.capability='radars.read'
+        AND c.revoked_at IS NULL
+        AND (c.expires_at IS NULL OR c.expires_at>pg_catalog.statement_timestamp())
+    ) x;
+
+    SELECT COALESCE(pg_catalog.jsonb_agg(x.radar_scope ORDER BY x.radar_scope),'[]'::jsonb)
+    INTO v_operator_radars
+    FROM (
+      SELECT DISTINCT c.radar_scope
+      FROM sjm_ops.kairos_principal_capabilities_v1 c
+      WHERE c.user_id=v_uid AND c.capability='workqueue.submit'
+        AND c.revoked_at IS NULL
+        AND (c.expires_at IS NULL OR c.expires_at>pg_catalog.statement_timestamp())
+    ) x;
+
+    RETURN pg_catalog.jsonb_build_object(
+      'authorized',true,
+      'user_id',v_uid,
+      'is_owner',sjm_ops.kairos_authorize_v1('access.manage',NULL),
+      'can_review_queue',sjm_ops.kairos_authorize_v1('workqueue.review',NULL),
+      'can_read_alerts',sjm_ops.kairos_authorize_v1('alerts.read',NULL),
+      'can_read_dashboard',sjm_ops.kairos_authorize_v1('dashboard.read',NULL),
+      'radars',v_radars,
+      'operator_radars',v_operator_radars,
+      'capabilities',v_caps
+    );
+END;
+$function$;
+
+CREATE FUNCTION public.sjm_kairos_queue_requests_read_v1(
+    p_state text DEFAULT 'pending_review'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE v_result jsonb;
+BEGIN
+    IF NOT sjm_ops.kairos_authorize_v1('workqueue.review',NULL) THEN
+      RAISE EXCEPTION 'Revisión reservada al propietario' USING ERRCODE='42501';
+    END IF;
+    IF p_state IS NULL OR p_state NOT IN
+       ('pending_review','approved_for_manual_dispatch','rejected','all') THEN
+      RAISE EXCEPTION 'Filtro de estado no válido' USING ERRCODE='22023';
+    END IF;
+
+    SELECT COALESCE(
+      pg_catalog.jsonb_agg(
+        pg_catalog.jsonb_build_object(
+          'request_id',q.request_id,
+          'requester_id',q.requester_id,
+          'radar_id',q.radar_id,
+          'task',q.task,
+          'state',q.state,
+          'created_at',q.created_at,
+          'reviewed_by',q.reviewed_by,
+          'reviewed_at',q.reviewed_at
+        ) ORDER BY q.created_at DESC
+      ),
+      '[]'::jsonb
+    )
+    INTO v_result
+    FROM (
+      SELECT request_id,requester_id,radar_id,task,state,created_at,reviewed_by,reviewed_at
+      FROM sjm_ops.kairos_queue_requests_v1
+      WHERE p_state='all' OR state=p_state
+      ORDER BY created_at DESC
+      LIMIT 100
+    ) q;
+
+    RETURN v_result;
+END;
+$function$;
+
+CREATE FUNCTION public.sjm_kairos_access_admin_email_v1(
+    p_target_email text,
+    p_profile text,
+    p_radar smallint DEFAULT NULL,
+    p_action text DEFAULT 'grant',
+    p_expires_at timestamptz DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_email text:=pg_catalog.lower(pg_catalog.btrim(COALESCE(p_target_email,'')));
+    v_target uuid;
+    v_count integer;
+BEGIN
+    IF NOT sjm_ops.kairos_authorize_v1('access.manage',NULL) THEN
+      RAISE EXCEPTION 'Gestión de accesos reservada al propietario' USING ERRCODE='42501';
+    END IF;
+    IF pg_catalog.length(v_email)<5 OR pg_catalog.length(v_email)>254
+       OR pg_catalog.position('@' IN v_email)=0 THEN
+      RAISE EXCEPTION 'Correo destino no válido' USING ERRCODE='22023';
+    END IF;
+
+    SELECT pg_catalog.count(*),(pg_catalog.array_agg(x.id))[1]
+    INTO v_count,v_target
+    FROM (
+      SELECT u.id
+      FROM auth.users u
+      WHERE pg_catalog.lower(u.email)=v_email
+        AND u.email_confirmed_at IS NOT NULL
+        AND u.is_anonymous=false
+        AND u.deleted_at IS NULL
+        AND (u.banned_until IS NULL OR u.banned_until<=pg_catalog.statement_timestamp())
+      LIMIT 2
+    ) x;
+
+    IF v_count<>1 OR v_target IS NULL THEN
+      RAISE EXCEPTION 'Cuenta destino no encontrada o no habilitada' USING ERRCODE='22023';
+    END IF;
+
+    RETURN public.sjm_kairos_access_admin_v1(
+      v_target,p_profile,p_radar,p_action,p_expires_at
+    );
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.sjm_kairos_ui_alert_v2(text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sjm_kairos_radar_read_v1(smallint) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sjm_kairos_queue_read_v1(smallint) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sjm_kairos_queue_request_v1(smallint,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sjm_kairos_queue_review_v1(uuid,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.sjm_kairos_my_access_v1() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.sjm_kairos_queue_requests_read_v1(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz) FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION public.sjm_kairos_ui_alert_v2(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sjm_kairos_radar_read_v1(smallint) TO authenticated;
@@ -722,6 +904,9 @@ GRANT EXECUTE ON FUNCTION public.sjm_kairos_queue_read_v1(smallint) TO authentic
 GRANT EXECUTE ON FUNCTION public.sjm_kairos_queue_request_v1(smallint,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sjm_kairos_queue_review_v1(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_kairos_my_access_v1() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_kairos_queue_requests_read_v1(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz) TO authenticated;
 
 -- Bootstrap only the one existing, confirmed, allowlisted owner who also owns
 -- the sole enabled phone device. This does not add anyone to the legacy allowlist.
@@ -772,6 +957,12 @@ COMMENT ON FUNCTION public.sjm_kairos_queue_review_v1(uuid,text) IS
   'Owner-only review; approval marks manual dispatch eligibility and does not dispatch.';
 COMMENT ON FUNCTION public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz) IS
   'Owner-only delegation of alerts_viewer, radar_viewer, and radar_operator for at most 90 days.';
+COMMENT ON FUNCTION public.sjm_kairos_my_access_v1() IS
+  'Returns only the authenticated caller own active capabilities and assigned radar scopes.';
+COMMENT ON FUNCTION public.sjm_kairos_queue_requests_read_v1(text) IS
+  'Owner-only read of scoped queue requests; no dispatch or state changes.';
+COMMENT ON FUNCTION public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz) IS
+  'Owner-only safe-profile delegation by confirmed email; does not expose target account details.';
 
 DO $postflight$
 DECLARE
@@ -831,7 +1022,10 @@ BEGIN
         ('public.sjm_kairos_queue_read_v1(smallint)'),
         ('public.sjm_kairos_queue_request_v1(smallint,text)'),
         ('public.sjm_kairos_queue_review_v1(uuid,text)'),
-        ('public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz)')
+        ('public.sjm_kairos_access_admin_v1(uuid,text,smallint,text,timestamptz)'),
+        ('public.sjm_kairos_my_access_v1()'),
+        ('public.sjm_kairos_queue_requests_read_v1(text)'),
+        ('public.sjm_kairos_access_admin_email_v1(text,text,smallint,text,timestamptz)')
       ) AS expected(signature)
     LOOP
       IF NOT EXISTS (
