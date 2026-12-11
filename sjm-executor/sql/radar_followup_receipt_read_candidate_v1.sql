@@ -49,7 +49,7 @@ BEGIN
   WHERE c.claim_id=p_claim AND c.case_key=p_case AND c.application_url=p_url AND c.state='receipt_verified'
     AND r.receipt_origin='site_confirmation' AND e.employer_reference=r.employer_reference
     AND e.received_at=r.received_at AND e.role_label=r.role_label
-    AND e.attempt_started_at>=c.claimed_at AND e.received_at>e.attempt_started_at
+    AND e.attempt_started_at>c.claimed_at AND e.received_at>e.attempt_started_at
     AND r.recorded_at>=r.received_at AND e.recorded_at>=e.received_at
     AND r.recorded_at<=pg_catalog.now() AND e.recorded_at<=pg_catalog.now();
   RETURN coalesce(bundle,jsonb_build_object('ok',false,'reason','exact_verified_receipt_missing'));
