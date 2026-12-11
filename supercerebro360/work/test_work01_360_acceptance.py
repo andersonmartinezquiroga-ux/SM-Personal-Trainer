@@ -226,6 +226,23 @@ class Work01AutonomyAcceptance(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM jobs WHERE status='complete'").fetchone()[0],4)
         self.assertEqual(self.planner.status(proposal['id'])['mission_id'],mission_id)
 
+    def test_role_scoped_job_identity_prevents_cross_worker_dedup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            worker=Worker(folder)
+            missions=Missions(worker)
+            spec={'tool':'static_page','title':'Same output','description':'Separate worker identities'}
+            first=missions.submit([spec],roles=['01'],approved=True)
+            second=missions.submit([spec],roles=['04'],approved=True)
+            first_job=missions.status(first)['steps'][0]['job_id']
+            second_job=missions.status(second)['steps'][0]['job_id']
+            self.assertNotEqual(first_job,second_job)
+            scheduler=Scheduler(worker)
+            scheduler.cycle()
+            self.assertEqual(worker.status(first_job)['status'],'complete')
+            self.assertEqual(worker.status(second_job)['status'],'complete')
+            self.assertEqual(missions.status(first)['status'],'complete')
+            self.assertEqual(missions.status(second)['status'],'complete')
+
     def test_four_role_queues_execute_concurrently(self):
         with tempfile.TemporaryDirectory() as folder:
             worker=ParallelWorker(folder)
