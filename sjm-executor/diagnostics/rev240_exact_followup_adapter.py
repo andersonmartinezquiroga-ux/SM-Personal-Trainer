@@ -8,11 +8,11 @@ from uuid import UUID
 
 from rev240_deployed_receipt_followup import (
     APPLICATION_URL, CASE_KEY, FollowupBlocked, consume_deployed_receipt_followup,
-    validate_deployed_receipt_readback,
+    validate_deployed_receipt_readback, consume_durable_receipt_followup,
 )
 
 
-def consume_exact_reader(read_exact, claim_id, message_id, writer_summary, identity_adapter):
+def _read_bound(read_exact, claim_id, message_id, identity_adapter):
     """Read the exact bundle once and bind its dedupe check to this message."""
     try:
         if str(UUID(claim_id)) != claim_id:
@@ -35,6 +35,17 @@ def consume_exact_reader(read_exact, claim_id, message_id, writer_summary, ident
         raise FollowupBlocked("exact_reader_missing_dedupe")
     if validate_deployed_receipt_readback(bundle)["claim_id"] != claim_id:
         raise FollowupBlocked("exact_reader_claim_mismatch")
+    return bundle
+
+
+def resume_exact_reader(read_exact, claim_id, message_id, identity_adapter):
+    """Only the trusted internal reader may supply the persisted bundle."""
+    bundle = _read_bound(read_exact, claim_id, message_id, identity_adapter)
+    return consume_durable_receipt_followup(bundle, message_id, identity_adapter)
+
+
+def consume_exact_reader(read_exact, claim_id, message_id, writer_summary, identity_adapter):
+    bundle = _read_bound(read_exact, claim_id, message_id, identity_adapter)
     return consume_deployed_receipt_followup(
         bundle, writer_summary, message_id, identity_adapter, bundle["existing_events"]
     )
