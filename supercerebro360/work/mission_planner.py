@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import time
-from missions import Missions, canonical, validate_steps
+from missions import Missions, canonical, validate_steps, ROLE_BY_TOOL
 from bound_inputs import bundle_inputs, bind_plan, explicit_stage_count
 from model_planner import validate
 from probe_local import request
@@ -117,6 +117,7 @@ class MissionPlanner:
         with worker.tx() as db:
             db.execute('CREATE TABLE IF NOT EXISTS mission_proposals (id TEXT PRIMARY KEY, instruction TEXT NOT NULL, steps TEXT, status TEXT NOT NULL, mission_id TEXT, updated REAL NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS specialist_assignments (proposal_id TEXT PRIMARY KEY, role TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS mission_proposal_step_roles (proposal_id TEXT NOT NULL, stage_index INTEGER NOT NULL, role TEXT NOT NULL, PRIMARY KEY(proposal_id,stage_index))')
     def submit(self, text):
         if not isinstance(text,str) or not 1 <= len(text.strip()) <= 3300 or len(text)>3300:
             raise ValueError('invalid instruction')
@@ -164,6 +165,43 @@ class MissionPlanner:
                     raise ValueError('quoted text mismatch')
             return steps
         return self._submit(text,ident,generate,parse,role=role)
+    def submit_manual(self, steps, instruction='Plan suministrado por el propietario'):
+        """Receive a bounded owner-supplied plan; execution waits for explicit approval."""
+        if isinstance(steps,str):
+            steps=json.loads(steps)
+        if not isinstance(instruction,str) or not 1<=len(instruction.strip())<=3300 or len(instruction)>3300:
+            raise ValueError('invalid instruction')
+        if not isinstance(steps,list) or not 1<=len(steps)<=8:
+            raise ValueError('invalid step count')
+        normalized=[]; roles=[]
+        for stage in steps:
+            if not isinstance(stage,dict):
+                raise ValueError('invalid stage')
+            role=stage.get('role')
+            spec={key:value for key,value in stage.items() if key!='role'}
+            if role is None:
+                role=ROLE_BY_TOOL.get(spec.get('tool'))
+            if not isinstance(role,str):
+                raise ValueError('role required')
+            validate_role(role,[spec])
+            validate_steps([spec])
+            normalized.append(spec);roles.append(role)
+        identity={'instruction':instruction.strip(),'steps':normalized,'roles':roles}
+        ident=hashlib.sha256(canonical(identity).encode()).hexdigest()
+        existing=self.status(ident)
+        if existing is not None:
+            return existing
+        payload=canonical(normalized)
+        with self.worker.tx() as db:
+            db.execute('INSERT OR IGNORE INTO mission_proposals VALUES (?,?,?,?,?,?)',
+                       (ident,instruction,payload,'awaiting_approval',None,time.time()))
+            db.executemany('INSERT OR IGNORE INTO mission_proposal_step_roles(proposal_id,stage_index,role) VALUES (?,?,?)',
+                           [(ident,index,role) for index,role in enumerate(roles)])
+        self.missions.record_event('received',proposal_id=ident,details={'stage_count':len(normalized)})
+        self.missions.record_event('planned',proposal_id=ident,details={'stage_count':len(normalized),'roles':roles})
+        self.missions.record_event('approval_requested',proposal_id=ident,details={'stage_count':len(normalized)})
+        return self.status(ident)
+
     def _submit(self,text,ident,generate,parse,role=None):
         if self.status(ident) is not None:
             return self.status(ident)
@@ -172,21 +210,34 @@ class MissionPlanner:
         except Exception:
             # A temporary runtime failure is not persisted as a final decision.
             return {'id':ident,'status':'runtime_unavailable','steps':None,'mission_id':None}
+        parsed=None
         try:
-            payload = canonical(parse(raw)); status = 'awaiting_approval'
+            parsed=parse(raw); payload=canonical(parsed); status='awaiting_approval'
         except (ValueError,TypeError):
-            payload = None; status = 'blocked'
+            payload=None; status='blocked'
         with self.worker.tx() as db:
             db.execute('INSERT OR IGNORE INTO mission_proposals VALUES (?,?,?,?,?,?)',(ident,text,payload,status,None,time.time()))
             if role is not None:
                 db.execute('INSERT OR IGNORE INTO specialist_assignments VALUES (?,?)',(ident,role))
+            if parsed is not None:
+                roles=[role]*len(parsed) if role is not None else [ROLE_BY_TOOL.get(step['tool'],'01') for step in parsed]
+                db.executemany('INSERT OR IGNORE INTO mission_proposal_step_roles(proposal_id,stage_index,role) VALUES (?,?,?)',
+                               [(ident,index,assigned) for index,assigned in enumerate(roles)])
+        self.missions.record_event('received',proposal_id=ident,details={'role':role})
+        self.missions.record_event('planned' if parsed is not None else 'blocked',proposal_id=ident,
+                                   details={'stage_count':len(parsed) if parsed is not None else 0})
+        if parsed is not None:
+            self.missions.record_event('approval_requested',proposal_id=ident,details={'stage_count':len(parsed)})
         return self.status(ident)
     def status(self, ident):
         with self.worker.tx() as db:
             row=db.execute('SELECT steps,status,mission_id FROM mission_proposals WHERE id=?',(ident,)).fetchone()
             role=db.execute('SELECT role FROM specialist_assignments WHERE proposal_id=?',(ident,)).fetchone()
         if row is None: return None
-        result={'id':ident,'steps':json.loads(row[0]) if row[0] else None,'status':row[1],'mission_id':row[2]}
+        with self.worker.tx() as db:
+            role_rows=db.execute('SELECT stage_index,role FROM mission_proposal_step_roles WHERE proposal_id=? ORDER BY stage_index',(ident,)).fetchall()
+        result={'id':ident,'steps':json.loads(row[0]) if row[0] else None,'status':row[1],'mission_id':row[2],
+                'roles':[assigned for _,assigned in role_rows]}
         if role: result['role']=role[0]
         return result
     def decide(self, ident, approve):
@@ -196,13 +247,25 @@ class MissionPlanner:
             row=db.execute('SELECT steps,status FROM mission_proposals WHERE id=?',(ident,)).fetchone()
             if not row or row[1]!='awaiting_approval':
                 return False
-            mid=None
+            mid=None; roles=[]
             if approve:
                 steps=json.loads(row[0]);validate_steps(steps)
-                role=db.execute('SELECT role FROM specialist_assignments WHERE proposal_id=?',(ident,)).fetchone()
-                if role: validate_role(role[0],steps)
+                role_rows=db.execute('SELECT stage_index,role FROM mission_proposal_step_roles WHERE proposal_id=? ORDER BY stage_index',(ident,)).fetchall()
+                roles=[assigned for _,assigned in role_rows]
+                if not roles:
+                    role=db.execute('SELECT role FROM specialist_assignments WHERE proposal_id=?',(ident,)).fetchone()
+                    roles=[role[0]]*len(steps) if role else [ROLE_BY_TOOL.get(step['tool'],'01') for step in steps]
+                if len(roles)!=len(steps):
+                    raise ValueError('proposal role map incomplete')
+                for assigned,spec in zip(roles,steps):
+                    validate_role(assigned,[spec])
                 payload=canonical(steps)
-                mid=hashlib.sha256(payload.encode()).hexdigest()
+                mid=hashlib.sha256(canonical({'steps':steps,'roles':roles}).encode()).hexdigest()
                 db.execute('INSERT OR IGNORE INTO missions(id,steps,status,updated) VALUES (?,?,?,?)',(mid,payload,'active',time.time()))
-            db.execute('UPDATE mission_proposals SET status=?,mission_id=?,updated=? WHERE id=?',('approved' if approve else 'rejected',mid,time.time(),ident))
+                db.executemany('INSERT OR IGNORE INTO mission_step_roles(mission_id,stage_index,role) VALUES (?,?,?)',
+                               [(mid,index,assigned) for index,assigned in enumerate(roles)])
+            db.execute('UPDATE mission_proposals SET status=?,mission_id=?,updated=? WHERE id=?',
+                       ('approved' if approve else 'rejected',mid,time.time(),ident))
+        self.missions.record_event('approved' if approve else 'rejected',proposal_id=ident,mission_id=mid,
+                                   details={'stage_count':len(roles) if approve else 0,'roles':roles if approve else []})
         return True
