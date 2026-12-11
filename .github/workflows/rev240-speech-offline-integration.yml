@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rev240-chat8-offline-e2e
+      - rev240-chat8-chat9-diagnostic-e2e-isolated
     paths:
       - sjm-executor/rev240_speech_offline_integration.py
       - .github/workflows/rev240-speech-offline-integration.yml
@@ -33,9 +34,10 @@ jobs:
           CHAT8="5731fd83ef88640092b4e19cb5c4a2fe13262a6b"
           CHAT7="cd238e0c3257db6bbc13801fa7b96376d6130b88"
           CHAT9="01ab382c5c466655e0e09e5352d4cf3d9581c2ff"
+          CHAT9_COMPAT="1d89d80019251c282850c4330f2f594c4e445d7e"
           CHAT10_RESTART="6283cbd49407c80f1402def99062d43a395067a1"
           CHAT10_WRITER="399561c1915cefaa2dd8d0aa3d254e51f7be60dd"
-          for commit in "$CHAT8" "$CHAT7" "$CHAT9" "$CHAT10_RESTART" "$CHAT10_WRITER"; do
+          for commit in "$CHAT8" "$CHAT7" "$CHAT9" "$CHAT9_COMPAT" "$CHAT10_RESTART" "$CHAT10_WRITER"; do
             git cat-file -e "$commit^{commit}"
           done
 
@@ -88,7 +90,8 @@ jobs:
             echo "## REV240 Speech offline integration"
             echo "- Pinned Chat 7/8/9/10 snapshots materialized by exact commit."
             echo "- Existing validator/adapter/gate path and prior same-reservation rejection test retained."
-            echo "- New single integration test invokes the actual Chat 9 SpeechPreattemptHarness."
+            echo "- New integration test invokes the actual Chat 9 SpeechPreattemptHarness and the pinned Chat 9 applicant diagnostic finalizer."
+            echo "- Chat 9 observed form schema is matched to the Chat 8 shared fixture and reaches only the owner-awaiting gate."
             echo "- Missing authorization: blocked before simulator; no SQLite file or receipt."
             echo "- Synthetic authorization: one writer process records the synthetic receipt in a temporary SQLite file."
             echo "- A second independent process recovers the same rows and blocks a duplicate reservation; file bytes remain unchanged."
