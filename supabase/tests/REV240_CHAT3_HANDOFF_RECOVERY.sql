@@ -295,6 +295,14 @@ BEGIN
     RAISE EXCEPTION 'cron owner postgres lacks recovery-table privileges';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='sjm_ops'
+      AND indexname='factory360_events_item_station_outcome_v1_idx'
+  ) THEN
+    RAISE EXCEPTION 'station-event lookup index is missing';
+  END IF;
+
   IF has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','SELECT')
      OR has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','INSERT')
      OR has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','UPDATE')
