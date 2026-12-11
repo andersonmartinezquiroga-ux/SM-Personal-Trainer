@@ -1,3 +1,147 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#0a1526"><title>SJM 360 | Conversación local</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0a1526;color:#eff5ff;font:17px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px 16px 32px}a{color:#b5d8ff}header{border-bottom:1px solid #465f7e;padding:16px}h1{font-size:clamp(26px,6vw,42px);line-height:1.1}p{overflow-wrap:anywhere;color:#c5d4e9}button,textarea{font:inherit;color:#fff;border:1px solid #819cbf;background:#1a3556;border-radius:12px;padding:13px}button{cursor:pointer;font-weight:700}button:disabled{opacity:.5;cursor:default}textarea{display:block;width:100%;min-height:96px;background:#111f34;resize:vertical}#load,#send{width:100%}#status{padding:14px;background:#13243b;border:1px solid #486483;border-radius:12px;overflow-wrap:anywhere}article{padding:14px;border-radius:14px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}article p{margin:6px 0 0}.user{background:#233e60;margin-left:12%}.assistant{background:#17283f;margin-right:12%}.small{font-size:14px}form{display:grid;gap:10px}footer{color:#b5c3d7;font-size:13px;margin-top:16px}
-</style></head><body><header><a href="./">‹ SÚPERCEREBRO SJM 360</a></header><main><h1>Conversación con la IA local</h1><p>Qwen3 0.6B experimental · Un solo modelo local que selecciona hasta tres perspectivas de trabajo entre diez perfiles. No son diez modelos ni agentes autónomos. Sin servidor de inferencia ni acciones externas. El navegador necesita memoria y una descarga inicial voluntaria.</p><button id="load">ACTIVAR MOTOR LOCAL</button><p id="status" role="status" aria-live="polite">Motor sin cargar. No se generarán respuestas simuladas.</p><section id="history" aria-live="polite" aria-label="Conversación"></section><form id="form"><label for="input">Tu pregunta</label><textarea id="input" maxlength="1200" placeholder="Escribe tu pregunta…" disabled></textarea><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="dictate">🎙 Dictar</button><button type="button" id="stopdictate" disabled>Detener dictado</button></div><button id="send" disabled>ENVIAR</button></form><p><button id="speak">🔊 Leer respuesta</button> <button id="quiet">Detener voz</button> <button id="clear">Borrar conversación</button></p><p><button type="button" id="export-chat">Guardar conversación</button> <button type="button" id="import-chat">Restaurar conversación</button><input type="file" id="chat-file" accept=".json,application/json" hidden></p><p id="backup-status" role="status" aria-live="polite">Respaldo manual local. No se guarda automáticamente.</p><p id="voice-status" role="status" aria-live="polite">Voz opcional. No se activa automáticamente.</p><p class="small">En Chrome, menú ⋮ → Agregar a pantalla de inicio (si está disponible). El dictado puede usar un servicio externo. También puedes usar el teclado Android. <a href="./device-check.html">Comprobar celular</a> · <a href="./lab.html">Evaluaciones del modelo</a>.</p><footer>Historial temporal de hasta tres intercambios; se pierde al recargar salvo que guardes y restaures manualmente el respaldo JSON. El archivo no está cifrado: consérvalo en un lugar privado. Restaura solo tus propios archivos. Los pesos y el código del motor se descargan desde proveedores externos. No escribas información sensible. Si la memoria del teléfono no es suficiente, el motor experimental no podrá ejecutarse.</footer></main><script type="module" src="./chat-runtime.mjs"></script><script type="module" src="./mobile-voice.mjs"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a1526">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./sjm-icon.svg" type="image/svg+xml">
+<title>SJM 360 | Súpercerebro</title>
+<style>
+:root{color-scheme:dark;--bg:#081525;--panel:#10233a;--panel-2:#172d48;--line:#456486;--text:#f4f8ff;--muted:#c4d3e6;--accent:#9dc8f4;--focus:#ffdc80}
+*{box-sizing:border-box}
+html{min-height:100%;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#142b47 0,#081525 58%);color:var(--text);font:18px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:#c1ddff;text-underline-offset:3px}
+button,input,textarea{font:inherit}
+button{min-height:52px;padding:12px 16px;border:1px solid #8aa9cb;border-radius:14px;background:#1b3b60;color:#fff;font-weight:750;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.48;cursor:not-allowed}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+button.primary{background:linear-gradient(135deg,#2e6090,#1b3b60);border-color:#b3d5f7}
+button.secondary{background:#152b44}
+button.danger{background:#392638;border-color:#b88b9b}
+.skip{position:absolute;left:12px;top:-80px;z-index:10;padding:12px;background:#fff;color:#081525;border-radius:10px}
+.skip:focus{top:12px}
+header{border-bottom:1px solid #38536f;background:#081525eF}
+.topbar{max-width:960px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.brand-icon{width:48px;height:48px;flex:0 0 48px}
+.brand{min-width:0}
+.brand strong{display:block;font-size:17px;letter-spacing:.06em}
+.brand span{display:block;color:var(--muted);font-size:14px}
+main{max-width:960px;margin:auto;padding:22px 16px calc(44px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.08;letter-spacing:-.025em;margin:8px 0 10px}
+h2{font-size:22px;line-height:1.25;margin:0 0 12px}
+p{margin:8px 0;color:var(--muted);overflow-wrap:anywhere}
+.lead{font-size:17px;max-width:70ch}
+.panel{margin:18px 0;padding:18px;border:1px solid #3b5877;border-radius:20px;background:linear-gradient(155deg,#132944,#0e1f34);box-shadow:0 14px 34px #0003}
+.status{padding:14px 16px;border:1px solid #5d7898;border-radius:14px;background:#142b46;color:#f5f8ff;min-height:56px;overflow-wrap:anywhere}
+.toolbar{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+.history{display:grid;gap:12px;min-height:48px}
+.history article{max-width:92%;padding:14px 16px;border:1px solid #3d5876;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.history article p{margin:7px 0 0;color:#f0f5fc}
+.history .user{justify-self:end;background:#203d5e}
+.history .assistant{justify-self:start;background:#132740}
+.history strong{font-size:14px;color:#c7ddf5}
+form{display:grid;gap:12px}
+label{font-weight:750;color:#f1f6ff}
+textarea{display:block;width:100%;min-height:124px;padding:15px;border:1px solid #8aa9cb;border-radius:15px;background:#091a2d;color:#fff;resize:vertical;font-size:18px;line-height:1.5}
+textarea::placeholder{color:#9fb2c8}
+.button-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.file-card{padding:13px;border:1px dashed #7897b8;border-radius:14px;background:#0d2035}
+.file-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.small{font-size:15px}
+.muted-note{font-size:14px;color:#b9cbe0}
+footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:14px;color:#b9cbe0}
+[hidden]{display:none!important}
+@media(min-width:620px){
+ main{padding-top:30px}
+ .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .button-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .file-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .history article{max-width:82%}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido principal</a>
+<header>
+  <div class="topbar">
+    <img class="brand-icon" src="./sjm-icon.svg" alt="" width="48" height="48">
+    <div class="brand"><strong>SÚPERCEREBRO SJM 360</strong><span>Interfaz móvil · voz voluntaria · control local</span></div>
+  </div>
+</header>
+<main id="main">
+  <h1>Conversación con la IA local</h1>
+  <p class="lead">Qwen3 0.6B experimental. Un único modelo local puede seleccionar hasta tres perspectivas de trabajo entre diez perfiles; no son diez modelos ni agentes autónomos. El navegador necesita memoria y una descarga inicial voluntaria.</p>
+
+  <section class="panel" aria-labelledby="engine-title">
+    <h2 id="engine-title">Motor de conversación</h2>
+    <button class="primary" id="load" type="button">ACTIVAR MOTOR LOCAL</button>
+    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Motor sin cargar. No se generarán respuestas simuladas.</p>
+    <div class="toolbar">
+      <button class="secondary" id="install-app" type="button" hidden>Instalar SJM 360</button>
+      <button class="secondary" id="clear" type="button" disabled>Borrar conversación</button>
+    </div>
+    <p id="install-status" class="muted-note" role="status" aria-live="polite">Si el navegador permite instalarla, aparecerá aquí. También puedes usar el menú del navegador → Añadir a pantalla de inicio.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="history-title">
+    <h2 id="history-title">Historial de conversación</h2>
+    <section id="history" class="history" role="log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions text"></section>
+  </section>
+
+  <section class="panel" aria-labelledby="composer-title">
+    <h2 id="composer-title">Escribe o dicta tu mensaje</h2>
+    <form id="form">
+      <label for="input">Tu pregunta o instrucción</label>
+      <textarea id="input" maxlength="1200" placeholder="Escribe aquí. El micrófono nunca se activa solo." disabled></textarea>
+
+      <div class="button-grid" aria-label="Controles de voz">
+        <button class="secondary" type="button" id="dictate" aria-pressed="false">🎙 Dictar (voluntario)</button>
+        <button class="secondary" type="button" id="stopdictate" disabled>Detener dictado</button>
+        <button class="secondary" type="button" id="speak">🔊 Leer respuesta</button>
+        <button class="secondary" type="button" id="quiet">Detener lectura</button>
+      </div>
+      <p id="voice-status" class="status" role="status" aria-live="polite">Voz opcional. El dictado y la lectura requieren una acción y confirmación.</p>
+
+      <div class="file-card">
+        <strong>Archivos de texto</strong>
+        <p class="small">Selecciona TXT, MD, CSV o JSON. El contenido se lee en este dispositivo y se muestra en el borrador; no se carga ni se envía automáticamente.</p>
+        <div class="file-actions">
+          <button class="secondary" type="button" id="attach-file">Adjuntar archivo</button>
+          <button class="secondary" type="button" id="remove-file" disabled>Quitar archivo</button>
+        </div>
+        <input type="file" id="attachment-file" accept=".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json" hidden>
+        <p id="file-status" class="muted-note" role="status" aria-live="polite">Ningún archivo seleccionado. Máximo 12 KB por archivo.</p>
+      </div>
+
+      <button class="primary" id="send" type="submit" disabled>ENVIAR MENSAJE</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="backup-title">
+    <h2 id="backup-title">Historial y archivos de respaldo</h2>
+    <div class="button-grid">
+      <button class="secondary" type="button" id="export-chat" disabled>Guardar historial JSON</button>
+      <button class="secondary" type="button" id="import-chat" disabled>Restaurar historial JSON</button>
+    </div>
+    <input type="file" id="chat-file" accept=".json,application/json" hidden>
+    <p id="backup-status" class="status" role="status" aria-live="polite">Respaldo manual local. No se guarda automáticamente.</p>
+    <p class="muted-note">El archivo JSON no está cifrado. Si adjuntas un archivo a un mensaje, su texto también quedará incluido en el historial y en el respaldo que decidas guardar.</p>
+  </section>
+
+  <p class="small">El dictado del navegador puede enviar audio a su proveedor después de tu confirmación. La lectura solo usa una voz española marcada como local; no se cambia a una voz de red. También puedes escribir con el teclado Android.</p>
+  <p class="small"><a href="./device-check.html">Abrir diagnóstico voluntario del celular</a> · <a href="./lab.html">Evaluaciones del modelo</a>.</p>
+  <footer>Historial temporal de hasta tres intercambios; se pierde al recargar salvo que guardes y restaures manualmente el respaldo JSON. El motor y sus pesos se descargan desde proveedores externos únicamente después de tu autorización. No escribas información sensible. No hay comprobación física del dispositivo desde esta pantalla.</footer>
+</main>
+<script type="module" src="./chat-runtime.mjs"></script>
+<script type="module" src="./mobile-voice.mjs"></script>
+<script type="module" src="./mobile-install.mjs"></script>
+</body>
+</html>
