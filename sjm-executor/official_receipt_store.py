@@ -240,7 +240,17 @@ def verify_official_receipt_readback(payload, response):
     ):
         raise ReceiptWriteUncertain("writer_did_not_confirm_atomic_readback")
     for key in _READBACK_FIELDS:
-        if response.get(key) != payload.get(key):
+        if key in ("attempt_started_at", "received_at"):
+            # timestamptz readback can use an equivalent offset representation
+            # (for example +00:00 versus -05:00). Compare instants, not strings.
+            try:
+                actual_time = _utc(response.get(key), key)
+                expected_time = _utc(payload.get(key), key)
+            except ReceiptContractError:
+                raise ReceiptWriteUncertain("writer_readback_mismatch_" + key) from None
+            if actual_time != expected_time:
+                raise ReceiptWriteUncertain("writer_readback_mismatch_" + key)
+        elif response.get(key) != payload.get(key):
             raise ReceiptWriteUncertain("writer_readback_mismatch_" + key)
     try:
         recorded = _utc(response.get("recorded_at"), "recorded_at")
