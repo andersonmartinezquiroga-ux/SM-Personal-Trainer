@@ -104,6 +104,11 @@ body:has(#app:not([hidden])) .page-head p{color:#dadada}
 .opportunity-stage{font-size:20px;color:#fff}
 .opportunity-filters button,.opportunity-nav button,.category-totals span{font-size:18px}
 @media(max-width:760px){#app .side{width:min(94vw,390px)}}
+
+#app #section[data-mode=category]{padding-top:10px}
+#section[data-mode=category] #section-title,#section[data-mode=category] #description{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+#section[data-mode=category] .opportunity-filters{margin-top:0}
+#section[data-mode=category] .category-filter-message{padding:8px 5px}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">

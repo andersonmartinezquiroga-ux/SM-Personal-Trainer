@@ -12,7 +12,7 @@ const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey
 const names={news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. Hay 18 conectados y 24 en preparación."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
-const show=id=>{radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
+const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
 if(id==="commands"||!latestReport)return;if(id==="catalog")return;
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
@@ -115,10 +115,10 @@ const stateOf=r=>{
  return ["yellow","Pendiente","Confirmar requisitos y preparar la gestión."];
 };
 const renderHistory=(root,regionId,slot=null)=>{
- const box=document.createElement("section"), title=document.createElement("h3"), summary=document.createElement("p");
- title.textContent="Oportunidades vigentes";box.append(title,summary);root.append(box);
+ const box=document.createElement("section"), summary=document.createElement("p");
+ summary.className="category-filter-message";summary.setAttribute("role","status");root.append(box);
  const archive=latestReport?.history;
- if(!archive||!Array.isArray(archive.items)){summary.textContent="El historial aún no está disponible.";return;}
+ if(!archive||!Array.isArray(archive.items)){summary.textContent="No se pudo cargar esta categoría.";box.append(summary);return;}
  const rows=liveRows(regionId,slot);
  
  const strip=document.createElement("ul"), bar=document.createElement("div"), pager=document.createElement("div");
@@ -139,7 +139,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(active+(e.key==="ArrowRight"?1:-1));}});
  const draw=()=>{visible=ranked.filter(([,s])=>filter==="all"||s[0]===filter);active=0;strip.replaceChildren();strip.scrollLeft=0;
   bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
-  summary.textContent=visible.length?visible.length+" fichas · Deslice de lado.":(rows.length?"No hay fichas vigentes de este estado.":"Aún no hay oportunidades vigentes vinculadas a esta categoría.");
+  summary.textContent=visible.length?"":(rows.length?"No hay fichas vigentes de este estado.":"Aún no hay oportunidades vigentes vinculadas a esta categoría.");summary.hidden=visible.length>0;
   for(const [r,[tone,label,fallback]] of visible){
     const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
     stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
@@ -153,7 +153,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  const counted=key=>ranked.filter(([,s])=>s[0]===key).length;
  const applications=rows.filter(r=>/^(application_sent|postulacion enviada con acuse)$/.test(norm(r.status))).length;
  for(const [label,n] of [["Postulaciones registradas",applications],["Favorables",counted("green")],["En seguimiento",counted("blue")],["Pendientes",counted("yellow")],["Urgentes",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
- box.append(bar,strip,pager,totals);draw();
+ box.append(bar,summary,strip,pager,totals);draw();
 };
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
 const buildRadarTree=panel=>{
@@ -177,11 +177,7 @@ const buildRadarTree=panel=>{
       byId("section-title").textContent=lane;byId("description").textContent=region+" · "+code;
       byId("report").hidden=true;byId("command-status").hidden=true;
       const detail=byId("overview");detail.hidden=false;
-      const card=document.createElement("div"), head=document.createElement("strong"), p=document.createElement("p");card.className="radar-detail";head.textContent=status;
-      p.textContent=row?"Radar "+String(legacy).padStart(2,"0")+" existente. Esta asignación regional pertenece al mapa propuesto.":"Este puesto todavía no está activo ni recibe órdenes.";
-      card.append(head,p);
-      if(row?.last_source_evidence_at){const date=document.createElement("p");date.textContent="Última evidencia de fuente: "+new Intl.DateTimeFormat("es-CO",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Bogota"}).format(new Date(row.last_source_evidence_at))+". No confirma que la orden haya terminado.";card.append(date);}
-      detail.replaceChildren(card);renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));byId("section").scrollIntoView({block:"nearest"});
+      byId("section").dataset.mode="category";byId("section").setAttribute("aria-label",lane+" · "+region);detail.replaceChildren();renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));byId("section").scrollIntoView({block:"nearest"});
     });
   }
 };
