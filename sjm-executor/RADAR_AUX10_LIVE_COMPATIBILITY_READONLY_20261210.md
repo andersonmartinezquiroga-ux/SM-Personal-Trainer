@@ -122,3 +122,44 @@ Se comparó por catálogo la función PostgreSQL real con los campos que exige `
 - Campos faltantes: ninguno.
 
 Esto confirma compatibilidad de forma entre la respuesta RPC y el cliente Python. No invocó la RPC ni produjo escrituras.
+
+## Prueba HTTP aislada y regresión de timestamps — resultado final
+
+Se añadió `test_official_receipt_http_bridge.py`. La prueba abre una conexión TCP real a un servidor HTTP local en `127.0.0.1`; ese servidor es un shim del contrato de la pasarela, no la Edge Function desplegada. El cliente de producción se ejecuta sin mock de `urllib` y con `WRITER_URL` redirigido exclusivamente a loopback. Se usa un Bearer sintético de prueba.
+
+Cobertura HTTP:
+- POST único con ruta exacta, cabeceras Bearer, JSON y payload mínimo.
+- Readback exacto habilita seguimiento solo cuando `recorded=true`, `readback_verified=true` y todos los campos coinciden.
+- HTTP 503 ambiguo: `write_uncertain`, sin reintento.
+- HTTP 302: no sigue redirecciones.
+- HTTP 409: rechazo de conflicto.
+- HTTP 401: escritor no disponible.
+- HTTP 200 sin readback válido: nunca habilita seguimiento.
+
+El test también inspecciona estáticamente el código fuente de la Edge Function para verificar método POST, Bearer, ruta RPC, redirecciones deshabilitadas, timeout de 8 segundos y salida explícita `writer_outcome_uncertain_no_retry`. Esto no equivale a ejecutar la Edge Function real.
+
+### Defecto corregido
+
+La prueba PostgreSQL concurrente mostró intermitentemente `writer_readback_mismatch_received_at`. La comparación del cliente exigía igualdad textual de fechas, aunque `timestamptz` puede representar el mismo instante con offsets distintos.
+
+Se corrigió `verify_official_receipt_readback()` para comparar `attempt_started_at` y `received_at` como instantes UTC normalizados, conservando precisión de microsegundos. Se agregaron regresiones que:
+- aceptan el mismo instante en UTC y UTC-05:00;
+- rechazan una diferencia real de un microsegundo.
+
+### GitHub Actions — aceptación final
+
+Ejecución: `48683024742`  
+Resultado: **success**  
+Commit probado: `658035c33cb4c86c2cde1b5343788c6d330a001a`  
+Comando: `python -m unittest -v test_radar_queue_acceptance test_official_receipt_store test_official_receipt_http_bridge`
+
+Resultado: **26 pruebas aprobadas**:
+- 4 PostgreSQL efímeras: rollback, concurrencia/idempotencia, UUID/referencia cruzada y relevo exacto a la siguiente tarea.
+- 15 pruebas unitarias del almacén de comprobantes.
+- 7 pruebas HTTP locales y contrato de Edge Function.
+
+El resumen PostgreSQL confirma: una sola fila de cola, comprobante guardado con identidad exacta, replay sin duplicado, siguiente trabajo correcto, cero envíos a portales y cero cambios productivos.
+
+### Alcance que sigue sin certificarse
+
+No se hizo llamada HTTP a la URL pública de Supabase, no se ejecutó la Edge Function desplegada, no se comparó el secreto Render con Vault y no se realizó una escritura de comprobante en Supabase productivo. La aceptación HTTP es una prueba de cliente real contra shim local, acompañada por inspección estática del Edge Function. La ruta de envío productiva permanece deshabilitada.
