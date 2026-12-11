@@ -92,7 +92,9 @@ class ReadonlyReceiptSqlTests(unittest.TestCase):
             application_url="https://example.invalid/applications/wrong"
         )
         self.assertEqual(len(rows), 3, rows)
-        self.assertTrue(all("SYNTHETIC-CASE-001" in row for row in rows))
+        self.assertTrue(all(len(row.split("|")) == 6 for row in rows))
+        self.assertFalse(any("11111111-1111-4111-8111-111111111111" in row for row in rows))
+        self.assertFalse(any("Synthetic role 001" in row for row in rows))
 
 
 if __name__ == "__main__":
