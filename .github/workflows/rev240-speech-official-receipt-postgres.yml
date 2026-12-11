@@ -12,6 +12,7 @@ on:
       - sjm-executor/sql/speech_official_receipt_writer_v1.sql.proposal
       - sjm-executor/sql/speech_claim_bridge_v1.sql.proposal
       - sjm-executor/test_speech_claim_bridge_postgres.py
+      - sjm-executor/test_speech_reservation_writer_chat8_integration.py
       - supabase/functions/sjm_c360_speech_claim_bridge_v1/index.ts
       - supabase/functions/sjm_c360_speech_official_receipt_writer_v1/index.ts
       - supabase/config.toml
@@ -62,6 +63,11 @@ jobs:
       - name: Run reservation-only Speech claim bridge tests
         working-directory: sjm-executor
         run: python -m unittest -v test_speech_claim_bridge_postgres
+      - name: Verify reservation -> durable writer -> Chat 8 complete chain
+        working-directory: sjm-executor
+        env:
+          PYTHONPATH: ${{ github.workspace }}/chat8/sjm-executor/diagnostics
+        run: python -m unittest -v test_speech_reservation_writer_chat8_integration
       - name: Verify actual PostgreSQL writer response through pinned Chat 8 validator
         working-directory: sjm-executor
         env:
