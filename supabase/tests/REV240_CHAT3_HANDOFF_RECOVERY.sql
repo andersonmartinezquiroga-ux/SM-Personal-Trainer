@@ -21,6 +21,7 @@ $roles$;
 
 BEGIN;
 CREATE SCHEMA sjm_ops;
+GRANT USAGE ON SCHEMA sjm_ops TO service_role;
 
 -- Minimal referenced parent table; no production project data is imported.
 CREATE TABLE sjm_ops.projects (
@@ -311,6 +312,28 @@ FOR EACH ROW EXECUTE FUNCTION sjm_ops.qa_inject_handoff_exception_v1();
 -- Apply the proposed table + function change against the production-shaped
 -- fixture and the exact live source-proof gate above.
 \i supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql
+
+DO $least_privilege$
+BEGIN
+  IF NOT has_table_privilege('postgres','sjm_ops.factory360_handoff_recovery_v1','SELECT')
+     OR NOT has_table_privilege('postgres','sjm_ops.factory360_handoff_recovery_v1','INSERT')
+     OR NOT has_table_privilege('postgres','sjm_ops.factory360_handoff_recovery_v1','UPDATE') THEN
+    RAISE EXCEPTION 'cron owner postgres lacks recovery-table privileges';
+  END IF;
+
+  IF has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','SELECT')
+     OR has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','INSERT')
+     OR has_table_privilege('service_role','sjm_ops.factory360_handoff_recovery_v1','UPDATE')
+     OR has_table_privilege('anon','sjm_ops.factory360_handoff_recovery_v1','SELECT')
+     OR has_table_privilege('authenticated','sjm_ops.factory360_handoff_recovery_v1','SELECT') THEN
+    RAISE EXCEPTION 'recovery table was exposed beyond its postgres cron owner';
+  END IF;
+
+  IF NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname='service_role') THEN
+    RAISE EXCEPTION 'fixture service_role does not match Supabase BYPASSRLS posture';
+  END IF;
+END
+$least_privilege$;
 
 INSERT INTO sjm_ops.projects(project_key) VALUES ('commercial');
 

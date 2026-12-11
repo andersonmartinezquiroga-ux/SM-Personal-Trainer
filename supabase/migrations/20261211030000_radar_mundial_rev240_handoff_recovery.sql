@@ -34,8 +34,11 @@ CREATE INDEX factory360_handoff_recovery_due_v1_idx
   WHERE status = 'retry_wait';
 
 ALTER TABLE sjm_ops.factory360_handoff_recovery_v1 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON sjm_ops.factory360_handoff_recovery_v1 FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON sjm_ops.factory360_handoff_recovery_v1 TO service_role;
+-- Cron job 75 executes this worker as postgres (the table owner).
+-- Do not grant service_role: it lacks SELECT on some existing source tables,
+-- and broadening those grants would be an unrelated security expansion.
+REVOKE ALL ON sjm_ops.factory360_handoff_recovery_v1
+  FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION sjm_ops.factory360_public_proof_handoff_v1()
 RETURNS jsonb
