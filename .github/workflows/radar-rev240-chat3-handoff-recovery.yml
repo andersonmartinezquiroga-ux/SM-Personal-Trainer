@@ -1,0 +1,182 @@
+name: Radar Rev240 Chat 3 - isolated handoff recovery
+
+on:
+  push:
+    branches:
+      - radar-rev240-chat3-handoff-recovery-isolated-20261211
+    paths:
+      - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
+      - 'supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
+      - 'supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql'
+      - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres-17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: radar_recovery_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d radar_recovery_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run isolated exception, retry and concurrency regression
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
+          $PSQL -v ON_ERROR_STOP=1 -f supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql
+
+          PGAPPNAME=qa-handoff-primary $PSQL -Atq \
+            -c "SELECT sjm_ops.factory360_public_proof_handoff_v1();" \
+            > /tmp/qa-handoff-primary.json &
+          primary_pid=$!
+
+          sleeping=0
+          for attempt in $(seq 1 50); do
+            sleeping=$($PSQL -Atq -c \
+              "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa-handoff-primary' AND wait_event='PgSleep';")
+            if [ "$sleeping" = "1" ]; then
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [ "$sleeping" != "1" ]; then
+            cat /tmp/qa-handoff-primary.json || true
+            echo "Primary worker did not reach the controlled station-4 pause."
+            exit 1
+          fi
+
+          concurrent_status=$($PSQL -Atq -c \
+            "SELECT sjm_ops.factory360_public_proof_handoff_v1()->>'status';")
+          if [ "$concurrent_status" != "busy" ]; then
+            echo "Expected overlapping worker status=busy, got: $concurrent_status"
+            exit 1
+          fi
+
+          wait "$primary_pid"
+          $PSQL -v ON_ERROR_STOP=1 \
+            -f supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql
+
+      - name: Verify guarded rollback on disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
+          candidate_md5=$($PSQL -Atq -c "SELECT md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure));")
+          echo "REV240_CANDIDATE_FUNCTION_MD5=$candidate_md5"
+          $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
+          $PSQL -v ON_ERROR_STOP=1 -c "INSERT INTO sjm_ops.factory360_handoff_recovery_v1 (item_key,proof_key,last_confirmed_station,resume_station,failure_sqlstate,failure_code,attempt_count,status) VALUES ('qa-concurrent','QA-ROLLBACK-GUARD',3,4,'P0001','manual_review',1,'needs_review');"
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-nonempty.log 2>&1; then
+            echo "Rollback unexpectedly proceeded with recovery rows present."
+            exit 1
+          fi
+          grep -q "recovery table is not empty; export and reconcile rows before rollback" /tmp/rollback-nonempty.log
+          echo "PASS: rollback refuses to discard nonempty recovery rows"
+          $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
+          $PSQL -v ON_ERROR_STOP=1 -c "CREATE SCHEMA cron; CREATE TABLE cron.job(jobid bigint PRIMARY KEY, active boolean NOT NULL); CREATE TABLE cron.job_run_details(jobid bigint NOT NULL, status text NOT NULL); INSERT INTO cron.job VALUES (75,true); INSERT INTO cron.job_run_details VALUES (75,'succeeded');"
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-active-cron.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while cron job 75 was active."
+            exit 1
+          fi
+          grep -q "pause cron job 75 before rollback" /tmp/rollback-active-cron.log
+          echo "PASS: rollback refuses while cron job 75 is active"
+          $PSQL -v ON_ERROR_STOP=1 -c "UPDATE cron.job SET active=false WHERE jobid=75; INSERT INTO cron.job_run_details VALUES (75,'running');"
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-running-cron.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while cron job 75 was running."
+            exit 1
+          fi
+          grep -q "wait for cron job 75 to finish before rollback" /tmp/rollback-running-cron.log
+          echo "PASS: rollback refuses while a cron job 75 run is active"
+          $PSQL -v ON_ERROR_STOP=1 -c "UPDATE cron.job_run_details SET status='succeeded' WHERE jobid=75 AND status='running';"
+          PGAPPNAME=qa-handoff-lock-holder $PSQL -v ON_ERROR_STOP=1 -c "BEGIN; SELECT pg_advisory_xact_lock(9063601494); SELECT pg_sleep(5); COMMIT;" >/tmp/handoff-lock-holder.log 2>&1 &
+          lock_holder_pid=$!
+          lock_holder_active=0
+          for attempt in $(seq 1 50); do
+            lock_holder_active=$($PSQL -Atq -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='qa-handoff-lock-holder' AND state='active' AND query ILIKE '%pg_sleep%';")
+            if [ "$lock_holder_active" = "1" ]; then
+              break
+            fi
+            sleep 0.1
+          done
+          if [ "$lock_holder_active" != "1" ]; then
+            cat /tmp/handoff-lock-holder.log || true
+            echo "Advisory-lock holder did not reach its controlled pause."
+            exit 1
+          fi
+          if $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql >/tmp/rollback-lock.log 2>&1; then
+            echo "Rollback unexpectedly proceeded while a handoff worker held its advisory lock."
+            exit 1
+          fi
+          grep -q "handoff recovery worker is active; wait for it to finish before rollback" /tmp/rollback-lock.log
+          echo "PASS: rollback refuses while a handoff recovery worker holds the advisory lock"
+          wait "$lock_holder_pid"
+          $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql
+          cat <<'SQL' | $PSQL -v ON_ERROR_STOP=1
+          DO $rollback_verify$
+          DECLARE
+            v_owner text;
+            v_definer boolean;
+            v_config text[];
+            v_service_execute boolean;
+            v_anon_execute boolean;
+            v_authenticated_execute boolean;
+          BEGIN
+            IF to_regclass('sjm_ops.factory360_handoff_recovery_v1') IS NOT NULL
+               OR to_regclass('sjm_ops.factory360_events_item_station_outcome_v1_idx') IS NOT NULL THEN
+              RAISE EXCEPTION 'rollback left candidate table or index behind';
+            END IF;
+
+            IF md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure))
+               <> '9fd9099cde623ce0396e33d25a75edef' THEN
+              RAISE EXCEPTION 'rollback did not restore the exact original live function definition';
+            END IF;
+
+            SELECT pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig,
+                   has_function_privilege('service_role',p.oid,'EXECUTE'),
+                   has_function_privilege('anon',p.oid,'EXECUTE'),
+                   has_function_privilege('authenticated',p.oid,'EXECUTE')
+            INTO v_owner,v_definer,v_config,v_service_execute,v_anon_execute,v_authenticated_execute
+            FROM pg_proc p
+            WHERE p.oid='sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure;
+
+            IF v_owner<>'postgres' OR v_definer IS DISTINCT FROM false
+               OR NOT ('search_path=""'=ANY(COALESCE(v_config,ARRAY[]::text[])))
+               OR v_service_execute IS DISTINCT FROM true
+               OR v_anon_execute IS DISTINCT FROM false
+               OR v_authenticated_execute IS DISTINCT FROM false THEN
+              RAISE EXCEPTION 'rollback failed to restore function security posture';
+            END IF;
+
+            RAISE NOTICE 'PASS: guarded rollback restores exact original function and ACL';
+            RAISE NOTICE 'PASS: recovery table and candidate index are removed';
+          END
+          $rollback_verify$;
