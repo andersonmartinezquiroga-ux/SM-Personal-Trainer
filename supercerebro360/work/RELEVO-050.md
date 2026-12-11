@@ -1,6 +1,6 @@
 # SC360-72H-20261211-05 — WORK 01 autonomy acceptance
 
-Date: 11-Dec-2026 (Colombia)  
+Date: 11-Dec-2026 (Colombia)
 Scope: Súpercerebro WORK 01 only. No Radar activation.
 
 ## Base and isolated work
@@ -9,13 +9,14 @@ Scope: Súpercerebro WORK 01 only. No Radar activation.
 - Base branch: `lab/sjm-supercerebro-045-role-router`
 - Exact base commit: `7221e17ef8273d1479ca3cafc0d3850b7a1e6f53`
 - Isolated implementation branch: `lab/sc360-work01-72h-acceptance-20261211`
-- Tested implementation head: `c0968fa35674efd6f23b848d92fe8d97bd2709e8`
-- CI run: [48892218849 — success](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48892218849)
+- Tested implementation head: `9b90f225227c3b3497816ced013a8492638df1d3`
+- CI workflow: [SJM WORK 01 — autonomy acceptance](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/workflows/sjm-work01-360-acceptance.yml)
 
 ## What changed
 
-- `work01.py`: durable role-tagged queue, per-role claims and recovery, compatibility migration for existing SQLite jobs.
+- `work01.py`: durable role-tagged queue, per-role claims and recovery, role-bound job identities, compatibility migration for existing SQLite jobs.
 - `mission_service.py`: bounded concurrent execution across existing roles 01, 02, 04 and 06, with one fallback queue for other pre-existing profiles. No additional worker clones were created.
+- Role-bound job IDs prevent identical payloads assigned to different profiles from being incorrectly deduplicated; legacy payload-only job IDs remain readable for continuity.
 - `missions.py`: approval-required low-level creation, role assignment per stage, SHA-256 re-verification, append-only lifecycle events and delivery records.
 - `mission_planner.py`: owner-supplied multi-role plans, role/tool validation, explicit approval and rejection, proposal audit records.
 - `work_panel.py`: manual plans now create approval requests; no direct route bypasses approval; verified downloads are recorded.
