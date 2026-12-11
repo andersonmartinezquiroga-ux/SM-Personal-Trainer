@@ -96,8 +96,6 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
                 required_count integer NOT NULL,
                 public_schema jsonb NOT NULL
             );
-        """, prepare=False)
-
             CREATE TABLE sjm_ops.factory360_items_v1 (
                 item_key text PRIMARY KEY,
                 origin_case_key text
@@ -449,10 +447,7 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
 
     def test_official_listing_future_labeled_date_passes_filter_only(self):
         self.conn.execute(
-            """
-            UPDATE sjm_ops.cases
-            SET due_at='2027-01-15 23:59:00-05'
-            """
+            "UPDATE sjm_ops.cases SET due_at='2027-01-15 23:59:00-05'"
         )
         self.conn.execute(
             "UPDATE sjm_ops.radar_mundial_official_listing_evidence_v1 SET description_excerpt='Deadline: 2027-01-15'"
@@ -470,6 +465,12 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
             "UPDATE sjm_ops.radar_mundial_official_listing_evidence_v1 SET description_excerpt='Deadline: 2027-01-15'"
         )
         self.assertEqual(self.gate(), ("CONFLICTING_DEADLINES", True, False))
+
+    def test_official_listing_invalid_calendar_date_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_official_listing_evidence_v1 SET description_excerpt='Deadline: 2027-02-30'"
+        )
+        self.assertEqual(self.gate(), ("INVALID_DEADLINE", True, False))
 
     def test_expired_deadline_fails_closed(self):
         self.conn.execute(
@@ -510,12 +511,12 @@ if __name__ == "__main__":
             SET search_path TO 'pg_catalog'
             AS $function$
               select coalesce((select sjm_ops.radar_mundial_deadline_reader_v1(
-                concat_ws(E'\\n',c.evidence,c.last_action,
-                  (select string_agg(e.description_excerpt,E'\\n')
+                concat_ws(E'\n',c.evidence,c.last_action,
+                  (select string_agg(e.description_excerpt,E'\n')
                    from sjm_ops.radar_mundial_official_listing_evidence_v1 e
                    where e.case_key=c.case_key and e.official_url=c.source_url
                      and e.last_observed between now()-interval '48 hours' and now()),
-                  (select string_agg(o.observation_note,E'\\n')
+                  (select string_agg(o.observation_note,E'\n')
                    from sjm_ops.factory360_source_observations_v1 o
                    join sjm_ops.factory360_items_v1 i on i.item_key=o.item_key
                    where i.origin_case_key=c.case_key and o.source_url=c.source_url
@@ -523,6 +524,8 @@ if __name__ == "__main__":
                      and o.observed_at between now()-interval '48 hours' and now())
                 ),c.due_at,now()) from sjm_ops.cases c where c.case_key=p_case_key),'CASE_NOT_FOUND')
             $function$;
+
+        """, prepare=False)
 
         migration_path = (
             Path(__file__).resolve().parent
