@@ -278,8 +278,8 @@ class RadarQueueAcceptance(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: attempt(), range(2)))
 
-        self.assertTrue(all(result["official_receipt_recorded"] for result in results))
-        self.assertTrue(all(result["receipt_writeback_verified"] for result in results))
+        self.assertTrue(all(result["official_receipt_recorded"] for result in results), msg="synthetic writer outcomes: " + repr(results))
+        self.assertTrue(all(result["receipt_writeback_verified"] for result in results), msg="synthetic writer outcomes: " + repr(results))
         with connect() as conn:
             counts = conn.execute("""
               SELECT
@@ -391,7 +391,7 @@ class RadarQueueAcceptance(unittest.TestCase):
             return response
 
         saved = persist_official_receipt(payload, transport=transport)
-        self.assertTrue(saved["official_receipt_recorded"])
+        self.assertTrue(saved["official_receipt_recorded"], msg="synthetic save outcome: " + repr(saved) + "; RPC: " + repr(writer_responses[:1]))
         self.assertTrue(saved["receipt_writeback_verified"])
         self.assertTrue(saved["ready_for_followup"])
         self.assertEqual(saved["receipt_claim_id"], SYNTHETIC_CLAIM_ID)
