@@ -116,11 +116,11 @@ const stateOf=r=>{
 };
 const renderHistory=(root,regionId,slot=null)=>{
  const box=document.createElement("section"), title=document.createElement("h3"), summary=document.createElement("p");
- title.textContent=slot===null?"Historial de la región":"Historial de esta categoría";box.append(title,summary);root.append(box);
+ title.textContent="Oportunidades vigentes";box.append(title,summary);root.append(box);
  const archive=latestReport?.history;
  if(!archive||!Array.isArray(archive.items)){summary.textContent="El historial aún no está disponible.";return;}
  const rows=liveRows(regionId,slot);
- if(!rows.length){summary.textContent="No hay registros vigentes vinculados aquí. Los que no tienen categoría se ven en el historial de la región.";return;}
+ 
  const strip=document.createElement("ul"), bar=document.createElement("div"), pager=document.createElement("div");
  strip.className="opportunity-track";strip.tabIndex=0;strip.setAttribute("aria-label","Fichas de oportunidades, deslice de lado");
  bar.className="opportunity-filters";bar.setAttribute("aria-label","Filtrar por estado");pager.className="opportunity-nav";
@@ -139,21 +139,21 @@ const renderHistory=(root,regionId,slot=null)=>{
  strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(active+(e.key==="ArrowRight"?1:-1));}});
  const draw=()=>{visible=ranked.filter(([,s])=>filter==="all"||s[0]===filter);active=0;strip.replaceChildren();strip.scrollLeft=0;
   bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
-  summary.textContent=visible.length?visible.length+" fichas · Deslice de lado.":"No hay fichas vigentes de este estado.";
+  summary.textContent=visible.length?visible.length+" fichas · Deslice de lado.":(rows.length?"No hay fichas vigentes de este estado.":"Aún no hay oportunidades vigentes vinculadas a esta categoría.");
   for(const [r,[tone,label,fallback]] of visible){
     const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
     stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
-    card.append(stage,company,opp,line("Ofrece",r.offer||"Monto o beneficio no confirmado"),line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",showState(r.status)),line("Qué toca",r.next_step||fallback));
+    card.append(stage,company,opp,line("Ofrece",r.offer||"Monto o beneficio no confirmado"),line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",norm(r.status)==="postulacion enviada con acuse"&&r.verification==="sin_validacion_de_resultado"?"Postulación reportada; acuse no verificado":showState(r.status)),line("Qué toca",r.next_step||fallback));
     if(r.due)card.append(line("Vence",stampDate(r.due)));
     strip.append(card);
   }update();pager.hidden=!visible.length;
  };
  for(const [key,label] of labels){const b=document.createElement("button");b.type="button";b.dataset.filter=key;b.textContent=label;b.addEventListener("click",()=>{filter=key;draw();});bar.append(b);}
- box.append(bar,strip,pager);draw();
-};
-const regionHistory=(region,index,b)=>{
- const open=drawer.classList.contains("drawer-open");setDrawer(false,open);document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current","false"));radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));b.setAttribute("aria-current","true");
- byId("section-title").textContent=region;byId("description").textContent="Postulaciones y gestiones vigentes de esta región.";byId("report").hidden=true;byId("command-status").hidden=true;const p=byId("overview");p.hidden=false;p.replaceChildren();renderHistory(p,index);byId("section").scrollIntoView({block:"nearest"});
+ const totals=document.createElement("section"), totalsTitle=document.createElement("h3");totals.className="category-totals";totalsTitle.textContent="Totales de esta categoría";totals.append(totalsTitle);
+ const counted=key=>ranked.filter(([,s])=>s[0]===key).length;
+ const applications=rows.filter(r=>/^(application_sent|postulacion enviada con acuse)$/.test(norm(r.status))).length;
+ for(const [label,n] of [["Postulaciones registradas",applications],["Favorables",counted("green")],["En seguimiento",counted("blue")],["Pendientes",counted("yellow")],["Urgentes",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
+ box.append(bar,strip,pager,totals);draw();
 };
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
 const buildRadarTree=panel=>{
@@ -164,7 +164,7 @@ const buildRadarTree=panel=>{
     if(!regions.has(region)){
       const d=document.createElement("details"), s=document.createElement("summary"), ul=document.createElement("ul");
       d.className="radar-region";d.dataset.region=region;d.open=state.get(region)??false;
-      s.textContent=region;const hb=document.createElement("button");hb.type="button";hb.className="region-history";hb.textContent="Historial de la región";hb.setAttribute("aria-label","Historial de "+region);const index=regionKeys.indexOf(code.split("-")[0])+1;addActivity(s,liveRows(index).length,"activity-beacon");hb.addEventListener("click",()=>regionHistory(region,index,hb));d.append(s,hb,ul);radarTree.append(d);regions.set(region,ul);
+      s.textContent=region;const index=regionKeys.indexOf(code.split("-")[0])+1;addActivity(s,liveRows(index).filter(r=>r.slot!==null).length,"activity-beacon");d.append(s,ul);radarTree.append(d);regions.set(region,ul);
     }
     const row=radars.get(legacy), [kind,status]=radarDisplayState(row,legacy);
     const li=document.createElement("li"), b=document.createElement("button"), dot=document.createElement("span"), name=document.createElement("span");
