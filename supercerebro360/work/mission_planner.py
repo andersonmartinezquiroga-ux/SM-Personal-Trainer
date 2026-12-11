@@ -266,6 +266,9 @@ class MissionPlanner:
                                [(mid,index,assigned) for index,assigned in enumerate(roles)])
             db.execute('UPDATE mission_proposals SET status=?,mission_id=?,updated=? WHERE id=?',
                        ('approved' if approve else 'rejected',mid,time.time(),ident))
+        if approve:
+            self.missions.record_event('mission_created',proposal_id=ident,mission_id=mid,
+                                       details={'stage_count':len(roles),'roles':roles})
         self.missions.record_event('approved' if approve else 'rejected',proposal_id=ident,mission_id=mid,
                                    details={'stage_count':len(roles) if approve else 0,'roles':roles if approve else []})
         return True
