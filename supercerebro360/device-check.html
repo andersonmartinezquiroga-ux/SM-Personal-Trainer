@@ -1,1 +1,67 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a1526"><title>SJM 360 | Comprobar celular</title><style>*{box-sizing:border-box}body{margin:0;background:#0a1526;color:#eff5ff;font:17px/1.5 system-ui}main{max-width:720px;margin:auto;padding:16px}h1{font-size:30px}a{color:#b8d9ff}p{color:#c9d9ed}button,textarea{font:inherit;color:#fff;background:#203b60;border:1px solid #91adc9;border-radius:10px;padding:12px;max-width:100%}button{margin:4px 0;cursor:pointer}button:disabled{opacity:.5}textarea{width:100%;background:#122238;min-height:160px;font-size:13px}.row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #3c5069;padding:12px 0;overflow-wrap:anywhere}.row span{text-align:right}.controls{display:flex;flex-wrap:wrap;gap:8px}.wide{width:100%}#status{border:1px solid #516b8d;border-radius:12px;padding:12px}</style></head><body><main><a href="./">‹ SÚPERCEREBRO SJM 360</a><h1>Comprobar mi celular</h1><p>Android 043 · Sin descargar la IA. No guardamos ni enviamos el informe automáticamente. Las capacidades detectadas no garantizan que el modelo funcione.</p><section id="results" aria-label="Capacidades del dispositivo"></section><h2>Pruebas voluntarias</h2><button id="mic" class="wide">🎙 Comprobar permiso del micrófono</button><button id="voice" class="wide">🔊 Probar sonido local</button><div class="controls"><button id="stop">Detener sonido</button><button id="yes" disabled>Sí, escuché</button><button id="no" disabled>No escuché</button></div><p id="status" role="status" aria-live="polite">Ningún permiso solicitado.</p><h2>Informe sin datos personales</h2><textarea id="report" readonly aria-label="Informe técnico"></textarea><button id="copy" class="wide">Copiar informe</button><p><a href="./chat.html">Ir a conversación experimental</a></p></main><script type="module" src="./device-check-ui.mjs"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a1526">
+<title>SJM 360 | Diagnóstico voluntario del celular</title>
+<style>
+:root{color-scheme:dark;--bg:#081525;--panel:#122943;--line:#527092;--text:#f4f8ff;--muted:#c7d6e8;--focus:#ffdc80}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#17314e,#081525 65%);color:var(--text);font:18px/1.55 system-ui,-apple-system,sans-serif}
+main{max-width:780px;margin:auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+a{color:#c1ddff;text-underline-offset:3px}
+h1{font-size:clamp(30px,7vw,42px);line-height:1.1;margin:18px 0}
+h2{font-size:22px;margin:26px 0 12px}
+p{color:var(--muted)}
+button,textarea{font:inherit;color:#fff;background:#203f65;border:1px solid #91b0d0;border-radius:14px;padding:14px;max-width:100%}
+button{min-height:54px;width:100%;font-weight:750;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.48;cursor:not-allowed}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+textarea{width:100%;min-height:180px;background:#0d1e32;font-size:14px}
+.skip{position:absolute;top:-80px;left:12px;background:white;color:#081525;padding:12px;border-radius:10px}
+.skip:focus{top:12px}
+.panel{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:18px;background:#10243a}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;border-bottom:1px solid #3c526c;padding:13px 0;overflow-wrap:anywhere}
+.row strong{font-size:16px}.row span{text-align:right;color:#e4effc}
+.controls{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+.status{border:1px solid #5c7796;border-radius:14px;padding:14px;background:#142b46;min-height:56px}
+@media(min-width:600px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<main id="main">
+  <a href="./chat.html">‹ Volver a Súpercerebro</a>
+  <h1>Diagnóstico voluntario del celular</h1>
+  <p>Android 043 · Esta página no descarga la IA, no inicia el micrófono y no reproduce sonido al abrirse. Las comprobaciones de micrófono y altavoz requieren que tú pulses sus controles y confirmes el permiso correspondiente.</p>
+
+  <section class="panel" aria-labelledby="cap-title">
+    <h2 id="cap-title">Capacidades del navegador</h2>
+    <section id="results" aria-label="Resultados técnicos del navegador" aria-live="polite"></section>
+  </section>
+
+  <section class="panel" aria-labelledby="test-title">
+    <h2 id="test-title">Pruebas manuales opcionales</h2>
+    <div class="controls">
+      <button id="mic" type="button">🎙 Comprobar permiso del micrófono</button>
+      <button id="voice" type="button">🔊 Probar sonido local</button>
+      <button id="stop" type="button">Detener sonido</button>
+      <button id="yes" type="button" disabled>Sí, escuché</button>
+      <button id="no" type="button" disabled>No escuché</button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite">Ninguna prueba de micrófono o altavoz iniciada.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="report-title">
+    <h2 id="report-title">Informe técnico sin datos personales</h2>
+    <label for="report">Informe que solo se copia si tú lo solicitas</label>
+    <textarea id="report" readonly></textarea>
+    <button id="copy" type="button" style="margin-top:10px">Copiar informe</button>
+  </section>
+  <p>El informe no se envía automáticamente. No se recopilan nombre, número de teléfono, ubicación ni identificadores del dispositivo. La detección de capacidades no demuestra que el modelo pueda ejecutarse.</p>
+</main>
+<script type="module" src="./device-check-ui.mjs"></script>
+</body>
+</html>
