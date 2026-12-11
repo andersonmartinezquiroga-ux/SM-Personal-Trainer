@@ -15,6 +15,8 @@ on:
       - 'sjm-executor/diagnostics/requirements-gmail-verifier.txt'
       - 'sjm-executor/diagnostics/REV240_DEPLOYED_RECEIPT_FOLLOWUP.md'
       - 'sjm-executor/diagnostics/REV240_READONLY_RECEIPT_FOLLOWUP_READBACK.sql'
+      - 'sjm-executor/diagnostics/REV240_READONLY_RECEIPT_FOLLOWUP_FIXTURE.sql'
+      - 'sjm-executor/diagnostics/test_rev240_readonly_receipt_followup_sql.py'
       - '.github/workflows/rev240-persisted-followup-consumer.yml'
 
 permissions:
@@ -52,3 +54,37 @@ jobs:
           python -m py_compile rev240_persisted_followup_consumer.py test_rev240_persisted_followup_consumer.py rev240_deployed_receipt_followup.py test_rev240_deployed_receipt_followup.py
           python -m unittest -v test_rev240_persisted_followup_consumer
           python -m unittest -v test_rev240_deployed_receipt_followup
+
+
+  readonly-sql-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rev240_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rev240_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      REV240_READONLY_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rev240_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --yes postgresql-client
+      - name: Create synthetic-only schema in disposable PostgreSQL
+        run: |
+          psql "$REV240_READONLY_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+            -f sjm-executor/diagnostics/REV240_READONLY_RECEIPT_FOLLOWUP_FIXTURE.sql
+      - name: Execute bounded read-only SQL contract
+        working-directory: sjm-executor/diagnostics
+        run: python -m unittest -v test_rev240_readonly_receipt_followup_sql
