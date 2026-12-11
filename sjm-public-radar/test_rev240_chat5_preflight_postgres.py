@@ -366,6 +366,18 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
         )
         self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
 
+    def test_api_endpoint_host_suffix_spoof_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET api_url='https://boards-api.greenhouse.io.evil.example/v1/boards/agency/jobs/999001?questions=true'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_returned_url_host_suffix_spoof_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET returned_url='https://job-boards.eu.greenhouse.io.evil.example/agency/jobs/999001'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
     def test_api_malformed_fields_array_fails_closed(self):
         self.conn.execute(
             """
