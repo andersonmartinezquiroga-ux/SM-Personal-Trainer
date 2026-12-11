@@ -1,0 +1,41 @@
+name: Isolated durable receipt validation
+on:
+  push:
+    branches: [radar-followup-exact-adapter-isolated]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5e752099b2dae2824f70202a113a7d61076b1922
+          path: pinned-writer
+          persist-credentials: false
+      - name: Candidate SQL, exact and conflicting synthetic fixtures
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: synthetic-test-password
+        run: psql -v ON_ERROR_STOP=1 -f sjm-executor/sql/test_radar_followup_receipt_read_candidate.sql
+      - name: Restart adapter with exact writer and synthetic DKIM identity
+        working-directory: sjm-executor/diagnostics
+        run: |
+          python3 -m pip install -r requirements-gmail-verifier.txt
+          REV240_DEPLOYED_WRITER_SOURCE="$GITHUB_WORKSPACE/pinned-writer" python3 -m unittest -v test_rev240_exact_followup_adapter
