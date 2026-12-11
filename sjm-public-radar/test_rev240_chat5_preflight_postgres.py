@@ -395,6 +395,17 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
         )
         self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
 
+    def test_api_timeout_without_returned_url_fails_closed(self):
+        self.conn.execute(
+            """
+            UPDATE sjm_ops.radar_mundial_api_form_evidence_v1
+            SET state='timeout', http_status=NULL, observed_at=NULL,
+                returned_url=NULL, evidence_digest=NULL,
+                question_count=NULL, required_count=NULL
+            """
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
     def test_api_missing_digest_fails_closed(self):
         self.conn.execute(
             "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET evidence_digest=''"
