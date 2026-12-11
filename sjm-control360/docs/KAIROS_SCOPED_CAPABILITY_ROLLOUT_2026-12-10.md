@@ -1,7 +1,7 @@
 # KAIRÓS / CONTROL 360 — additive scoped capability rollout
 
 **Date:** 2026-12-10  
-**Status:** migration candidate and data-preserving rollback prepared; isolated PostgreSQL 17 acceptance run pending/final CI result.  
+**Status:** migration candidate and data-preserving rollback prepared; isolated PostgreSQL 17 candidate, access, rollback, and reapplication tests passed 40/40.  
 **Branch:** \`control360/america-relay-assignment-isolated-20261210\`  
 **Production status:** not applied. No production DDL, DML, role grant, RPC replacement, deployment, or external action was performed.
 
@@ -18,6 +18,26 @@ Read-only inspection of the live Supabase PostgreSQL 17.11 catalog established:
 - The existing global dashboard, MANDO18, SIGA, alert, and owner-panel RPCs remain postgres-owned SECURITY DEFINER functions with their captured search paths and authenticated-only ACLs.
 
 Replacing those existing RPCs in the first multi-user migration would increase the compatibility and rollback surface. The candidate therefore adds a separate, narrow RPC surface and leaves every legacy owner RPC unchanged. The old allowlist remains a compatibility guard for the global dashboard and global controls. The new limited profiles are not added to the legacy allowlist or phone-device registry.
+
+## Latest isolated CI result
+
+GitHub Actions run: [48679730727](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48679730727)  
+Result: **40/40 assertions passed; 0 failed**, PostgreSQL 17.12.  
+Artifact: `kairos-scoped-capability-rollout` (ID `16471047769`).  
+The run applied the candidate only to a disposable database, tested the scoped RPCs, ran the rollback, confirmed audit/request history preservation, reapplied the candidate, and dropped the disposable database and temporary roles.
+
+## Final live production recheck — 2026-12-11 00:16 UTC
+
+A fresh read-only transaction against the live PostgreSQL 17.11 project confirmed:
+
+- `transaction_read_only=on`.
+- One legacy allowlist row, one matching confirmed account, and one enabled device owner.
+- None of the three proposed capability/audit/request tables exists in production.
+- The private authorization helper and all six new scoped RPC signatures are absent in production.
+- The legacy global queue still has 20 open rows; latest creation remains 2026-12-07 22:29 UTC.
+- No production DDL/DML, Auth change, role grant, RPC replacement, or queue mutation was performed.
+
+This is a final compatibility observation, not a production migration approval.
 
 ## Files
 
