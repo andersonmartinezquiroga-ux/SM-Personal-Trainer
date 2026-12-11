@@ -78,11 +78,8 @@ signals AS (
         AND a.state='captured' AND a.http_status=200
         AND a.observed_at BETWEEN now()-interval '24 hours' AND now()
         AND a.evidence_digest IS NOT NULL AND a.evidence_digest<>''
-        AND a.api_url ~ '^https://'
-        AND a.returned_url ~ '^https://'
-        AND regexp_replace(a.returned_url,'^https?://[^/]+','') =
-            regexp_replace(b.source_url,'^https?://[^/]+','')
-        AND a.job_id = substring(b.source_url from '/jobs/([0-9]+)')
+        -- The current API adapter is Greenhouse-only. Unknown ATS/API hosts fail closed.
+        AND a.api_url ~ '^https://boards-api[.]greenhouse[.]io/v1/boards/[A-Za-z0-9_-]+/jobs/[0-9]+([?][^#]*)?
         AND jsonb_typeof(a.public_schema)='object'
         AND jsonb_typeof(a.public_schema->'questions')='array'
         AND a.question_count > 0
@@ -112,7 +109,7 @@ SELECT case_key, source_url, date_status, allowlisted,
   END AS gate_status,
   true AS filter_only,
   false AS authorizes_submission
-FROM signals$preflight_ddl$;
+FROM signals;$preflight_ddl$;
     EXECUTE $prep_ddl$CREATE OR REPLACE VIEW sjm_ops.radar_mundial_preparation_packet_v1 WITH (security_invoker=true) AS
 WITH newest AS (
          SELECT DISTINCT ON (radar_mundial_api_form_evidence_v1.case_key, radar_mundial_api_form_evidence_v1.official_url) radar_mundial_api_form_evidence_v1.request_id,
