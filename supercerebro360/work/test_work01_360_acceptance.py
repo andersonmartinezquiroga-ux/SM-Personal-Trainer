@@ -203,6 +203,13 @@ class Work01AutonomyAcceptance(unittest.TestCase):
             self.assertEqual(headers.get('X-Sjm-Filename') or headers.get('X-SJM-Filename'),name)
             delivered.append({'name':name,'sha256':digest})
         self.assertEqual({item['name'] for item in delivered},expected_names)
+        print('WORK01_ACCEPTANCE_RESULT='+json.dumps({
+            'mission_id':mission_id,
+            'roles':final['roles'],
+            'verified_steps':final['verified_steps'],
+            'recovered_stage':{'role':'02','attempts':self.worker.status(second_job)['attempts']},
+            'artifacts':delivered
+        },sort_keys=True))
 
         events=self.missions.events(mission_id)
         event_names=[event['event'] for event in events]
@@ -235,6 +242,9 @@ class Work01AutonomyAcceptance(unittest.TestCase):
             for job in jobs:
                 self.assertEqual(worker.status(job)['status'],'complete')
                 self.assertIsNotNone(read_verified(worker,job))
+            print('WORK01_PARALLEL_RESULT='+json.dumps({
+                'roles':sorted(worker.started),'jobs_completed':len(scheduler.last_jobs)
+            },sort_keys=True))
 
 
 if __name__=='__main__':
