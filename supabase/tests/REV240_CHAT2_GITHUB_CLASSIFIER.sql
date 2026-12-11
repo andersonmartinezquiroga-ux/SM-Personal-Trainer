@@ -4,6 +4,14 @@
 -- scheduled sync path. This fixture contains synthetic feed rows only.
 CREATE SCHEMA sjm_ops;
 
+CREATE OR REPLACE FUNCTION sjm_ops.qa_assert(p_ok boolean,p_message text)
+RETURNS boolean LANGUAGE plpgsql AS $assert$
+BEGIN
+  IF NOT coalesce(p_ok,false) THEN RAISE EXCEPTION '%',p_message; END IF;
+  RETURN true;
+END
+$assert$;
+
 CREATE TABLE sjm_ops.control360_registry_v1 (
   source_system text NOT NULL,
   source_id text NOT NULL,
@@ -335,66 +343,40 @@ $function$;
 
 -- Classifier regressions: regional fields, positive official evidence, and
 -- explicit country precedence must all be preserved.
-DO $classifier$
-BEGIN
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-latam',
-      jsonb_build_object('program','MSR Project - Spanish (LATAM) Culture Expert')
-    ) IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'LATAM title did not route to Radar 1';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-official-colombia',
-      jsonb_build_object('program','AI Trainers Network - Spanish',
-        'eligibility_note','Official posting lists Colombia. Verify English and equipment.')
-    ) IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'positive official Colombia evidence did not route to Radar 1';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-colombian',
-      jsonb_build_object('program','Remote Work From Home: Record Colombian Spanish')
-    ) IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'Colombian demonym did not route to Radar 1';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-techstars',
-      jsonb_build_object('program','Techstars Anywhere')
-    ) IS DISTINCT FROM 2 THEN
-    RAISE EXCEPTION 'existing Techstars -> Radar 2 rule changed';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-explicit-us',
-      jsonb_build_object('country','United States','program','Spanish coach in Colombia')
-    ) IS DISTINCT FROM 2 THEN
-    RAISE EXCEPTION 'explicit United States location did not retain precedence';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-negative-colombia',
-      jsonb_build_object('program','Generic Spanish evaluator',
-        'eligibility_note','Official posting does not list Colombia; only U.S. residents are eligible.')
-    ) IS NOT NULL THEN
-    RAISE EXCEPTION 'negative Colombia evidence was incorrectly accepted';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1(
-      'radar_github_observations','qa-global',
-      jsonb_build_object('program','Welo Data global contributor community',
-        'eligibility_note','Individual offers require separate review.')
-    ) IS NOT NULL THEN
-    RAISE EXCEPTION 'global opportunity without regional evidence was assigned';
-  END IF;
-
-  IF sjm_ops.c360_detect_radar_v1('radar_chat_1','qa-explicit-radar-1','{}'::jsonb)
-     IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'explicit radar_chat_1 source routing changed';
-  END IF;
-END
-$classifier$;
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-latam',
+    jsonb_build_object('program','MSR Project - Spanish (LATAM) Culture Expert')) IS NOT DISTINCT FROM 1,
+  'LATAM title did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-official-colombia',
+    jsonb_build_object('program','AI Trainers Network - Spanish',
+      'eligibility_note','Official posting lists Colombia. Verify English and equipment.')) IS NOT DISTINCT FROM 1,
+  'positive official Colombia evidence did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-colombian',
+    jsonb_build_object('program','Remote Work From Home: Record Colombian Spanish')) IS NOT DISTINCT FROM 1,
+  'Colombian demonym did not route to Radar 1');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-techstars',
+    jsonb_build_object('program','Techstars Anywhere')) IS NOT DISTINCT FROM 2,
+  'existing Techstars -> Radar 2 rule changed');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-explicit-us',
+    jsonb_build_object('country','United States','program','Spanish coach in Colombia')) IS NOT DISTINCT FROM 2,
+  'explicit United States location did not retain precedence');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-negative-colombia',
+    jsonb_build_object('program','Generic Spanish evaluator',
+      'eligibility_note','Official posting does not list Colombia, only U.S. residents are eligible.')) IS NULL,
+  'negative Colombia evidence was incorrectly accepted');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_github_observations','qa-global',
+    jsonb_build_object('program','Welo Data global contributor community',
+      'eligibility_note','Individual offers require separate review.')) IS NULL,
+  'global opportunity without regional evidence was assigned');
+SELECT sjm_ops.qa_assert(
+  sjm_ops.c360_detect_radar_v1('radar_chat_1','qa-explicit-radar-1','{}'::jsonb) IS NOT DISTINCT FROM 1,
+  'explicit radar_chat_1 source routing changed');
 
 -- Synthetic feed fixture. The fields match the existing GitHub source view.
 INSERT INTO sjm_ops.radar_github_observations
@@ -441,17 +423,11 @@ ON CONFLICT(source_id) DO UPDATE
       eligibility_note=excluded.eligibility_note;
 
 -- First scheduled-sync pass creates one central record per source identity.
-DO $first_sync$
-DECLARE
-  result jsonb;
-BEGIN
-  result := sjm_ops.c360_refresh_sources_with_memory_v1();
-  IF (result->'registry'->>'visited')::integer <> 8
-     OR (result->'registry'->>'updated')::integer <> 8 THEN
-    RAISE EXCEPTION 'first scheduled sync did not create exactly eight registry records: %',result;
-  END IF;
-END
-$first_sync$;
+SELECT sjm_ops.qa_assert(
+  (sync_result->'registry'->>'visited')::integer=8
+  AND (sync_result->'registry'->>'updated')::integer=8,
+  'first scheduled sync did not create exactly eight registry records')
+FROM (SELECT sjm_ops.c360_refresh_sources_with_memory_v1() AS sync_result) s;
 
 -- Replay the exact same eight source IDs with a newer checked_at timestamp.
 -- The GitHub observation PK and the central registry PK must both upsert.
@@ -469,52 +445,40 @@ ON CONFLICT(source_id) DO UPDATE
   SET checked_at=excluded.checked_at,
       imported_at=excluded.imported_at;
 
-DO $replay_sync$
-DECLARE
-  result jsonb;
-BEGIN
-  result := sjm_ops.c360_refresh_sources_with_memory_v1();
-  IF (result->'registry'->>'visited')::integer <> 8
-     OR (result->'registry'->>'updated')::integer <> 0 THEN
-    RAISE EXCEPTION 'replayed scheduled sync was not idempotent: %',result;
-  END IF;
+SELECT sjm_ops.qa_assert(
+  (sync_result->'registry'->>'visited')::integer=8
+  AND (sync_result->'registry'->>'updated')::integer=0,
+  'replayed scheduled sync was not idempotent')
+FROM (SELECT sjm_ops.c360_refresh_sources_with_memory_v1() AS sync_result) s;
 
-  IF (SELECT count(*) FROM sjm_ops.radar_github_observations) <> 8 THEN
-    RAISE EXCEPTION 'source connector created duplicate observation rows';
-  END IF;
-
-  IF (SELECT count(*) FROM sjm_ops.control360_registry_v1
-      WHERE source_system='radar_github_observations') <> 8 THEN
-    RAISE EXCEPTION 'central registry created duplicate source identities';
-  END IF;
-
-  IF (SELECT count(DISTINCT source_id) FROM sjm_ops.control360_registry_v1
-      WHERE source_system='radar_github_observations') <> 8 THEN
-    RAISE EXCEPTION 'central registry source identity is not unique';
-  END IF;
-
-  IF (SELECT count(*) FROM sjm_ops.control360_change_log_v1
-      WHERE source_system='radar_github_observations' AND operation='created') <> 8
-     OR (SELECT count(*) FROM sjm_ops.control360_change_log_v1
-      WHERE source_system='radar_github_observations' AND operation='updated') <> 0 THEN
-    RAISE EXCEPTION 'replay created duplicate change-log events';
-  END IF;
-
-  IF (SELECT count(*) FROM sjm_ops.control360_registry_v1
-      WHERE source_system='radar_github_observations' AND detected_radar=1) <> 4 THEN
-    RAISE EXCEPTION 'expected four Radar 1 regional observations';
-  END IF;
-
-  IF (SELECT count(*) FROM sjm_ops.control360_registry_v1
-      WHERE source_system='radar_github_observations' AND detected_radar=2) <> 1 THEN
-    RAISE EXCEPTION 'existing Radar 2 assignment was not preserved';
-  END IF;
-
-  IF (SELECT count(*) FROM sjm_ops.control360_registry_v1
-      WHERE source_system='radar_github_observations' AND detected_radar IS NULL) <> 3 THEN
-    RAISE EXCEPTION 'global or negative-evidence observations should remain unassigned';
-  END IF;
-END
-$replay_sync$;
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.radar_github_observations)=8,
+  'source connector created duplicate observation rows');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.control360_registry_v1
+   WHERE source_system='radar_github_observations')=8,
+  'central registry created duplicate source identities');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(DISTINCT source_id) FROM sjm_ops.control360_registry_v1
+   WHERE source_system='radar_github_observations')=8,
+  'central registry source identity is not unique');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.control360_change_log_v1
+   WHERE source_system='radar_github_observations' AND operation='created')=8
+  AND (SELECT count(*) FROM sjm_ops.control360_change_log_v1
+   WHERE source_system='radar_github_observations' AND operation='updated')=0,
+  'replay created duplicate change-log events');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.control360_registry_v1
+   WHERE source_system='radar_github_observations' AND detected_radar=1)=4,
+  'expected four Radar 1 regional observations');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.control360_registry_v1
+   WHERE source_system='radar_github_observations' AND detected_radar=2)=1,
+  'existing Radar 2 assignment was not preserved');
+SELECT sjm_ops.qa_assert(
+  (SELECT count(*) FROM sjm_ops.control360_registry_v1
+   WHERE source_system='radar_github_observations' AND detected_radar IS NULL)=3,
+  'global or negative-evidence observations should remain unassigned');
 
 SELECT 'PASS: scheduled source sync assigns regional observations and replay creates no duplicate registry record or change event' AS result;
