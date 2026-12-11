@@ -9,7 +9,6 @@ on:
       - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
       - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
       - 'supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql'
-      - 'supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql'
       - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
   pull_request:
     paths:
