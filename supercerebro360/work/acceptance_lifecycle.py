@@ -84,8 +84,10 @@ def evaluate(root,model,manual=False):
     def submit(panel,role,text,steps):
         if manual:
             code,r=panel.call('mission-submit',{'steps':json.dumps(steps)})
-            if code!=200:raise RuntimeError('manual submission failed')
-            return r['id']
+            if code!=200 or r.get('status')!='awaiting_approval':raise RuntimeError('manual proposal failed')
+            code,approved=panel.call('ai-mission-approve',{'id':r['id']})
+            if code!=200 or not approved.get('changed'):raise RuntimeError('manual approval failed')
+            return approved['proposal']['mission_id']
         code,r=panel.call('ai-mission-specialist',{'role':role,'instruction':text,'csv':'','query':'','sources':[]})
         if code!=200 or r.get('status')!='awaiting_approval' or r.get('steps')!=steps or r.get('role')!=role:
             if r.get('status')=='awaiting_approval':panel.call('ai-mission-reject',{'id':r['id']})
