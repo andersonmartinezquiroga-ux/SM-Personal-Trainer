@@ -67,6 +67,9 @@ The model includes \`workqueue.submit\` as a request-only capability. A radar op
 | New \`sjm_kairos_queue_review_v1(request,decision)\` | \`workqueue.review\` (system owner only) |
 | \`sjm_c360_owner_panel_snapshot_v1()\` | \`owner.panel.read\` plus the existing single-enabled-device-owner check |
 | New access-management endpoint | \`access.manage\`; only safe profiles are delegable |
+| `sjm_kairos_my_access_v1()` | Authenticated caller can inspect only their own active capabilities and radar scopes |
+| `sjm_kairos_queue_requests_read_v1(text)` | `workqueue.review`; owner-only listing of pending and reviewed scoped requests |
+| `sjm_kairos_access_admin_email_v1(...)` | `access.manage`; owner-only delegation by confirmed email, maximum 90 days |
 
 The live \`sjm_kairos_owner_siga_v1\` and existing \`sjm_mando18*\` functions have authenticated-only grants but currently rely on the broad legacy allowlist/mobile-read gate. The table above is a required future integration contract, not a claim that those production functions have already been changed.
 
