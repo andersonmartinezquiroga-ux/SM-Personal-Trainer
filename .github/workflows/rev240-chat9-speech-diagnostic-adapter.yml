@@ -1,0 +1,27 @@
+name: REV240 Chat9 Speech diagnostic adapter (isolated)
+on:
+  push:
+    branches: [rev240-chat9-speech-diagnostic-adapter-isolated]
+    paths:
+      - sjm-executor/applicant.py
+      - sjm-executor/speech_diagnostic_adapter.py
+      - sjm-executor/test_speech_diagnostic_adapter.py
+      - .github/workflows/rev240-chat9-speech-diagnostic-adapter.yml
+permissions:
+  contents: read
+jobs:
+  offline-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile the isolated diagnostic and adapter
+        working-directory: sjm-executor
+        run: |
+          python -m py_compile applicant.py authorization_gate.py form_adapter.py speech_diagnostic_adapter.py test_speech_diagnostic_adapter.py
+      - name: Test observed schema handoff and fail-closed boundaries
+        working-directory: sjm-executor
+        run: python -m unittest -v test_speech_diagnostic_adapter
