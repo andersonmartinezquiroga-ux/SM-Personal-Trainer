@@ -44,7 +44,7 @@ class Tests(unittest.TestCase):
     def test_standalone_jobs(self):
         j=self.w.submit('solo','orden');self.assertEqual(Scheduler(self.w).cycle(),j);self.assertIsNotNone(read_verified(self.w,j))
     def test_round_robin_paused(self):
-        ids=[self.m.submit([{'tool':'static_page','title':f'P{i}','description':'prueba'}]) for i in range(3)]
+        ids=[self.m.submit([{'tool':'static_page','title':f'P{i}','description':'prueba'}],approved=True) for i in range(3)]
         first=min(ids);s=self.m.advance(first);self.w.control(s['steps'][0]['job_id'],'pause')
         scheduler=Scheduler(self.w,batch=1)
         for _ in range(8):scheduler.cycle()
