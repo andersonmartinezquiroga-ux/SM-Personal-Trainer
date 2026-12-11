@@ -356,6 +356,31 @@ def validate_ypai_speech_form(form):
     return "expected_form_schema", required_names
 
 
+def prepare_ypai_speech_owner_handoff_from_diagnostic(probe):
+    """Attach only a validated, non-authorizing handoff to an offline probe."""
+    try:
+        from authorization_gate import load_shared_speech_fixture
+        from speech_diagnostic_adapter import prepare_handoff_from_speech_diagnostic
+        fixture = load_shared_speech_fixture()
+        return prepare_handoff_from_speech_diagnostic(
+            probe,
+            fixture_id=fixture["fixture_id"],
+            case_key=fixture["case_key"],
+            application_url=fixture["application_url"],
+        )
+    except Exception as exc:
+        return {
+            "status": "blocked",
+            "reason": "speech_handoff_adapter_unavailable",
+            "error_type": type(exc).__name__,
+            "consent_touched": False,
+            "submit_clicked": False,
+            "submitted": False,
+            "external_submission": False,
+            "owner_authorization": "awaiting_owner",
+        }
+
+
 def run_ypai_speech_offline_diagnostic(page, context, url):
     """Simulate the reviewed form locally; never touch consent or click Submit."""
     probe = {
@@ -363,7 +388,8 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
         "verified_fields": [], "required_fields": [],
         "country_required": False, "cv_optional": False,
         "consent_touched": False, "submit_clicked": False,
-        "external_submission": False, "requests_blocked": [],
+        "submitted": False, "external_submission": False,
+        "requests_blocked": [],
     }
 
     def abort_and_record(route):
@@ -474,10 +500,12 @@ def run_ypai_speech_offline_diagnostic(page, context, url):
         probe["stop_reason"] = "diagnostic_error"
         probe["diagnostic_error"] = type(exc).__name__
     finally:
-        # No click, request, or consent is permitted after this point.
-        probe["submit_clicked"] = False
-        probe["consent_touched"] = False
-        probe["external_submission"] = False
+        # Preserve any unsafe flag if a regression ever sets one; never erase it.
+        probe.setdefault("submit_clicked", False)
+        probe.setdefault("consent_touched", False)
+        probe.setdefault("submitted", False)
+        probe.setdefault("external_submission", False)
+        probe["authorization_handoff"] = prepare_ypai_speech_owner_handoff_from_diagnostic(probe)
     return probe
 
 
