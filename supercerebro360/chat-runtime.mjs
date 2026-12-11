@@ -99,7 +99,7 @@ $('remove-file').addEventListener('click',()=>{
 $('attachment-file').addEventListener('change',async()=>{
   const file=$('attachment-file').files?.[0];$('attachment-file').value='';
   if(!file||loading||restoring||readingAttachment||session.busy)return;
-  const name=String(file.name||'archivo').replace(/[\\u0000-\\u001f]/g,'').slice(0,120);
+  const name=String(file.name||'archivo').replace(/[\u0000-\u001f]/g,'').slice(0,120);
   const extension=name.toLowerCase().split('.').pop();
   if(!ALLOWED_FILE_TYPES.has(extension)){
     fileStatus('Tipo no admitido. Selecciona TXT, MD, CSV o JSON.');
@@ -116,7 +116,7 @@ $('attachment-file').addEventListener('change',async()=>{
   readingAttachment=true;controls();fileStatus('Leyendo el archivo en este dispositivo…');
   try{
     const text=await file.text();
-    if(typeof text!=='string'||!text.trim()||text.length>MAX_ATTACHMENT_CHARS||text.includes('\\u0000'))
+    if(typeof text!=='string'||!text.trim()||text.length>MAX_ATTACHMENT_CHARS||text.includes('\u0000'))
       throw Error('El archivo está vacío, no es texto válido o supera 8000 caracteres.');
     attachment={name,text};
     fileStatus('Archivo preparado localmente: '+name+'. Revisa el borrador; solo se incluirá al pulsar Enviar.');
