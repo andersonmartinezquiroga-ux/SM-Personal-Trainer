@@ -31,6 +31,16 @@ body:has(#app:not([hidden])) .page-head{padding-left:49px}
 #composer{left:0;padding-inline:12px}#section{padding-top:23px}#section-title{font-size:1.55rem}
 }
 @media(prefers-reduced-motion:reduce){.side{transition:none}}
+
+#section{font-size:1.12rem;padding-bottom:calc(155px + env(safe-area-inset-bottom,0px))}#section-title{font-size:clamp(1.65rem,4vw,2.3rem)}
+#composer #command-form{grid-template-columns:minmax(0,1fr) 44px 44px}
+#command-form #dictate{background:transparent;color:#eee;border-color:transparent}#command-form #dictate:hover,#command-form #dictate[aria-pressed=true]{background:#414141}
+#dictation-feedback{max-width:760px;margin:5px auto 0;font-size:.84rem;color:#e2e2e2}
+.radar-tree{margin-bottom:6px}.radar-tree summary{cursor:pointer;list-style:none;padding:9px 10px;font-size:1rem;line-height:1.35;display:flex;align-items:center;gap:8px;border-radius:10px}
+.side .radar-tree summary::after{content:none}.radar-tree summary::-webkit-details-marker{display:none}.radar-tree summary:before{content:"›";display:inline-block;flex:none;font-size:1.2em;color:#aaa}.radar-tree details[open]>summary:before,.radar-tree[open]>summary:before{transform:rotate(90deg)}
+.radar-tree .radar-region{margin-inline-start:8px}.radar-tree ul{list-style:none;padding:0 0 4px 10px;margin:0}.radar-tree li button{width:100%;display:flex;align-items:center;gap:8px;font-size:.94rem;padding:8px;overflow-wrap:anywhere}
+.radar-tree .tree-legend{font-size:.75rem;line-height:1.45;margin:6px 9px;color:#bbb}.radar-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9a9a9a;flex:none}.radar-dot.evidence{background:#8bbaff}.radar-dot.preparation{background:#e2ba75}
+.radar-detail{background:#292929;padding:14px 17px;border:1px solid #424242;border-radius:17px}.radar-detail p:last-child{margin-bottom:0}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">
@@ -40,4 +50,4 @@ body:has(#app:not([hidden])) .page-head{padding-left:49px}
 <div id="app" hidden><button type="button" id="drawer-open" aria-label="Abrir menú" aria-controls="radar-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/></svg></button><button type="button" id="drawer-shade" tabindex="-1" aria-label="Cerrar menú" hidden></button><aside class="side" id="radar-sidebar" aria-label="Navegación"><div class="side-top"><strong>Radar Mundial</strong><button type="button" id="drawer-close" aria-label="Cerrar menú">×</button></div><nav aria-label="Menú de Radar Mundial">
 <button type="button" data-view="news">Buenas Noticias</button><button type="button" data-view="important">Gestiones importantes</button><button type="button" data-view="urgent">Urgentes</button><button type="button" data-view="commands" aria-current="true">Comandos</button><button type="button" id="logout">Cerrar sesión</button></nav></aside>
 <section id="section"><h2 id="section-title">Comandos</h2><p id="description"></p><p id="command-status" role="status"></p><ul id="report"></ul><div id="overview" hidden></div></section>
-<div id="composer"><form id="command-form" method="post"><label for="command">Escriba un comando</label><input id="command" maxlength="160" required placeholder="Pregúntele a Radar Mundial"><button type="submit" aria-label="Enviar comando" title="Enviar comando"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form></div></div></main><script type="module" src="/radar-mundial/app.js"></script></body></html>
+<div id="composer"><form id="command-form" method="post"><label for="command">Escriba un comando</label><input id="command" maxlength="160" required placeholder="Pregúntele a Radar Mundial"><button type="button" id="dictate" aria-label="Dictar comando" aria-pressed="false" title="Dictar comando"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg></button><button type="submit" aria-label="Enviar comando" title="Enviar comando"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form><p id="dictation-feedback" role="status" hidden></p></div></div></main><script type="module" src="/radar-mundial/app.js"></script></body></html>
