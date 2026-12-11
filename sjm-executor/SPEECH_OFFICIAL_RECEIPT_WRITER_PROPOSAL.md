@@ -144,3 +144,15 @@ The full-chain test uses the existing claim-core contract as a synthetic Postgre
 The 17-test boundary step also confirms that a changed employer reference is rejected by Chat 8. Both Chat 8 validators keep `production_followup_allowed=false`.
 
 All source remains isolated. The test does not apply either SQL proposal, deploy either Edge Function, call the production claim core, or create a live claim.
+
+
+## Final read-only production check — 2026-12-11
+
+A second aggregate-only query after the isolated CI work returned:
+- exact Speech case rows: 1;
+- exact Speech claim rows: 0;
+- exact Speech receipt rows: 0;
+- dedicated Speech evidence table present: false;
+- active public Speech claim/writer bridge routines: 0.
+
+This confirms that the passing CI chain is only a branch/ephemeral-PostgreSQL result. No production claim, receipt, evidence table or Speech bridge was created.
