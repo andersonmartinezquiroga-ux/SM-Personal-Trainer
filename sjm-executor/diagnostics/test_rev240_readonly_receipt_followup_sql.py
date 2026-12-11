@@ -54,8 +54,8 @@ class ReadonlyReceiptSqlTests(unittest.TestCase):
 
         receipt = rows[1].split("|")
         self.assertEqual(len(receipt), 7)
-        self.assertEqual(receipt[0], APPLICATION_URL)
-        self.assertEqual(receipt[1], CASE_KEY)
+        self.assertEqual(receipt[0], CASE_KEY)
+        self.assertEqual(receipt[1], APPLICATION_URL)
         self.assertEqual(receipt[2], "Synthetic role 001")
 
         evidence = rows[2].split("|")
