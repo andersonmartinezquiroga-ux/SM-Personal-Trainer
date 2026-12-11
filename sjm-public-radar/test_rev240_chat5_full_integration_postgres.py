@@ -249,13 +249,8 @@ SELECT
     NULL::boolean AS authorized_to_submit
 WHERE false;
 
-CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_deadline_reader_v1(
-    p_text text, p_due_at timestamptz, p_asof timestamptz
-)
-RETURNS text
-LANGUAGE plpgsql
-STABLE
-SET search_path TO 'pg_catalog'
+CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_deadline_reader_v1(p_text text, p_due_at timestamptz, p_asof timestamptz)
+RETURNS text LANGUAGE plpgsql STABLE SET search_path TO 'pg_catalog'
 AS $function$
 declare
  m text[]; s text; d date; days date[]:=array[]::date[]; y int; mo int; da int;
@@ -562,10 +557,7 @@ if __name__ == "__main__":
 end $function$;
 
 CREATE OR REPLACE FUNCTION sjm_ops.radar_mundial_validity_gate_v1(p_case_key text)
-RETURNS text
-LANGUAGE sql
-STABLE
-SET search_path TO 'pg_catalog'
+RETURNS text LANGUAGE sql STABLE SET search_path TO 'pg_catalog'
 AS $function$
  select coalesce((select sjm_ops.radar_mundial_deadline_reader_v1(
    concat_ws(E'\n',c.evidence,c.last_action,
