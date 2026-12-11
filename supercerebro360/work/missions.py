@@ -27,6 +27,12 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
+def job_identity(spec, role):
+    payload=canonical(spec)
+    identity=payload if role == '01' else role+'|'+payload
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
 def validate_steps(steps):
     if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
         raise ValueError('mission needs 1-8 steps')
@@ -101,9 +107,15 @@ class Missions:
         roles = {index:role for index,role in role_rows}
         entries = []
         for index,spec in enumerate(steps):
-            job = hashlib.sha256(canonical(spec).encode()).hexdigest()
-            state = self.worker.status(job)
             role = roles.get(index, ROLE_BY_TOOL.get(spec['tool'],'01'))
+            job = job_identity(spec,role)
+            state = self.worker.status(job)
+            # Pre-role-migration jobs used the payload-only hash; keep existing missions resumable.
+            if state is None and role != '01':
+                legacy_job=hashlib.sha256(canonical(spec).encode()).hexdigest()
+                legacy_state=self.worker.status(legacy_job)
+                if legacy_state is not None:
+                    job,state=legacy_job,legacy_state
             entries.append({'tool':spec['tool'],'role':role,'job_id':job,'execution':state})
         return {'id':mission,'status':row[2],'verified_steps':row[1],
                 'total_steps':len(steps),'roles':[entry['role'] for entry in entries],
@@ -169,11 +181,11 @@ class Missions:
             raise ValueError('invalid artifact hash')
         delivered = 0
         with self.worker.tx() as db:
-            rows = db.execute('SELECT id,steps FROM missions WHERE status=?',('complete',)).fetchall()
-        for mission_id,raw_steps in rows:
-            steps = json.loads(raw_steps)
-            for index,spec in enumerate(steps):
-                if hashlib.sha256(canonical(spec).encode()).hexdigest() == job:
+            mission_ids = [row[0] for row in db.execute('SELECT id FROM missions WHERE status=?',('complete',)).fetchall()]
+        for mission_id in mission_ids:
+            state=self.status(mission_id)
+            for index,entry in enumerate(state['steps']):
+                if entry['job_id'] == job:
                     self.record_event('delivered',mission_id=mission_id,stage_index=index,
                                       details={'job_id':job,'name':name,'sha256':digest})
                     delivered += 1
