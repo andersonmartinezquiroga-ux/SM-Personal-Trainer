@@ -49,7 +49,8 @@ def _schema_signature(rows):
         ):
             return None
         seen.add(name)
-        signature.append((name, field_type, required))
+        # Consent copy is part of the reviewed contract, not decorative text.
+        signature.append((name, field_type, required, label))
     return tuple(sorted(signature))
 
 
