@@ -1,19 +1,19 @@
 """Offline public-evidence contract for YPAI Spanish Conversation Video Participant.
 
-This validates a public-source evidence packet only. It does not read or write
-Supabase, authenticate an applicant, create an application, or authorize video
-recording or submission.
+This validates public source facts only. It does not read or write Supabase,
+authenticate an applicant, create an application, or authorize contribution,
+video recording, consent, or submission.
 """
 from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-CONTRACT = "SJM-REV240-YPAI-VIDEO-PUBLIC-EVIDENCE/1"
+CONTRACT = "SJM-REV240-YPAI-VIDEO-PUBLIC-EVIDENCE/2"
 CASE_KEY = "radar3:employment:ypai-spanish-conversation-video-co-20261125"
 OFFICIAL_URL = (
     "https://freelancer.ypai.ai/jobs/openings/conversation-video-spanish-co"
 )
-TERMS_URL = "https://freelancer.ypai.ai/learn/terms/"
+TERMS_URL = "https://ypai.ai/terms/contributors/"
 PRIVACY_URL = "https://ypai.ai/privacy/"
 REGISTRY_URL = "https://virksomhet.brreg.no/en/oppslag/enheter/933915778"
 
@@ -30,9 +30,8 @@ _ALLOWED_FIELDS = frozenset(
         "country_colombia_supported",
         "online_service_supported",
         "spanish_language_supported",
-        "free_participation_path",
+        "vacancy_no_fee_to_applicant",
         "mandatory_upfront_fee",
-        "account_cost_free",
         "company_registration_verified",
         "typical_pay_min_cop",
         "typical_pay_max_cop",
@@ -43,6 +42,17 @@ _ALLOWED_FIELDS = frozenset(
         "application_privacy_consent_required",
         "recording_separate_consent_required",
         "project_specific_recording_notice_required",
+        "independent_contractor_terms",
+        "no_guaranteed_work",
+        "provider_and_bank_fees_excluded",
+        "taxes_are_contributor_responsibility",
+        "worldwide_perpetual_irrevocable_contribution_license",
+        "sublicensable_to_customers_and_licensees",
+        "no_additional_royalties_after_initial_payment",
+        "commercial_ai_training_and_dataset_distribution_allowed",
+        "withdrawal_does_not_recall_prior_processing_or_trained_models",
+        "accepted_contribution_license_survives_account_closure",
+        "norwegian_law_and_oslo_venue_terms",
         "evidence_refs",
     }
 )
@@ -57,6 +67,9 @@ def _blocked(reason: str) -> dict:
         "case_key": CASE_KEY,
         "official_url": OFFICIAL_URL,
         "public_evidence_packet_validated": False,
+        "material_terms_documented": False,
+        "owner_review_required": True,
+        "owner_acceptance_of_terms": False,
         "database_stage5_passed": False,
         "applicant_qualification_verified": False,
         "application_ready": False,
@@ -70,13 +83,13 @@ def _blocked(reason: str) -> dict:
 
 
 def validate_public_evidence_packet(packet: object) -> dict:
-    """Validate a source-pinned public evidence packet, never applicant readiness.
+    """Validate source-pinned public facts, never applicant readiness or consent.
 
-    The four URLs have distinct roles: exact vacancy, account terms, privacy
-    notice, and Norwegian government company register. A pass means only that
-    this offline packet matches the reviewed public-source facts and provenance.
-    It does not assert that the owner qualifies, that a project is assigned, or
-    that the database's Station 5 event has passed.
+    The four URLs are the exact vacancy, contributor terms, privacy notice,
+    and Norwegian government company register. A pass means only that this
+    offline packet matches the reviewed public-source facts and provenance.
+    It does not assert owner agreement to the terms, personal qualification,
+    a project assignment, or a passing database Station 5 event.
     """
     if not isinstance(packet, dict):
         return _blocked("invalid_packet")
@@ -94,14 +107,24 @@ def validate_public_evidence_packet(packet: object) -> dict:
         "country_colombia_supported",
         "online_service_supported",
         "spanish_language_supported",
-        "free_participation_path",
-        "account_cost_free",
+        "vacancy_no_fee_to_applicant",
         "company_registration_verified",
         "cv_optional",
         "application_creates_profile",
         "application_privacy_consent_required",
         "recording_separate_consent_required",
         "project_specific_recording_notice_required",
+        "independent_contractor_terms",
+        "no_guaranteed_work",
+        "provider_and_bank_fees_excluded",
+        "taxes_are_contributor_responsibility",
+        "worldwide_perpetual_irrevocable_contribution_license",
+        "sublicensable_to_customers_and_licensees",
+        "no_additional_royalties_after_initial_payment",
+        "commercial_ai_training_and_dataset_distribution_allowed",
+        "withdrawal_does_not_recall_prior_processing_or_trained_models",
+        "accepted_contribution_license_survives_account_closure",
+        "norwegian_law_and_oslo_venue_terms",
     )
     for field in required_true:
         if packet.get(field) is not True:
@@ -141,11 +164,14 @@ def validate_public_evidence_packet(packet: object) -> dict:
     return {
         "contract": CONTRACT,
         "decision": "public_evidence_packet_validated_only",
-        "status": "public_sources_documented",
+        "status": "public_sources_and_material_terms_documented",
         "reason": None,
         "case_key": CASE_KEY,
         "official_url": OFFICIAL_URL,
         "public_evidence_packet_validated": True,
+        "material_terms_documented": True,
+        "owner_review_required": True,
+        "owner_acceptance_of_terms": False,
         "database_stage5_passed": False,
         "applicant_qualification_verified": False,
         "application_ready": False,
@@ -155,6 +181,4 @@ def validate_public_evidence_packet(packet: object) -> dict:
         "recording_allowed": False,
         "recording_started": False,
         "external_submission": False,
-        "owner_review_required": True,
-        "project_specific_recording_notice_required": True,
     }

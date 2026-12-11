@@ -1,4 +1,4 @@
-"""Offline tests for the YPAI Spanish video public-evidence contract."""
+"""Offline tests for YPAI Spanish video public facts and material terms."""
 import sys
 import unittest
 
@@ -28,9 +28,8 @@ def valid_packet():
         "country_colombia_supported": True,
         "online_service_supported": True,
         "spanish_language_supported": True,
-        "free_participation_path": True,
+        "vacancy_no_fee_to_applicant": True,
         "mandatory_upfront_fee": False,
-        "account_cost_free": True,
         "company_registration_verified": True,
         "typical_pay_min_cop": 25000,
         "typical_pay_max_cop": 35000,
@@ -41,6 +40,17 @@ def valid_packet():
         "application_privacy_consent_required": True,
         "recording_separate_consent_required": True,
         "project_specific_recording_notice_required": True,
+        "independent_contractor_terms": True,
+        "no_guaranteed_work": True,
+        "provider_and_bank_fees_excluded": True,
+        "taxes_are_contributor_responsibility": True,
+        "worldwide_perpetual_irrevocable_contribution_license": True,
+        "sublicensable_to_customers_and_licensees": True,
+        "no_additional_royalties_after_initial_payment": True,
+        "commercial_ai_training_and_dataset_distribution_allowed": True,
+        "withdrawal_does_not_recall_prior_processing_or_trained_models": True,
+        "accepted_contribution_license_survives_account_closure": True,
+        "norwegian_law_and_oslo_venue_terms": True,
         "evidence_refs": [OFFICIAL_URL, TERMS_URL, PRIVACY_URL, REGISTRY_URL],
     }
 
@@ -52,6 +62,9 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["reason"], reason)
         self.assertFalse(result["public_evidence_packet_validated"])
+        self.assertFalse(result["material_terms_documented"])
+        self.assertTrue(result["owner_review_required"])
+        self.assertFalse(result["owner_acceptance_of_terms"])
         self.assertFalse(result["database_stage5_passed"])
         self.assertFalse(result["applicant_qualification_verified"])
         self.assertFalse(result["application_ready"])
@@ -62,15 +75,17 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
         self.assertFalse(result["recording_started"])
         self.assertFalse(result["external_submission"])
 
-    def test_exact_public_packet_validates_without_granting_action(self):
+    def test_exact_public_packet_validates_but_grants_no_action_or_acceptance(self):
         result = validate_public_evidence_packet(valid_packet())
         self.assertEqual(result["decision"], "public_evidence_packet_validated_only")
         self.assertTrue(result["public_evidence_packet_validated"])
+        self.assertTrue(result["material_terms_documented"])
+        self.assertTrue(result["owner_review_required"])
+        self.assertFalse(result["owner_acceptance_of_terms"])
         self.assertFalse(result["database_stage5_passed"])
         self.assertFalse(result["application_ready"])
         self.assertFalse(result["submit_allowed"])
         self.assertFalse(result["recording_allowed"])
-        self.assertTrue(result["owner_review_required"])
 
     def test_wrong_case_is_rejected(self):
         packet = valid_packet()
@@ -82,6 +97,12 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
         packet["official_url"] = "https://freelancer.ypai.ai/jobs/openings/conversational-speech-contributor-co"
         self.assert_blocked(packet, "official_url_mismatch")
 
+    def test_old_terms_url_is_not_accepted_as_current_source(self):
+        packet = valid_packet()
+        packet["evidence_refs"].remove(TERMS_URL)
+        packet["evidence_refs"].append("https://freelancer.ypai.ai/learn/terms/")
+        self.assert_blocked(packet, "required_public_sources_missing")
+
     def test_missing_government_registry_source_is_rejected(self):
         packet = valid_packet()
         packet["evidence_refs"].remove(REGISTRY_URL)
@@ -91,11 +112,6 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
         packet = valid_packet()
         packet["evidence_refs"].append(OFFICIAL_URL)
         self.assert_blocked(packet, "evidence_refs_invalid_or_duplicated")
-
-    def test_missing_registry_reference_is_rejected(self):
-        packet = valid_packet()
-        packet["evidence_refs"].remove(REGISTRY_URL)
-        self.assert_blocked(packet, "required_public_sources_missing")
 
     def test_non_string_payment_method_is_rejected_without_exception(self):
         packet = valid_packet()
@@ -114,13 +130,33 @@ class VideoParticipantEvidenceContractTests(unittest.TestCase):
                 packet["mandatory_upfront_fee"] = value
                 self.assert_blocked(packet, "mandatory_upfront_fee_not_excluded")
 
+    def test_perpetual_license_terms_must_be_disclosed(self):
+        packet = valid_packet()
+        packet["worldwide_perpetual_irrevocable_contribution_license"] = False
+        self.assert_blocked(packet, "worldwide_perpetual_irrevocable_contribution_license_not_verified")
+
+    def test_sublicensing_terms_must_be_disclosed(self):
+        packet = valid_packet()
+        packet["sublicensable_to_customers_and_licensees"] = False
+        self.assert_blocked(packet, "sublicensable_to_customers_and_licensees_not_verified")
+
+    def test_withdrawal_limits_must_be_disclosed(self):
+        packet = valid_packet()
+        packet["withdrawal_does_not_recall_prior_processing_or_trained_models"] = False
+        self.assert_blocked(packet, "withdrawal_does_not_recall_prior_processing_or_trained_models_not_verified")
+
+    def test_tax_and_provider_fee_terms_must_be_disclosed(self):
+        packet = valid_packet()
+        packet["taxes_are_contributor_responsibility"] = None
+        self.assert_blocked(packet, "taxes_are_contributor_responsibility_not_verified")
+
     def test_missing_recording_consent_requirement_is_rejected(self):
         packet = valid_packet()
         packet["recording_separate_consent_required"] = False
         self.assert_blocked(packet, "recording_separate_consent_required_not_verified")
 
-    def test_pii_or_action_fields_are_rejected(self):
-        for field in ("full_name", "email", "phone", "application_submitted", "recording_consent"):
+    def test_pii_or_owner_acceptance_fields_are_rejected(self):
+        for field in ("full_name", "email", "phone", "application_submitted", "recording_consent", "owner_acceptance_of_terms"):
             with self.subTest(field=field):
                 packet = valid_packet()
                 packet[field] = "synthetic"
