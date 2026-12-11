@@ -181,3 +181,18 @@ Resultado de la ejecución `48684010589`: **33/33 pruebas aprobadas en 4.043 seg
 ### Alcance que sigue sin certificarse
 
 No se hizo llamada HTTP a la URL pública de Supabase, no se ejecutó la Edge Function desplegada, no se comparó el secreto Render con Vault y no se realizó una escritura de comprobante en Supabase productivo. La aceptación final sí ejecutó el código TypeScript real de la Edge Function bajo Deno local, con red restringida a loopback y RPC simulado; además conserva la prueba de cliente HTTP contra shim local y la inspección estática. La ruta de envío productiva permanece deshabilitada.
+### Comprobación adicional en Supabase productivo — solo lectura
+
+Proyecto `sjm-control`: `ACTIVE_HEALTHY`.
+
+Edge Function `sjm_c360_official_receipt_writer_v1`: `ACTIVE`, versión `1`, `verify_jwt=false`. El contenido `index.ts` recuperado directamente del proyecto coincide byte por byte con el archivo versionado en GitHub (3.255 caracteres).
+
+Consulta SQL de solo lectura, sin devolver secretos:
+- Existe exactamente una fila Vault para `sjm_ypai_submit_token_20261017` y el valor almacenado es no nulo y cumple la longitud mínima del escritor. No se seleccionó ni imprimió el valor.
+- Existe exactamente una función SQL `public.sjm_c360_official_receipt_writer_v1(text,jsonb)`.
+- La función es `SECURITY DEFINER`, conserva `search_path=""`, compara el secreto mediante SHA-256, bloquea la reserva con `FOR UPDATE` y valida el estado `receipt_verified`.
+- `EXECUTE`: permitido a `service_role`; denegado a `PUBLIC`, `anon` y `authenticated`.
+
+Esto confirma presencia y estructura del secreto en Vault, pero **no** demuestra que el valor de `SUBMISSION_TOKEN` en Render sea idéntico. El conector de Render solo devuelve nombres de variables, nunca valores. Para inspeccionar el servicio correcto, se requiere que el propietario confirme el único workspace disponible (`Samuel Jesús's workspace`). No se han leído ni cambiado variables de Render.
+
+Las variables internas de Edge Function `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` tampoco se expusieron por el conector; su disponibilidad efectiva en runtime desplegado aún requiere una verificación no destructiva separada.
