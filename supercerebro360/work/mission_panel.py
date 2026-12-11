@@ -24,7 +24,13 @@ def dispatch(planner, action, data):
     if action == 'ai-mission-list':
         with planner.worker.tx() as db:
             rows = db.execute("SELECT p.id,p.instruction,p.steps,a.role FROM mission_proposals p LEFT JOIN specialist_assignments a ON p.id=a.proposal_id WHERE p.status='awaiting_approval' ORDER BY p.updated,p.id LIMIT 50").fetchall()
-        return 200, {'pending':[dict({'id':i,'instruction':t,'steps':json.loads(s)},**({'role':role} if role else {})) for i,t,s,role in rows]}
+        pending=[]
+        for ident,instruction,steps,role in rows:
+            item={'id':ident,'instruction':instruction,'steps':json.loads(steps)}
+            if role: item['role']=role
+            item['roles']=planner.status(ident).get('roles',[])
+            pending.append(item)
+        return 200, {'pending':pending}
     ident = data['id']
     if not re.fullmatch(r'[a-f0-9]{64}', ident):
         raise ValueError('invalid proposal id')
