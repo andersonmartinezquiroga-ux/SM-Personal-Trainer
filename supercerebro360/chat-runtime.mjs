@@ -59,7 +59,7 @@ $('form').addEventListener('submit',async e=>{
   catch(e){status('No se recibió una respuesta válida: '+String(e?.message||e).slice(0,200))}
   finally{controls()}
 });
-$('clear').addEventListener('click',()=>{if(restoring||session.busy||loading)return;if(session.history.length&&!confirm('¿Borrar esta conversación temporal?'))return;session.clear();show();activeRoles=[];status(session.ready?'Conversación borrada de esta sesión.':'Motor sin cargar.')});
+$('clear').addEventListener('click',()=>{if(restoring||session.busy||loading)return;if(session.history.length&&!confirm('¿Borrar esta conversación temporal?'))return;session.clear();show();activeRoles=[];status(session.ready?'Conversación borrada de esta sesión.':'Motor sin cargar.');backupStatus('Conversación temporal borrada. Los archivos guardados no se eliminan.');controls()});
 controls();
 
 const backupStatus=s=>$('backup-status').textContent=s;
