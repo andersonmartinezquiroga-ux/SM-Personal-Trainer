@@ -270,15 +270,20 @@ class RadarQueueAcceptance(unittest.TestCase):
     def test_concurrent_identical_writes_create_one_receipt(self):
         payload = _capture_payload()
         barrier = Barrier(2)
+        rpc_responses = []
 
         def attempt():
             barrier.wait(timeout=10)
-            return persist_official_receipt(payload, transport=_call_writer)
+            def transport(data):
+                response = _call_writer(data)
+                rpc_responses.append(response)
+                return response
+            return persist_official_receipt(payload, transport=transport)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: attempt(), range(2)))
 
-        self.assertTrue(all(result["official_receipt_recorded"] for result in results), msg="synthetic writer outcomes: " + repr(results))
+        self.assertTrue(all(result["official_receipt_recorded"] for result in results), msg="synthetic writer outcomes: " + repr(results) + "; RPC responses: " + repr(rpc_responses) + "; payload received_at: " + repr(payload.to_dict()["received_at"]))
         self.assertTrue(all(result["receipt_writeback_verified"] for result in results), msg="synthetic writer outcomes: " + repr(results))
         with connect() as conn:
             counts = conn.execute("""
