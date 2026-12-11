@@ -75,7 +75,7 @@ def prepare_handoff_from_speech_diagnostic(
 
     if any(
         probe.get(key) is not False
-        for key in ("consent_touched", "submit_clicked", "external_submission")
+        for key in ("consent_touched", "submit_clicked", "submitted", "external_submission")
     ):
         return _blocked("unsafe_diagnostic_transition", probe)
 
