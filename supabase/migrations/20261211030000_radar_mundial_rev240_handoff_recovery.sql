@@ -3,7 +3,7 @@
 -- It does not read, write, or create application receipts or submission claims.
 
 -- Supports exact station-event checkpoint lookups and the existing item_key FK.
-CREATE INDEX IF NOT EXISTS factory360_events_item_station_outcome_v1_idx
+CREATE INDEX factory360_events_item_station_outcome_v1_idx
   ON sjm_ops.factory360_events_v1(item_key, station_no, outcome);
 
 CREATE TABLE sjm_ops.factory360_handoff_recovery_v1 (

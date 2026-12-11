@@ -8,6 +8,7 @@ on:
       - 'supabase/migrations/20261211030000_radar_mundial_rev240_handoff_recovery.sql'
       - 'supabase/tests/REV240_CHAT3_HANDOFF_RECOVERY.sql'
       - 'supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql'
+      - 'supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql'
       - '.github/workflows/radar-rev240-chat3-handoff-recovery.yml'
   pull_request:
     paths:
@@ -82,3 +83,50 @@ jobs:
           wait "$primary_pid"
           $PSQL -v ON_ERROR_STOP=1 \
             -f supabase/tests/REV240_CHAT3_HANDOFF_CONCURRENCY_VERIFY.sql
+
+      - name: Verify guarded rollback on disposable database
+        run: |
+          set -euo pipefail
+          PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
+          $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
+          $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql
+          cat <<'SQL' | $PSQL -v ON_ERROR_STOP=1
+          DO $rollback_verify$
+          DECLARE
+            v_owner text;
+            v_definer boolean;
+            v_config text[];
+            v_service_execute boolean;
+            v_anon_execute boolean;
+            v_authenticated_execute boolean;
+          BEGIN
+            IF to_regclass('sjm_ops.factory360_handoff_recovery_v1') IS NOT NULL
+               OR to_regclass('sjm_ops.factory360_events_item_station_outcome_v1_idx') IS NOT NULL THEN
+              RAISE EXCEPTION 'rollback left candidate table or index behind';
+            END IF;
+
+            IF md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure))
+               <> '9fd9099cde623ce0396e33d25a75edef' THEN
+              RAISE EXCEPTION 'rollback did not restore the exact original live function definition';
+            END IF;
+
+            SELECT pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig,
+                   has_function_privilege('service_role',p.oid,'EXECUTE'),
+                   has_function_privilege('anon',p.oid,'EXECUTE'),
+                   has_function_privilege('authenticated',p.oid,'EXECUTE')
+            INTO v_owner,v_definer,v_config,v_service_execute,v_anon_execute,v_authenticated_execute
+            FROM pg_proc p
+            WHERE p.oid='sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure;
+
+            IF v_owner<>'postgres' OR v_definer IS DISTINCT FROM false
+               OR NOT ('search_path=""'=ANY(COALESCE(v_config,ARRAY[]::text[])))
+               OR v_service_execute IS DISTINCT FROM true
+               OR v_anon_execute IS DISTINCT FROM false
+               OR v_authenticated_execute IS DISTINCT FROM false THEN
+              RAISE EXCEPTION 'rollback failed to restore function security posture';
+            END IF;
+
+            RAISE NOTICE 'PASS: guarded rollback restores exact original function and ACL';
+            RAISE NOTICE 'PASS: recovery table and candidate index are removed';
+          END
+          $rollback_verify$;
