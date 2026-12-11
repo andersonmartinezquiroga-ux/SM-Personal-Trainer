@@ -9,10 +9,10 @@ const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeIntege
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
 const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-const names={news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Gestiones importantes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. Hay 18 conectados y 24 en preparación."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
+const names={news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. Hay 18 conectados y 24 en preparación."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
-const show=id=>{radarTree.querySelectorAll("button[data-slot][aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
+const show=id=>{radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
 if(id==="commands"||!latestReport)return;if(id==="catalog")return;
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
@@ -87,6 +87,31 @@ const radarTree=document.createElement("details");radarTree.className="radar-tre
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
 const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Azul: evidencia registrada · Gris: sin evidencia · Ámbar: en preparación.";radarTree.append(legend);
 document.querySelector("#app nav").prepend(radarTree);
+const regionKeys=["LAT","NAM","EUR","MENA","APAC","AFR"];
+const showState=s=>({application_sent:"Postulación registrada",query_sent:"Consulta enviada",awaiting_response:"En espera de respuesta",eligibility_review:"Revisando requisitos",rejected:"Descartado",rejected_or_ineligible:"Descartado o no elegible",paused:"Pausado",response:"Respuesta registrada",closed:"Cerrado",draft:"Borrador",identified:"Identificado"})[s]??s??"Sin estado";
+const renderHistory=(root,regionId,slot=null)=>{
+ const box=document.createElement("section"), title=document.createElement("h3"), summary=document.createElement("p");
+ title.textContent=slot===null?"Historial de la región":"Historial de esta categoría";box.append(title,summary);root.append(box);
+ const archive=latestReport?.history;
+ if(!archive||!Array.isArray(archive.items)){summary.textContent="El historial aún no está disponible.";return;}
+ const rows=archive.items.filter(r=>r&&r.archived!==true&&r.region===regionId&&(slot===null||r.slot===slot));
+ if(!rows.length){summary.textContent="No hay registros vigentes vinculados aquí. Los que no tienen categoría se ven en el historial de la región.";return;}
+ const list=document.createElement("ul"), more=document.createElement("button");list.className="history-list";more.type="button";more.textContent="Ver más registros";box.append(list,more);
+ let visible=0;
+ summary.textContent=rows.length+" registros vinculados."+(archive.total>archive.items.length?" Se muestran los más recientes.":"")+(slot===null?" Incluye registros sin categoría asignada.":"");
+ const append=()=>{for(const r of rows.slice(visible,visible+20)){
+  const li=document.createElement("li"), name=document.createElement("strong"), meta=document.createElement("p");
+  name.textContent=r.entity+" · "+r.title;
+  const proof=r.verification==="acuse_referenciado_en_base"?" · Referencia de acuse":r.verification==="referencia_de_comprobante"?" · Referencia de comprobante":r.verification?" · Sin acuse comprobado en esta vista":"";
+  meta.textContent=showState(r.status)+(r.due?" · Vence "+stampDate(r.due):"")+(r.slot===null?" · Sin categoría":"")+(r.updated?" · "+stampDate(r.updated):"")+proof;li.append(name,meta);
+  if(Array.isArray(r.events)&&r.events.length){const d=document.createElement("details"),s=document.createElement("summary"), events=document.createElement("ul");s.textContent="Ver "+r.events.length+" movimientos";d.append(s,events);for(const e of r.events){const a=document.createElement("li");a.textContent=(e.at?stampDate(e.at)+" · ":"")+showState(e.status??e.kind);events.append(a);}li.append(d);}
+  list.append(li);
+ }visible+=20;more.hidden=visible>=rows.length;};more.addEventListener("click",append);append();
+};
+const regionHistory=(region,index,b)=>{
+ const open=drawer.classList.contains("drawer-open");setDrawer(false,open);document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current","false"));radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));b.setAttribute("aria-current","true");
+ byId("section-title").textContent=region;byId("description").textContent="Postulaciones y gestiones vigentes de esta región.";byId("report").hidden=true;byId("command-status").hidden=true;const p=byId("overview");p.hidden=false;p.replaceChildren();renderHistory(p,index);byId("section").scrollIntoView({block:"nearest"});
+};
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
 const buildRadarTree=panel=>{
   const regions=new Map(), state=new Map(Array.from(radarTree.querySelectorAll(".radar-region"),x=>[x.dataset.region,x.open]));
@@ -96,7 +121,7 @@ const buildRadarTree=panel=>{
     if(!regions.has(region)){
       const d=document.createElement("details"), s=document.createElement("summary"), ul=document.createElement("ul");
       d.className="radar-region";d.dataset.region=region;d.open=state.get(region)??false;
-      s.textContent=region;d.append(s,ul);radarTree.append(d);regions.set(region,ul);
+      s.textContent=region;const hb=document.createElement("button");hb.type="button";hb.className="region-history";hb.textContent="Historial de la región";hb.setAttribute("aria-label","Historial de "+region);const index=regionKeys.indexOf(code.split("-")[0])+1;hb.addEventListener("click",()=>regionHistory(region,index,hb));d.append(s,hb,ul);radarTree.append(d);regions.set(region,ul);
     }
     const row=radars.get(legacy), [kind,status]=radarDisplayState(row,legacy);
     const li=document.createElement("li"), b=document.createElement("button"), dot=document.createElement("span"), name=document.createElement("span");
@@ -105,7 +130,7 @@ const buildRadarTree=panel=>{
     b.addEventListener("click",()=>{
       const open=drawer.classList.contains("drawer-open");setDrawer(false,open);
       document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current","false"));
-      radarTree.querySelectorAll("button[data-slot]").forEach(x=>x.setAttribute("aria-current",String(x===b)));
+      radarTree.querySelectorAll("button").forEach(x=>x.setAttribute("aria-current",String(x===b)));
       byId("section-title").textContent=lane;byId("description").textContent=region+" · "+code;
       byId("report").hidden=true;byId("command-status").hidden=true;
       const detail=byId("overview");detail.hidden=false;
@@ -113,7 +138,7 @@ const buildRadarTree=panel=>{
       p.textContent=row?"Radar "+String(legacy).padStart(2,"0")+" existente. Esta asignación regional pertenece al mapa propuesto.":"Este puesto todavía no está activo ni recibe órdenes.";
       card.append(head,p);
       if(row?.last_source_evidence_at){const date=document.createElement("p");date.textContent="Última evidencia de fuente: "+new Intl.DateTimeFormat("es-CO",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Bogota"}).format(new Date(row.last_source_evidence_at))+". No confirma que la orden haya terminado.";card.append(date);}
-      detail.replaceChildren(card);byId("section").scrollIntoView({block:"nearest"});
+      detail.replaceChildren(card);renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));byId("section").scrollIntoView({block:"nearest"});
     });
   }
 };

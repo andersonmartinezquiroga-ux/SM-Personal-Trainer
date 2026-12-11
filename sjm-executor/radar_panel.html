@@ -57,6 +57,19 @@ body:has(#app:not([hidden])) .page-head{padding-left:49px}
 body:has(#app:not([hidden])) .page-head h1{font-size:24px}
 body:has(#app:not([hidden])) .page-head p{font-size:16px;line-height:1.35}
 @media(max-width:760px){#app .side{width:min(90vw,340px)}}
+.region-history{display:block;width:calc(100% - 10px);margin:4px 5px;padding:7px 10px;color:var(--accent)}.history-list{list-style:none;padding:0}.history-list>li{padding:12px 14px;background:#272727;border:1px solid #424242;border-radius:14px;margin-bottom:9px}.history-list p{font-size:.9em}.history-list summary{cursor:pointer;color:var(--accent)}
+:root{font-family:Roboto,Arial,sans-serif;font-weight:400}
+body:has(#app:not([hidden])) .page-head h1,#app .side-top strong{font-size:28px;font-weight:500}
+#app .radar-tree>summary{font-size:28px;font-weight:500}
+#app .radar-tree .radar-region>summary{font-size:26px;font-weight:400;line-height:1.24}
+#app .radar-tree li button,#app nav>button,#app button.region-history{font-size:24px;font-weight:400;line-height:1.26}
+#app .radar-tree summary{justify-content:flex-start;gap:7px}
+#app .radar-tree .tree-legend,#composer #dictation-feedback{font-size:18px;font-weight:400}
+#app #section{font-size:24px;font-weight:400;line-height:1.48}
+#app #section-title{font-size:34px;font-weight:500}
+#app #report li,#app #overview li,#composer #command{font-size:23px;font-weight:400}
+#app #overview strong,#app #report strong{font-size:1.03em;font-weight:500}
+@media(max-width:760px){#app .side{width:min(92vw,370px)}}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>18 radares conectados · 24 en preparación</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">
@@ -64,6 +77,6 @@ body:has(#app:not([hidden])) .page-head p{font-size:16px;line-height:1.35}
 <label for="password">Contraseña</label><input id="password" type="password" required autocomplete="current-password">
 <button type="submit">Entrar al panel</button></form><p id="login-status" role="status"></p></section>
 <div id="app" hidden><button type="button" id="drawer-open" aria-label="Abrir menú" aria-controls="radar-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/></svg></button><button type="button" id="drawer-shade" tabindex="-1" aria-label="Cerrar menú" hidden></button><aside class="side" id="radar-sidebar" aria-label="Navegación"><div class="side-top"><strong>Radar Mundial</strong><button type="button" id="drawer-close" aria-label="Cerrar menú">×</button></div><nav aria-label="Menú de Radar Mundial">
-<button type="button" data-view="news">Buenas Noticias</button><button type="button" data-view="important">Gestiones importantes</button><button type="button" data-view="urgent">Urgentes</button><button type="button" data-view="commands" aria-current="true">Comandos</button><button type="button" id="logout">Cerrar sesión</button></nav></aside>
+<button type="button" data-view="news">Buenas Noticias</button><button type="button" data-view="important">Pendientes</button><button type="button" data-view="urgent">Urgentes</button><button type="button" data-view="commands" aria-current="true">Comandos</button><button type="button" id="logout">Cerrar sesión</button></nav></aside>
 <section id="section"><h2 id="section-title">Comandos</h2><p id="description"></p><p id="command-status" role="status"></p><ul id="report"></ul><div id="overview" hidden></div></section>
 <div id="composer"><form id="command-form" method="post"><label for="command">Escriba un comando</label><input id="command" maxlength="160" required placeholder="Pregúntele a Radar Mundial"><button type="button" id="dictate" aria-label="Dictar comando" aria-pressed="false" title="Dictar comando"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg></button><button type="submit" aria-label="Enviar comando" title="Enviar comando"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form><p id="dictation-feedback" role="status" hidden></p></div></div></main><script type="module" src="/radar-mundial/app.js"></script></body></html>
