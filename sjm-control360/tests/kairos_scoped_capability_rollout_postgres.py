@@ -85,7 +85,7 @@ def create_legacy_fixture(c):
     c.execute("""
       CREATE TABLE auth.users(
         id uuid PRIMARY KEY,
-        email text,
+        email varchar(255),
         email_confirmed_at timestamptz,
         is_anonymous boolean NOT NULL DEFAULT false,
         banned_until timestamptz,
@@ -635,6 +635,24 @@ try:
       call_as("owner","SELECT public.sjm_c360_mobile_read_v1()")["scope"]=="legacy_owner")
     check("legacy global endpoints remain unchanged after rollback",
       legacy_before==owner_legacy_hash(conn))
+
+    # Reapplication must reuse the preserved private tables without reactivating
+    # any previously delegated non-owner principal.
+    conn.execute(candidate_sql)
+    reapply_owner_caps=conn.execute("""
+      SELECT count(*) AS n FROM sjm_ops.kairos_principal_capabilities_v1
+      WHERE user_id=%s AND revoked_at IS NULL AND expires_at IS NULL
+    """,(USERS["owner"],)).fetchone()["n"]
+    reapply_non_owner=conn.execute("""
+      SELECT count(*) AS n FROM sjm_ops.kairos_principal_capabilities_v1
+      WHERE user_id<>%s AND revoked_at IS NULL
+    """,(USERS["owner"],)).fetchone()["n"]
+    check("candidate can be reapplied after rollback using retained tables",
+      reapply_owner_caps==64 and reapply_non_owner==0,
+      {"owner_caps":reapply_owner_caps,"active_non_owner_caps":reapply_non_owner})
+    check("reapplied scoped RPC is live only for the original owner until new delegation",
+      call_as("owner","SELECT public.sjm_kairos_ui_alert_v2(NULL)") is not None
+      and expect_denied("alerts","SELECT public.sjm_kairos_ui_alert_v2(NULL)"))
 
 except Exception as exc:
     failure={"type":type(exc).__name__,"message":str(exc),"traceback":traceback.format_exc()}
