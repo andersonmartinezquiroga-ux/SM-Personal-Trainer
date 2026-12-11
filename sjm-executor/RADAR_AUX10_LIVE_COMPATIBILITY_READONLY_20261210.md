@@ -148,18 +148,34 @@ Se corrigió `verify_official_receipt_readback()` para comparar `attempt_started
 
 ### GitHub Actions — aceptación final
 
-Ejecución: `48683024742`  
+Ejecución final: `48684010589`  
 Resultado: **success**  
-Commit probado: `658035c33cb4c86c2cde1b5343788c6d330a001a`  
-Comando: `python -m unittest -v test_radar_queue_acceptance test_official_receipt_store test_official_receipt_http_bridge`
+Commit probado: `f6f6d826df796c874cfee3cd2ec85238dbb747a1`  
+Comando: `python -m unittest -v test_radar_queue_acceptance test_official_receipt_store test_official_receipt_http_bridge test_official_receipt_edge_runtime`
 
-Resultado: **26 pruebas aprobadas**:
+Resultado final: **33 pruebas aprobadas**:
 - 4 PostgreSQL efímeras: rollback, concurrencia/idempotencia, UUID/referencia cruzada y relevo exacto a la siguiente tarea.
 - 15 pruebas unitarias del almacén de comprobantes.
 - 7 pruebas HTTP locales y contrato de Edge Function.
 
 El resumen PostgreSQL confirma: una sola fila de cola, comprobante guardado con identidad exacta, replay sin duplicado, siguiente trabajo correcto, cero envíos a portales y cero cambios productivos.
 
+### Prueba de runtime Deno — cadena HTTP completa en loopback
+
+Se añadió `test_official_receipt_edge_runtime.py`. GitHub Actions instala Deno y ejecuta el archivo TypeScript real de `sjm_c360_official_receipt_writer_v1` en un proceso local. El cliente Python real envía el POST HTTP a ese proceso; el Edge Function realiza su `fetch()` RPC a un servidor PostgREST simulado en otro puerto loopback.
+
+Los permisos de red del proceso Deno se restringen a `127.0.0.1` y `0.0.0.0:8000`; no tiene permiso de red externa. Tanto `SUBMISSION_TOKEN` como `SUPABASE_SERVICE_ROLE_KEY` son valores sintéticos. El stub no conecta a PostgreSQL, Vault, Supabase ni ningún portal.
+
+Pruebas de runtime:
+- Cadena completa cliente Python → Edge Function Deno → RPC local → readback exacto.
+- Bearer corto rechazado con 401 antes de llegar al RPC.
+- Método GET rechazado con 405 antes del RPC.
+- RPC 503 ambiguo: una sola llamada, sin reintentos.
+- Redirección RPC 302: rechazada, sin seguir Location.
+- Readback atómico incompleto: rechazado.
+- Conflicto RPC 409: propagado como rechazo.
+
+Resultado de la ejecución `48684010589`: **33/33 pruebas aprobadas en 4.043 segundos**. La Edge Function real se ejecutó en Deno local; no se ejecutó la versión desplegada en Supabase.
 ### Alcance que sigue sin certificarse
 
-No se hizo llamada HTTP a la URL pública de Supabase, no se ejecutó la Edge Function desplegada, no se comparó el secreto Render con Vault y no se realizó una escritura de comprobante en Supabase productivo. La aceptación HTTP es una prueba de cliente real contra shim local, acompañada por inspección estática del Edge Function. La ruta de envío productiva permanece deshabilitada.
+No se hizo llamada HTTP a la URL pública de Supabase, no se ejecutó la Edge Function desplegada, no se comparó el secreto Render con Vault y no se realizó una escritura de comprobante en Supabase productivo. La aceptación final sí ejecutó el código TypeScript real de la Edge Function bajo Deno local, con red restringida a loopback y RPC simulado; además conserva la prueba de cliente HTTP contra shim local y la inspección estática. La ruta de envío productiva permanece deshabilitada.
