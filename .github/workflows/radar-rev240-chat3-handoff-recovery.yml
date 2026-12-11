@@ -91,6 +91,8 @@ jobs:
         run: |
           set -euo pipefail
           PSQL="psql -h 127.0.0.1 -U postgres -d radar_recovery_test"
+          candidate_md5=$($PSQL -Atq -c "SELECT md5(pg_get_functiondef('sjm_ops.factory360_public_proof_handoff_v1()'::regprocedure));")
+          echo "REV240_CANDIDATE_FUNCTION_MD5=$candidate_md5"
           $PSQL -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE sjm_ops.factory360_handoff_recovery_v1;"
           $PSQL -v ON_ERROR_STOP=1 -f supabase/rollback/REV240_CHAT3_HANDOFF_RECOVERY.sql
           cat <<'SQL' | $PSQL -v ON_ERROR_STOP=1
