@@ -1,7 +1,7 @@
 # KAIRÓS / CONTROL 360 — capability separation and multi-user boundary
 
 **Date:** 2026-12-10  
-**Status:** architecture plus additive migration/rollback candidate prepared; 43/43 model assertions and 40/40 production-shaped candidate/rollback/reapplication assertions passed in disposable PostgreSQL 17. No production migration applied.  
+**Status:** architecture plus additive migration/rollback candidate prepared; 43/43 model assertions and 45/45 production-shaped candidate/access/rollback/reapplication assertions passed in disposable PostgreSQL 17. No production migration applied.  
 **Branch:** \`control360/america-relay-assignment-isolated-20261210\`
 
 ## Why this is the next safety boundary
@@ -97,7 +97,7 @@ The prototype and its synthetic request table exist only in the temporary CI dat
 
 The next-stage candidate is documented in [KAIROS_SCOPED_CAPABILITY_ROLLOUT_2026-12-10.md](KAIROS_SCOPED_CAPABILITY_ROLLOUT_2026-12-10.md). It adds six narrow RPCs and three private tables without replacing the eight legacy owner RPCs. Delegated profiles expire within 90 days by default; queue requests remain pending review and are never auto-dispatched.
 
-CI run [48679730727](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48679730727) passed **40/40** production-shaped migration, access-control, rollback, and reapplication assertions on disposable PostgreSQL 17.12. A fresh production read-only recheck confirmed the candidate objects are still absent; the live allowlist and enabled device owner remain single-owner.
+CI run [48680703517](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48680703517) passed **45/45** production-shaped migration, access-control, rollback, and reapplication assertions on disposable PostgreSQL 17.12. The tested RPC surface includes caller-only access discovery, owner request listing, and confirmed-email delegation. A fresh production read-only recheck confirmed the candidate objects are still absent; the live allowlist and enabled device owner remain single-owner.
 
 ## Prototype and acceptance test
 

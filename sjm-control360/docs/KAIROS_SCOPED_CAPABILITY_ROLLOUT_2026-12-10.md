@@ -1,7 +1,7 @@
 # KAIRÓS / CONTROL 360 — additive scoped capability rollout
 
 **Date:** 2026-12-10  
-**Status:** migration candidate and data-preserving rollback prepared; isolated PostgreSQL 17 candidate, access, rollback, and reapplication tests passed 40/40.  
+**Status:** migration candidate and data-preserving rollback prepared; isolated PostgreSQL 17 candidate, access, rollback, and reapplication tests passed 45/45.  
 **Branch:** \`control360/america-relay-assignment-isolated-20261210\`  
 **Production status:** not applied. No production DDL, DML, role grant, RPC replacement, deployment, or external action was performed.
 
@@ -17,7 +17,7 @@ Read-only inspection of the live Supabase PostgreSQL 17.11 catalog established:
 - \`sjm_ops.mando18\` is the existing global queue. Its rows are radar-scoped, but it has no requester identity column. Radar 0 in the existing \`mando18_add\` expands to every radar.
 - The existing global dashboard, MANDO18, SIGA, alert, and owner-panel RPCs remain postgres-owned SECURITY DEFINER functions with their captured search paths and authenticated-only ACLs.
 
-Replacing those existing RPCs in the first multi-user migration would increase the compatibility and rollback surface. The candidate therefore adds a separate, narrow RPC surface and leaves every legacy owner RPC unchanged. The old allowlist remains a compatibility guard for the global dashboard and global controls. The new limited profiles are not added to the legacy allowlist or phone-device registry.
+Replacing those existing RPCs in the first multi-user migration would increase the compatibility and rollback surface. The candidate therefore adds a separate, narrow nine-RPC surface and leaves every legacy owner RPC unchanged. The old allowlist remains a compatibility guard for the global dashboard and global controls. The new limited profiles are not added to the legacy allowlist or phone-device registry.
 
 ## Latest isolated CI result
 
@@ -105,6 +105,8 @@ This staged approach intentionally avoids making the current 20 open MANDO18 que
 
 ## Rollback design
 
+The rollback removes all nine new public RPCs and the private authorization helper, while keeping private tables and history.
+
 The rollback:
 
 1. Requires the original single allowlisted owner and single enabled device owner to remain.
@@ -124,7 +126,7 @@ The workflow creates a disposable PostgreSQL 17 database and synthetic Auth user
 - Exact radar isolation for reader and operator profiles.
 - Queue requests are attributed to the authenticated user and never dispatch to the global queue.
 - Owner-only review, access administration, and legacy global RPC compatibility.
-- Safe profile delegation, 90-day expiry, self-escalation rejection, unconfirmed-account rejection, immediate revocation, and fail-closed session/anonymous/expired/revoked cases.
+- Safe profile delegation by confirmed email, 90-day expiry, self-access discovery, owner-only request listing, self-escalation rejection, unconfirmed-account rejection, immediate revocation, and fail-closed session/anonymous/expired/revoked cases.
 - Private schema/table/helper access and public RPC ACLs.
 - All eight legacy RPC bodies, search paths, and ACLs remain unchanged.
 - The rollback removes the new API surface, revokes non-owner capabilities, preserves audit/request history, and leaves the legacy owner path working.
