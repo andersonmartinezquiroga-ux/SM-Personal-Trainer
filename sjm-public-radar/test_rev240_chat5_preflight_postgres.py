@@ -342,6 +342,30 @@ class Chat5PreflightPostgresTests(unittest.TestCase):
         )
         self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
 
+    def test_api_returned_url_foreign_host_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET returned_url='https://evil.example/agency/jobs/999001'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_returned_url_greenhouse_host_alias_is_allowed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET returned_url='https://job-boards.greenhouse.io/agency/jobs/999001'"
+        )
+        self.assertEqual(self.gate(), ("SOURCE_READY_FOR_FILTER_ONLY", True, False))
+
+    def test_api_endpoint_foreign_host_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET api_url='https://evil.example/v1/boards/agency/jobs/999001?questions=true'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
+    def test_api_endpoint_board_slug_mismatch_fails_closed(self):
+        self.conn.execute(
+            "UPDATE sjm_ops.radar_mundial_api_form_evidence_v1 SET api_url='https://boards-api.greenhouse.io/v1/boards/other/jobs/999001?questions=true'"
+        )
+        self.assertEqual(self.gate(), ("API_FORM_SCHEMA_MISSING_OR_STALE", True, False))
+
     def test_api_malformed_fields_array_fails_closed(self):
         self.conn.execute(
             """
