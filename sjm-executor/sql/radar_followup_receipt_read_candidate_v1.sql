@@ -20,7 +20,28 @@ BEGIN
   SELECT jsonb_build_object('ok',true, 'contract','sjm.rev240.exact-receipt-read/1', 'checked_message_id',p_message_id,
     'claims',jsonb_build_array(jsonb_build_object('claim_id',c.claim_id,'case_key',c.case_key,'application_url',c.application_url,'state',c.state,'claimed_at',c.claimed_at)),
     'receipts',jsonb_build_array(jsonb_build_object('case_key',r.case_key,'application_url',r.application_url,'role_label',r.role_label,'receipt_origin',r.receipt_origin,'employer_reference',r.employer_reference,'received_at',r.received_at,'recorded_at',r.recorded_at)),
-    'evidence',jsonb_build_array(to_jsonb(e)), 'existing_events','[]'::jsonb)
+    'evidence',jsonb_build_array(jsonb_build_object(
+      'claim_id',e.claim_id,
+      'case_key',e.case_key,
+      'application_url',e.application_url,
+      'role_label',e.role_label,
+      'receipt_origin',e.receipt_origin,
+      'employer_reference',e.employer_reference,
+      'employer_reference_line',e.employer_reference_line,
+      'attempt_started_at',e.attempt_started_at,
+      'received_at',e.received_at,
+      'portal_response_url',e.portal_response_url,
+      'portal_response_method',e.portal_response_method,
+      'portal_page_url',e.portal_page_url,
+      'portal_page_origin',e.portal_page_origin,
+      'portal_http_status',e.portal_http_status,
+      'outgoing_post_count',e.outgoing_post_count,
+      'receipt_marker',e.receipt_marker,
+      'confirmation_text',e.confirmation_text,
+      'receipt_evidence_sha256',e.receipt_evidence_sha256,
+      'payload_sha256',e.payload_sha256,
+      'recorded_at',e.recorded_at
+    )), 'existing_events','[]'::jsonb)
   INTO bundle
   FROM sjm_ops.application_submission_claims_v1 c
   JOIN sjm_ops.official_application_receipts_v1 r ON r.case_key=c.case_key AND r.application_url=c.application_url
