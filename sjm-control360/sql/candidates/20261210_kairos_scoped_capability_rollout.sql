@@ -168,26 +168,28 @@ BEGIN
       RAISE EXCEPTION 'Stopped: partial capability-table installation detected';
     END IF;
 
-    IF v_existing_tables=3 AND EXISTS (
-      SELECT 1 FROM pg_catalog.pg_class c
-      WHERE c.oid IN (
-        'sjm_ops.kairos_principal_capabilities_v1'::regclass,
-        'sjm_ops.kairos_access_audit_v1'::regclass,
-        'sjm_ops.kairos_queue_requests_v1'::regclass
-      )
-      AND (
-        c.relowner<>'postgres'::pg_catalog.regrole
-        OR NOT c.relrowsecurity
-        OR EXISTS(SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)
-        OR EXISTS(
-          SELECT 1
-          FROM pg_catalog.aclexplode(
-            COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))
-          ) a WHERE a.grantee<>c.relowner
+    IF v_existing_tables=3 THEN
+      IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        WHERE c.oid IN (
+          'sjm_ops.kairos_principal_capabilities_v1'::regclass,
+          'sjm_ops.kairos_access_audit_v1'::regclass,
+          'sjm_ops.kairos_queue_requests_v1'::regclass
         )
-      )
-    ) THEN
-      RAISE EXCEPTION 'Stopped: retained capability tables owner/RLS/policy/ACL drifted';
+        AND (
+          c.relowner<>'postgres'::pg_catalog.regrole
+          OR NOT c.relrowsecurity
+          OR EXISTS(SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)
+          OR EXISTS(
+            SELECT 1
+            FROM pg_catalog.aclexplode(
+              COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))
+            ) a WHERE a.grantee<>c.relowner
+          )
+        )
+      ) THEN
+        RAISE EXCEPTION 'Stopped: retained capability tables owner/RLS/policy/ACL drifted';
+      END IF;
     END IF;
 END;
 $preflight$;
@@ -494,7 +496,7 @@ BEGIN
        OR NOT sjm_ops.kairos_authorize_v1('workqueue.submit',p_radar) THEN
       RAISE EXCEPTION 'No puede solicitar trabajo para este radar' USING ERRCODE='42501';
     END IF;
-    IF p_task NOT IN ('buscar','depurar','reparar','seguimiento','pendientes') THEN
+    IF p_task IS NULL OR p_task NOT IN ('buscar','depurar','reparar','seguimiento','pendientes') THEN
       RAISE EXCEPTION 'Tipo de tarea no admitido' USING ERRCODE='22023';
     END IF;
 
@@ -523,7 +525,7 @@ BEGIN
     IF NOT sjm_ops.kairos_authorize_v1('workqueue.review',NULL) THEN
       RAISE EXCEPTION 'Revisión reservada al propietario' USING ERRCODE='42501';
     END IF;
-    IF p_decision NOT IN ('approve','reject') THEN
+    IF p_decision IS NULL OR p_decision NOT IN ('approve','reject') THEN
       RAISE EXCEPTION 'Decisión no válida' USING ERRCODE='22023';
     END IF;
 
@@ -580,9 +582,11 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'La cuenta destino no está confirmada o no está habilitada' USING ERRCODE='22023';
     END IF;
-    IF p_action NOT IN ('grant','revoke') THEN
+    IF p_action IS NULL OR p_action NOT IN ('grant','revoke') THEN
       RAISE EXCEPTION 'Acción no válida' USING ERRCODE='22023';
     END IF;
+
+    IF p_profile IS NULL THEN RAISE EXCEPTION 'Perfil no delegable' USING ERRCODE='22023'; END IF;
 
     IF p_profile='alerts_viewer' THEN
       IF p_radar IS NOT NULL THEN RAISE EXCEPTION 'alerts_viewer no lleva radar' USING ERRCODE='22023'; END IF;
@@ -680,9 +684,10 @@ global_caps(capability) AS (
     ('control.resume'),('control.decide'),('owner.panel.read'),('access.manage')
 ),
 owner_grants AS (
-  SELECT id,capability FROM owner_user CROSS JOIN global_caps
+  SELECT o.id,g.capability,0::smallint AS radar_scope
+  FROM owner_user o CROSS JOIN global_caps g
   UNION ALL
-  SELECT o.id,c.capability
+  SELECT o.id,c.capability,r.radar::smallint
   FROM owner_user o
   CROSS JOIN pg_catalog.generate_series(1,18) AS r(radar)
   CROSS JOIN (VALUES ('radars.read'),('workqueue.read'),('workqueue.submit')) c(capability)
@@ -690,16 +695,8 @@ owner_grants AS (
 INSERT INTO sjm_ops.kairos_principal_capabilities_v1(
   user_id,capability,radar_scope,granted_by,granted_at,expires_at,revoked_at
 )
-SELECT g.id,g.capability,
-       CASE WHEN g.capability IN ('radars.read','workqueue.read','workqueue.submit')
-            THEN r.radar::smallint ELSE 0::smallint END,
-       g.id,pg_catalog.now(),NULL,NULL
+SELECT g.id,g.capability,g.radar_scope,g.id,pg_catalog.now(),NULL,NULL
 FROM owner_grants g
-LEFT JOIN LATERAL (
-  SELECT 0::integer AS radar WHERE g.capability NOT IN ('radars.read','workqueue.read','workqueue.submit')
-  UNION ALL
-  SELECT generate_series(1,18) WHERE g.capability IN ('radars.read','workqueue.read','workqueue.submit')
-) r ON true
 ON CONFLICT(user_id,capability,radar_scope) DO NOTHING;
 
 COMMENT ON FUNCTION public.sjm_kairos_ui_alert_v2(text) IS
