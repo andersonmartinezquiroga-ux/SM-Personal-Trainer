@@ -25,7 +25,7 @@ const path=require('node:path');
     try{Object.defineProperty(window,'speechSynthesis',{configurable:true,value:synth})}catch{}
   });
   const page=await context.newPage();
-  const report={viewport:'390x844 mobile',visual:[],voice:[],files:[],installation:[],externalHosts:[],passed:false};
+  const report={viewport:'390x844 mobile',visual:[],voice:[],files:[],installation:[],externalHosts:[],pageErrors:[],passed:false};
   let dialogDecision='dismiss';
   page.on('dialog',async dialog=>{
     if(dialogDecision==='accept')await dialog.accept();else await dialog.dismiss();
@@ -34,8 +34,9 @@ const path=require('node:path');
     const url=new URL(request.url());
     if(url.hostname!=='127.0.0.1'&&url.hostname!=='localhost')report.externalHosts.push(url.hostname);
   });
-  page.on('pageerror',error=>report.pageErrors??=[]).on?.('unused',()=>{});
+  page.on('pageerror',error=>report.pageErrors.push(String(error.message).slice(0,200)));
   try{
+    await fs.mkdir('artifacts',{recursive:true});
     await page.goto('http://127.0.0.1:8091/supercerebro360/chat.html',{waitUntil:'networkidle'});
     assert.match(await page.title(),/SJM 360/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
@@ -122,6 +123,7 @@ const path=require('node:path');
     report.visual.push('device-check page opens without requesting microphone or playing audio');
     report.externalHosts=[...new Set(report.externalHosts)];
     assert.equal(report.externalHosts.length,0);
+    assert.deepEqual(report.pageErrors,[]);
     report.passed=true;
   }catch(error){
     report.error=String(error?.stack||error).slice(0,1800);
