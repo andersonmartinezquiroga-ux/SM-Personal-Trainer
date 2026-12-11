@@ -488,6 +488,29 @@ END $function$ $function_ddl$;
       RAISE SQLSTATE 'ZX004';
     EXCEPTION WHEN SQLSTATE 'ZX004' THEN NULL;
     END;
+    -- A successful browser inspection cannot compensate for an API timeout or missing returned URL.
+    BEGIN
+      UPDATE sjm_ops.browser_jobs
+      SET response_summary=jsonb_set(
+        coalesce(response_summary,'{}'::jsonb),
+        '{full_form_readiness}',
+        jsonb_build_object('metadata_complete',true,'full_form_verified',true,
+                           'missing_required_count',0,'unidentified_required_count',0),
+        true
+      )
+      WHERE id=v_browser_job_id;
+      UPDATE sjm_ops.radar_mundial_api_form_evidence_v1
+      SET state='timeout',http_status=NULL,observed_at=NULL,returned_url=NULL,
+          evidence_digest=NULL,question_count=NULL,required_count=NULL,public_schema=NULL
+      WHERE case_key=v_case AND official_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case);
+      SELECT gate_status INTO v_gate FROM sjm_ops.radar_mundial_source_preflight_v1 WHERE case_key=v_case;
+      IF v_gate IS DISTINCT FROM 'API_FORM_SCHEMA_MISSING_OR_STALE' THEN RAISE EXCEPTION 'api_timeout_not_blocked: %',v_gate; END IF;
+      IF EXISTS (SELECT 1 FROM sjm_ops.radar_mundial_preparation_packet_v1 WHERE case_key=v_case) THEN RAISE EXCEPTION 'api_timeout_entered_preparation'; END IF;
+      SELECT dispatch,authorizes_submission INTO v_dispatch,v_authorizes FROM sjm_ops.radar_mundial_eligibility_dispatch_v1 WHERE case_key=v_case;
+      IF v_dispatch IS DISTINCT FROM 'VERIFY_PUBLIC_FORM_REQUIREMENTS' OR v_authorizes IS DISTINCT FROM false THEN RAISE EXCEPTION 'api_timeout_dispatch_wrong: %, %',v_dispatch,v_authorizes; END IF;
+      RAISE SQLSTATE 'ZX007';
+    EXCEPTION WHEN SQLSTATE 'ZX007' THEN NULL;
+    END;
     IF v_stage IS DISTINCT FROM 'needs_eligibility' OR v_form_for_preparation IS DISTINCT FROM false OR v_case_approval IS DISTINCT FROM false THEN RAISE EXCEPTION 'stage_or_approval_changed'; END IF;
     IF EXISTS (SELECT 1 FROM sjm_ops.official_application_receipts_v1 r WHERE r.case_key=v_case OR r.application_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case))
        OR EXISTS (SELECT 1 FROM sjm_ops.application_submission_claims_v1 r WHERE r.case_key=v_case OR r.application_url=(SELECT source_url FROM sjm_ops.cases WHERE case_key=v_case)) THEN RAISE EXCEPTION 'receipt_or_claim_exists'; END IF;
