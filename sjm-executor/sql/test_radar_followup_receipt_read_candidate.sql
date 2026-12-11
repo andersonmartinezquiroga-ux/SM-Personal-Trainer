@@ -5,7 +5,7 @@ CREATE TABLE vault.decrypted_secrets (name text, decrypted_secret text);
 INSERT INTO vault.decrypted_secrets VALUES ('sjm_radar_followup_read_token_v1',repeat('t',32));
 CREATE TABLE sjm_ops.application_submission_claims_v1 (claim_id uuid PRIMARY KEY,case_key text,application_url text,state text,claimed_at timestamptz);
 CREATE TABLE sjm_ops.official_application_receipts_v1 (case_key text,application_url text,role_label text,receipt_origin text,employer_reference text,received_at timestamptz,recorded_at timestamptz);
-CREATE TABLE sjm_ops.official_application_receipt_evidence_v1 (claim_id uuid PRIMARY KEY,case_key text,application_url text,role_label text,receipt_origin text,employer_reference text,attempt_started_at timestamptz,received_at timestamptz,recorded_at timestamptz);
+CREATE TABLE sjm_ops.official_application_receipt_evidence_v1 (claim_id uuid PRIMARY KEY,case_key text,application_url text,role_label text,receipt_origin text,employer_reference text,attempt_started_at timestamptz,received_at timestamptz,recorded_at timestamptz,employer_reference_line text,portal_response_url text,portal_response_method text,portal_page_url text,portal_page_origin text,portal_http_status int,outgoing_post_count int,receipt_marker text,confirmation_text text,receipt_evidence_sha256 text,payload_sha256 text,private_sentinel text DEFAULT 'NEVER_RETURN');
 CREATE TABLE sjm_ops.c360_radar_email_events_v1 (gmail_message_id text);
 INSERT INTO sjm_ops.application_submission_claims_v1 VALUES
 ('00000000-0000-4000-8000-000000000888','radar:commercial:ingresos-ypai-motion-performer-co-20261124','https://freelancer.ypai.ai/jobs/openings/motion-performer-co','receipt_verified',now()-interval '5 min'),
@@ -13,7 +13,7 @@ INSERT INTO sjm_ops.application_submission_claims_v1 VALUES
 INSERT INTO sjm_ops.official_application_receipts_v1
 SELECT case_key,application_url,'Synthetic role','site_confirmation',claim_id::text,now()-interval '2 min',now()-interval '1 min'
 FROM sjm_ops.application_submission_claims_v1;
-INSERT INTO sjm_ops.official_application_receipt_evidence_v1
+INSERT INTO sjm_ops.official_application_receipt_evidence_v1(claim_id,case_key,application_url,role_label,receipt_origin,employer_reference,attempt_started_at,received_at,recorded_at)
 SELECT c.claim_id,r.case_key,r.application_url,r.role_label,r.receipt_origin,r.employer_reference,now()-interval '3 min',r.received_at,r.recorded_at
 FROM sjm_ops.application_submission_claims_v1 c JOIN sjm_ops.official_application_receipts_v1 r USING(case_key,application_url);
 INSERT INTO sjm_ops.c360_radar_email_events_v1 VALUES ('aaaaaaaaaaaaaaaa');
@@ -27,6 +27,8 @@ BEGIN
  IF x->>'ok' IS DISTINCT FROM 'true' OR x->>'checked_message_id' IS DISTINCT FROM 'b0123456789abcde'
  OR x->>'contract' IS DISTINCT FROM 'sjm.rev240.exact-receipt-read/1'
  OR x#>>'{receipts,0,employer_reference}' IS DISTINCT FROM a.claim_id::text THEN RAISE EXCEPTION 'positive failed: %',x; END IF;
+ IF (x#>'{evidence,0}') ? 'private_sentinel' THEN RAISE EXCEPTION 'unexpected private field'; END IF;
+ IF (SELECT count(*) FROM jsonb_object_keys(x#>'{evidence,0}'))<>20 THEN RAISE EXCEPTION 'unexpected evidence shape'; END IF;
  x:=public.sjm_radar_followup_receipt_read_v1(token,b.claim_id,a.case_key,a.application_url,'b0123456789abcde');
  IF x->>'reason' IS DISTINCT FROM 'exact_verified_receipt_missing' THEN RAISE EXCEPTION 'cross claim failed: %',x; END IF;
  x:=public.sjm_radar_followup_receipt_read_v1(token,b.claim_id,b.case_key,b.application_url,'b0123456789abcde');
@@ -42,4 +44,4 @@ BEGIN
 END
 $test$;
 ROLLBACK;
-SELECT 'isolated exact reader: 7 assertions passed' AS proof;
+SELECT 'isolated exact reader: 9 assertions passed' AS proof;
