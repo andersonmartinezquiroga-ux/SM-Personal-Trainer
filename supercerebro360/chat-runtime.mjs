@@ -1,6 +1,7 @@
 import {createSession} from './chat-session.mjs';
 import {routeMessages} from './chat-role-context.mjs';
 import {MAX_BACKUP_BYTES,MAX_USER_MESSAGE_CHARS} from './chat-backup.mjs';
+import {LOCAL_HISTORY_KEY,supportsLocalHistory,saveLocalHistory,restoreLocalHistory} from './chat-sealed-history.mjs';
 export const MAX_ATTACHMENT_BYTES=12000;
 export const MAX_ATTACHMENT_CHARS=8000;
 const ALLOWED_FILE_TYPES=new Set(['txt','md','csv','json','log']);
@@ -13,6 +14,13 @@ function backupStatus(s){$('backup-status').textContent=s}
 function fileStatus(s){$('file-status').textContent=s}
 function controls(){
   const locked=loading||restoring||readingAttachment||session.busy;
+  const secure=supportsLocalHistory(win);
+  let snapshot=false;
+  if(secure)try{snapshot=!!win.localStorage.getItem(LOCAL_HISTORY_KEY)}catch{}
+  $('local-save').disabled=locked||!secure||!session.history.length;
+  $('local-restore').disabled=locked||!snapshot;
+  $('local-delete').disabled=locked||!snapshot;
+  $('local-phrase').disabled=locked||!secure;
   $('export-chat').disabled=locked||!session.history.length;
   $('import-chat').disabled=locked;
   $('load').disabled=locked||session.ready;
@@ -155,6 +163,33 @@ $('chat-file').addEventListener('change',async()=>{
   }catch(e){backupStatus('No se restauró el archivo: '+String(e?.message||e).slice(0,160))}
   finally{restoring=false;controls()}
 });
+async function localAction(operation){
+  if(loading||restoring||readingAttachment||session.busy||!supportsLocalHistory(win))return;
+  const phraseControl=$('local-phrase'), notice=$('local-history-status');
+  const phrase=phraseControl.value;phraseControl.value='';
+  if(operation==='save'&& !session.history.length)return;
+  const label={save:'¿Guardar o reemplazar la única copia cifrada? Puede contener texto de archivos adjuntos enviados.',
+    restore:'¿Abrir tu copia cifrada? Reemplaza el historial de esta pestaña; no genera respuestas.',
+    delete:'¿Eliminar la copia cifrada del navegador? Los respaldos descargados no cambian.'}[operation];
+  if(!win.confirm(label))return;
+  restoring=true;controls();
+  try{
+    if(operation==='save'){
+      await saveLocalHistory(win,session.exportHistory(),phrase);
+      notice.textContent='Copia cifrada guardada en este navegador. No se sincroniza.';
+    }else if(operation==='restore'){
+      session.restoreHistory(await restoreLocalHistory(win,phrase));activeRoles=[];show();
+      notice.textContent='Copia abierta en esta pestaña. No se generó ninguna respuesta.';
+    }else{
+      win.localStorage.removeItem(LOCAL_HISTORY_KEY);
+      notice.textContent='Copia del navegador eliminada. La conversación abierta no cambió.';
+    }
+  }catch(e){notice.textContent='No se completó la operación: '+String(e?.message||e).slice(0,160)}
+  finally{restoring=false;controls()}
+}
+$('local-save').addEventListener('click',()=>localAction('save'));
+$('local-restore').addEventListener('click',()=>localAction('restore'));
+$('local-delete').addEventListener('click',()=>localAction('delete'));
 controls();
 }
 if(typeof window!=='undefined'&&typeof document!=='undefined')bindChat(window,document);

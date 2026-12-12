@@ -1,0 +1,71 @@
+name: SC360 WORK 055 - lab integration acceptance
+on:
+  push:
+    branches: [lab/sc360-closure-combined-20261212]
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Inventory, device and mobile regressions
+        working-directory: supercerebro360
+        run: |
+          set -euo pipefail
+          python3 work/validate_component_inventory_050.py
+          python3 -m unittest -q test_kairos_receipt_lab test_kairos_receipt_loopback
+          node --test test-chat-runtime.mjs test-chat-backup.mjs test-chat-session.mjs test-chat-role-context.mjs test-local-bridge.mjs test-mobile-voice.mjs test-mobile-install.mjs test-device-check.mjs
+      - name: WORK, document, release safety, and private memory regressions
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. python3 -m unittest -q test_work01 test_work_tools test_missions test_mission_planner test_mission_service test_work_panel test_continuity test_panel_integration test_local_planner test_model_planner test_bound_inputs test_specialists test_ai_mission_panel test_mission_panel test_acceptance test_acceptance_multirole test_work01_360_acceptance test_mission_atomic_recovery test_document_tool test_private_chat_memory test_local_chat test_ia360_local_page
+          node --test test-ia360-local-page.mjs
+  real-qwen:
+    needs: provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install official runtime in ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          sha256sum "$RUNNER_TEMP/ollama.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
+      - name: Real model, four stages, no external tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          server_pid=$!
+          trap 'tail -n 50 "$RUNNER_TEMP/ollama.log" || true; kill "$server_pid" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags
+          timeout 300 ollama pull qwen3:4b
+          ollama --version
+          curl -fsS http://127.0.0.1:11434/api/tags
+          cd supercerebro360/work
+          export PYTHONPATH="$PWD/.."
+          python3 acceptance_multirole.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-acceptance" --autorizar-prueba
+          python3 acceptance_real_local_chat_055.py

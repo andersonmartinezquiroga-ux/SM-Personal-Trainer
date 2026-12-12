@@ -63,6 +63,11 @@ class Missions:
             db.execute('CREATE TABLE IF NOT EXISTS mission_step_roles (mission_id TEXT NOT NULL, stage_index INTEGER NOT NULL, role TEXT NOT NULL, PRIMARY KEY(mission_id,stage_index))')
             db.execute('CREATE TABLE IF NOT EXISTS mission_events (event_id TEXT PRIMARY KEY, mission_id TEXT, proposal_id TEXT, event TEXT NOT NULL, stage_index INTEGER, details TEXT NOT NULL, created REAL NOT NULL)')
     def record_event(self, event, *, mission_id=None, proposal_id=None, stage_index=None, details=None):
+        with self.worker.tx() as db:
+            return self._record_event(db, event, mission_id=mission_id, proposal_id=proposal_id,
+                                      stage_index=stage_index, details=details)
+
+    def _record_event(self, db, event, *, mission_id=None, proposal_id=None, stage_index=None, details=None):
         if not isinstance(event,str) or not re.fullmatch(r'[a-z_]{3,48}',event):
             raise ValueError('invalid mission event')
         details = {} if details is None else details
@@ -70,9 +75,8 @@ class Missions:
         identity = {'event':event,'mission_id':mission_id,'proposal_id':proposal_id,
                     'stage_index':stage_index,'details':details}
         event_id = hashlib.sha256(canonical(identity).encode()).hexdigest()
-        with self.worker.tx() as db:
-            db.execute('INSERT OR IGNORE INTO mission_events(event_id,mission_id,proposal_id,event,stage_index,details,created) VALUES (?,?,?,?,?,?,?)',
-                       (event_id,mission_id,proposal_id,event,stage_index,encoded,time.time()))
+        db.execute('INSERT OR IGNORE INTO mission_events(event_id,mission_id,proposal_id,event,stage_index,details,created) VALUES (?,?,?,?,?,?,?)',
+                   (event_id,mission_id,proposal_id,event,stage_index,encoded,time.time()))
         return event_id
     def events(self, mission_id):
         with self.worker.tx() as db:
@@ -95,8 +99,8 @@ class Missions:
             db.execute('INSERT OR IGNORE INTO missions(id,steps,status,updated) VALUES (?,?,?,?)',(mission,payload,'active',time.time()))
             db.executemany('INSERT OR IGNORE INTO mission_step_roles(mission_id,stage_index,role) VALUES (?,?,?)',
                            [(mission,index,role) for index,role in enumerate(roles)])
-        self.record_event('mission_created',mission_id=mission,proposal_id=proposal_id,
-                          details={'stage_count':len(steps),'roles':roles})
+            self._record_event(db,'mission_created',mission_id=mission,proposal_id=proposal_id,
+                               details={'stage_count':len(steps),'roles':roles})
         return mission
     def status(self, mission):
         with self.worker.tx() as db:
@@ -125,7 +129,10 @@ class Missions:
         if state is None: raise ValueError('unknown mission')
         if state['status'] != 'active': return state
         cursor = state['verified_steps']
-        # Recheck every preceding artifact before releasing the next step.
+        # Read and verify artifacts before acquiring the write transaction.
+        # A competing scheduler may advance in the meantime; the transaction
+        # checks the exact active cursor before committing state and its audit.
+        audit = []
         for index,entry in enumerate(state['steps'][:cursor+1]):
             job = entry['job_id']
             execution = entry['execution']
@@ -133,47 +140,48 @@ class Missions:
                 try: verified = read_verified(self.worker,job)
                 except (OSError,ValueError,TypeError): verified = None
                 if verified is None:
-                    self._update(mission,cursor,'blocked')
-                    self.record_event('mission_blocked',mission_id=mission,stage_index=index,
-                                      details={'job_id':job,'reason':'artifact_hash_or_path_invalid'})
+                    audit.append(('mission_blocked',index,{'job_id':job,'reason':'artifact_hash_or_path_invalid'}))
+                    self._transition(mission,cursor,'blocked',audit)
                     return self.status(mission)
                 name,raw = verified
                 digest = hashlib.sha256(raw).hexdigest()
-                self.record_event('step_verified',mission_id=mission,stage_index=index,
-                                  details={'job_id':job,'sha256':digest,'role':entry['role'],
-                                           'attempts':execution['attempts'],'name':name})
+                audit.append(('step_verified',index,{'job_id':job,'sha256':digest,'role':entry['role'],
+                                                     'attempts':execution['attempts'],'name':name}))
                 if execution['attempts'] > 1:
-                    self.record_event('step_recovered',mission_id=mission,stage_index=index,
-                                      details={'job_id':job,'attempts':execution['attempts']})
+                    audit.append(('step_recovered',index,{'job_id':job,'attempts':execution['attempts']}))
                 continue
             if index < cursor or (execution and execution['status'] in ('failed','cancelled')):
-                self._update(mission,cursor,'blocked')
-                self.record_event('mission_blocked',mission_id=mission,stage_index=index,
-                                  details={'job_id':job,'reason':'prior_stage_not_verified'})
+                audit.append(('mission_blocked',index,{'job_id':job,'reason':'prior_stage_not_verified'}))
+                self._transition(mission,cursor,'blocked',audit)
                 return self.status(mission)
-            # Only enqueue the current step. Existing shared jobs are reused.
-            queued = False
-            with self.worker.tx() as db:
-                row = db.execute('SELECT steps,cursor,status FROM missions WHERE id=?',(mission,)).fetchone()
-                if row and row[1] == cursor and row[2] == 'active':
-                    spec = json.loads(row[0])[cursor]
-                    db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',
-                               (job,canonical(spec),'queued',0,entry['role'],time.time()))
-                    queued = True
-            if queued:
-                self.record_event('step_queued',mission_id=mission,stage_index=index,
-                                  details={'job_id':job,'role':entry['role']})
+            # Only release the current step. Reuse shared jobs by identity.
+            audit.append(('step_queued',index,{'job_id':job,'role':entry['role']}))
+            self._transition(mission,cursor,'active',audit,queue=(job,entry['role']))
             return self.status(mission)
         complete = cursor+1 == state['total_steps']
-        self._update(mission,cursor,'complete' if complete else 'active',increment=True)
         if complete:
-            self.record_event('mission_completed',mission_id=mission,
-                              details={'verified_steps':state['total_steps']})
+            audit.append(('mission_completed',None,{'verified_steps':state['total_steps']}))
+        self._transition(mission,cursor,'complete' if complete else 'active',audit,increment=True)
         return self.status(mission)
-    def _update(self, mission, cursor, status, increment=False):
+
+    def _transition(self, mission, cursor, status, audit, *, increment=False, queue=None):
+        """Apply a mission transition and all of its evidence in one SQLite commit."""
         with self.worker.tx() as db:
-            db.execute("UPDATE missions SET cursor=?,status=?,updated=? WHERE id=? AND cursor=? AND status='active'",
-                       (cursor+int(increment),status,time.time(),mission,cursor))
+            row = db.execute('SELECT steps,cursor,status FROM missions WHERE id=?',(mission,)).fetchone()
+            if not row or row[1] != cursor or row[2] != 'active':
+                return False
+            if queue is not None:
+                job,role = queue
+                spec = json.loads(row[0])[cursor]
+                db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',
+                           (job,canonical(spec),'queued',0,role,time.time()))
+            else:
+                db.execute("UPDATE missions SET cursor=?,status=?,updated=? WHERE id=? AND cursor=? AND status='active'",
+                           (cursor+int(increment),status,time.time(),mission,cursor))
+            for event,index,details in audit:
+                self._record_event(db,event,mission_id=mission,stage_index=index,details=details)
+        return True
+
     def record_delivery(self, job, name, digest):
         if not isinstance(job,str) or not re.fullmatch(r'[0-9a-f]{64}',job):
             raise ValueError('invalid job id')

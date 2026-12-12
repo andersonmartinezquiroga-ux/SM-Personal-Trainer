@@ -11,6 +11,7 @@ from contextlib import closing, contextmanager, ExitStack
 from html.parser import HTMLParser
 from pathlib import Path
 from work_tools import build_calculator, OPERATIONS
+from document_tool import build_document, validate_document
 from research import build_report, validate as validate_research
 from execution_lock import execution_lock, Busy
 from data_report import build_report as build_data_report, parse as parse_csv
@@ -60,13 +61,22 @@ class Worker:
     def submit_diagnostic(self, check_id):
         validate_id(check_id)
         return self.enqueue(json.dumps({"tool":"workspace_diagnostic","check_id":check_id},sort_keys=True),0,role='06')
-    def enqueue(self, payload, priority, role='01'):
+    def submit_document(self, title, body):
+        title, body = validate_document(title, body)
+        payload = json.dumps({'tool': 'text_document', 'title': title, 'body': body},
+                             sort_keys=True, ensure_ascii=False)
+        return self.enqueue(payload, 0, role='06', audit_created='document_enqueue')
+    def enqueue(self, payload, priority, role='01', *, audit_created=None):
         if not isinstance(role,str) or not (role == 'other' or (len(role)==2 and role.isdigit())):
             raise ValueError('invalid worker role')
         identity=payload if role == '01' else role+'|'+payload
         job=hashlib.sha256(identity.encode()).hexdigest()
         with self.tx() as db:
-            db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',(job,payload,'queued',priority,role,time.time()))
+            now = time.time()
+            created = db.execute('INSERT OR IGNORE INTO jobs(id,payload,status,priority,role,updated) VALUES (?,?,?,?,?,?)',(job,payload,'queued',priority,role,now)).rowcount
+            if created and audit_created == 'document_enqueue':
+                db.execute('CREATE TABLE IF NOT EXISTS job_control_audit (seq INTEGER PRIMARY KEY, job_id TEXT NOT NULL, action TEXT NOT NULL, before_state TEXT NOT NULL, after_state TEXT NOT NULL, at REAL NOT NULL)')
+                db.execute('INSERT INTO job_control_audit(job_id,action,before_state,after_state,at) VALUES (?,?,?,?,?)', (job,audit_created,'absent','queued',now))
         return job
     def status(self, job):
         with self.tx() as db:
@@ -140,6 +150,14 @@ class Worker:
         job,payload,attempt=item
         try:
             if fail: raise RuntimeError('controlled failure')
+            if payload.get('tool') == 'text_document':
+                if set(payload) != {'tool', 'title', 'body'}:
+                    raise ValueError('invalid document payload')
+                evidence = build_document(self.root/'deliverables'/job/str(attempt),
+                                          payload['title'], payload['body'])
+                evidence['path'] = str(Path(evidence['path']).relative_to(self.root))
+                self.finish(job, attempt, 'complete', evidence)
+                return job
             if payload.get('tool') == 'workspace_diagnostic':
                 evidence=build_diagnostic(self,self.root/'deliverables'/job/str(attempt),payload['check_id'])
                 evidence['path']=str(Path(evidence['path']).relative_to(self.root))
