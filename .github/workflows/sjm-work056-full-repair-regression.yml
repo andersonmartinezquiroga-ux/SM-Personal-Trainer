@@ -1,0 +1,47 @@
+name: SC360 WORK 056 - full regression of accepted Qwen repair
+on:
+  push:
+    branches: [lab/sc360-closure-056-full-green-20261212]
+    paths:
+      - '.github/workflows/sjm-work056-full-repair-regression.yml'
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      EXPECTED_GREEN: d7878852d9ea5867a1fd38735dfa79f373286ff1
+      EXPECTED_COORD: b4c2721d56349d6f1c29a11cbd32a5b10384963b
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 7
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact parity with the real Qwen run and coordination base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_GREEN"
+          git diff --exit-code "$EXPECTED_GREEN" HEAD -- supercerebro360
+          git diff --check "$EXPECTED_COORD" HEAD
+          expected="$(printf '%s\n' supercerebro360/work/acceptance_role_matrix.py supercerebro360/work/mission_planner.py supercerebro360/work/test_specialists.py)"
+          test "$(git diff --name-only "$EXPECTED_COORD" HEAD -- supercerebro360)" = "$expected"
+          git diff --name-status "$EXPECTED_COORD" HEAD
+          echo "Source parity with accepted real Qwen run 49011763814; no duplicate model run."
+      - name: Inventory, Kairós, and mobile regressions
+        working-directory: supercerebro360
+        run: |
+          set -euo pipefail
+          python3 work/validate_component_inventory_050.py
+          python3 -m unittest -q test_kairos_receipt_lab test_kairos_receipt_loopback test_kairos_macro_response_fixture
+          node --test test-chat-runtime.mjs test-chat-backup.mjs test-chat-session.mjs test-chat-role-context.mjs test-local-bridge.mjs test-mobile-voice.mjs test-mobile-install.mjs test-device-check.mjs
+      - name: WORK, document tooling, IA360 and private memory regressions
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. python3 -m unittest -q test_work01 test_work_tools test_missions test_mission_planner test_mission_service test_work_panel test_continuity test_panel_integration test_local_planner test_model_planner test_bound_inputs test_specialists test_ai_mission_panel test_mission_panel test_acceptance test_acceptance_multirole test_work01_360_acceptance test_mission_atomic_recovery test_document_tool test_private_chat_memory test_local_chat test_ia360_local_page
+          node --test test-ia360-local-page.mjs
