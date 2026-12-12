@@ -133,12 +133,21 @@ footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:1
     </div>
     <input type="file" id="chat-file" accept=".json,application/json" hidden>
     <p id="backup-status" class="status" role="status" aria-live="polite">Respaldo manual local. No se guarda automáticamente.</p>
+    <h3>Copia cifrada en este navegador</h3>
+    <label for="local-phrase">Frase de cifrado (12 a 256 caracteres)</label>
+    <input id="local-phrase" type="password" minlength="12" maxlength="256" autocomplete="off" aria-describedby="local-history-status">
+    <div class="row">
+      <button class="secondary" type="button" id="local-save" disabled>Guardar copia cifrada</button>
+      <button class="secondary" type="button" id="local-restore" disabled>Abrir copia cifrada</button>
+      <button class="secondary" type="button" id="local-delete" disabled>Eliminar copia cifrada</button>
+    </div>
+    <p id="local-history-status" class="status" role="status" aria-live="polite">No se guarda nada automáticamente. Conserva la frase: la copia no se sincroniza y no se puede recuperar sin ella.</p>
     <p class="muted-note">El archivo JSON no está cifrado. Si adjuntas un archivo a un mensaje, su texto también quedará incluido en el historial y en el respaldo que decidas guardar.</p>
   </section>
 
   <p class="small">El dictado del navegador puede enviar audio a su proveedor después de tu confirmación. La lectura solo usa una voz española marcada como local; no se cambia a una voz de red. También puedes escribir con el teclado Android.</p>
   <p class="small"><a href="./device-check.html">Abrir diagnóstico voluntario del celular</a> · <a href="./lab.html">Evaluaciones del modelo</a>.</p>
-  <footer>Historial temporal de hasta tres intercambios; se pierde al recargar salvo que guardes y restaures manualmente el respaldo JSON. El motor y sus pesos se descargan desde proveedores externos únicamente después de tu autorización. No escribas información sensible. No hay comprobación física del dispositivo desde esta pantalla.</footer>
+  <footer>Historial temporal de hasta tres intercambios; se pierde al recargar salvo que guardes y abras una copia cifrada o un respaldo JSON. El motor y sus pesos se descargan desde proveedores externos únicamente después de tu autorización. No escribas información sensible. No hay comprobación física del dispositivo desde esta pantalla.</footer>
 </main>
 <script type="module" src="./chat-runtime.mjs"></script>
 <script type="module" src="./mobile-voice.mjs"></script>
