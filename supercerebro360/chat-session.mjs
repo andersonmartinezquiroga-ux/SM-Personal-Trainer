@@ -1,4 +1,4 @@
-import {encodeHistory,decodeHistory} from './chat-backup.mjs';
+import {encodeHistory,decodeHistory,MAX_USER_MESSAGE_CHARS} from './chat-backup.mjs';
 // Bounded ephemeral chat state. No storage, network, or automatic actions here.
 export function cleanAnswer(raw) {
   if(typeof raw!=='string')throw Error('Respuesta inválida');
@@ -19,7 +19,7 @@ export function createSession(){
     async ask(value){
       if(busy)throw Error('Generación en curso');
       if(!generator)throw Error('Primero carga el motor');
-      if(typeof value!=='string'||!value.trim()||value.length>1200)throw Error('Escribe entre 1 y 1200 caracteres');
+      if(typeof value!=='string'||!value.trim()||value.length>MAX_USER_MESSAGE_CHARS)throw Error('El mensaje supera el límite de 10000 caracteres');
       const text=value.trim();
       busy=true;
       try{

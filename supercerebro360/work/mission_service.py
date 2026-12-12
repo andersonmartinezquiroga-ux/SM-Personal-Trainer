@@ -2,6 +2,7 @@
 import argparse
 import time
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from execution_lock import execution_lock, Busy
 from missions import Missions
@@ -17,6 +18,8 @@ class Scheduler:
         self.missions = Missions(worker)
         self.batch = batch
         self.after = ''
+        self.worker_roles = ('01','02','04','06','other')
+        self.last_jobs = []
 
     def active(self):
         with self.worker.tx() as db:
@@ -33,10 +36,18 @@ class Scheduler:
         ids = self.active()
         for mid in ids:
             self.missions.advance(mid)
-        job = self.worker.run_once(recover_interrupted=True)
+        # Each bounded role owns a separate OS lock and claims only its own queue.
+        # SQLite BEGIN IMMEDIATE still serializes claims; execution can overlap safely.
+        with ThreadPoolExecutor(max_workers=len(self.worker_roles)) as pool:
+            results = list(pool.map(
+                lambda role: self.worker.run_once(recover_interrupted=True, role=role),
+                self.worker_roles
+            ))
+        self.last_jobs = [job for job in results if job is not None]
         for mid in ids:
             self.missions.advance(mid)
-        return job
+        # Keep the historical one-job return contract; last_jobs exposes the full batch.
+        return self.last_jobs[0] if self.last_jobs else None
 
 
 def main():

@@ -1,10 +1,11 @@
 // Explicit portable history: no network, credentials, or automatic storage.
 export const MAX_BACKUP_BYTES=160000;
+export const MAX_USER_MESSAGE_CHARS=10000;
 export function validateHistory(value){
   if(!Array.isArray(value)||value.length>6||value.length%2!==0)throw Error('Historial inválido');
   return value.map((m,i)=>{
     const role=i%2===0?'user':'assistant';
-    const limit=role==='user'?1200:5000;
+    const limit=role==='user'?MAX_USER_MESSAGE_CHARS:5000;
     if(!m||typeof m!=='object'||Object.keys(m).sort().join(',')!=='content,role'||
       m.role!==role||typeof m.content!=='string'||!m.content.trim()||m.content.length>limit||
       (role==='assistant'&&/<\/?think>/i.test(m.content)))throw Error('Mensaje inválido');

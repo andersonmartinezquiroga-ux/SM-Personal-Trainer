@@ -1,0 +1,41 @@
+name: SJM WORK 01 - autonomy acceptance
+on:
+  push:
+    branches:
+      - lab/sc360-work01-72h-acceptance-20261211
+    paths:
+      - supercerebro360/work/**
+      - .github/workflows/sjm-work01-360-acceptance.yml
+permissions:
+  contents: read
+jobs:
+  work01-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify Python sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          git diff --check 7221e17ef8273d1479ca3cafc0d3850b7a1e6f53...HEAD
+          python3 -m compileall -q supercerebro360/work
+      - name: Run WORK 01 real lifecycle and regression suite
+        working-directory: supercerebro360/work
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. python3 -m unittest -v \
+            test_work01 \
+            test_work_tools \
+            test_missions \
+            test_mission_planner \
+            test_mission_service \
+            test_work_panel \
+            test_continuity \
+            test_panel_integration \
+            test_work01_360_acceptance

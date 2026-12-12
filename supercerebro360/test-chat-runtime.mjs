@@ -13,7 +13,7 @@ function fixture({allow=true,failLoad=false,failGenerate=false}={}){
     remove(){}
     async fire(name){await this.events[name]?.({preventDefault(){}})}
   }
-  const ids=['export-chat','import-chat','chat-file','backup-status','load','send','clear','input','status','history','form'];
+  const ids=['export-chat','import-chat','chat-file','backup-status','load','send','clear','input','status','history','form','attach-file','remove-file','attachment-file','file-status'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const body=new Element();
   const doc={body,getElementById:id=>elements[id],createElement:()=>new Element()};
@@ -59,4 +59,35 @@ test('generation failure keeps history and typed input',async()=>{
 test('clear refreshes controls without deleting saved copies',async()=>{
   const f=fixture();await f.restore(encodeHistory(history));await f.e['export-chat'].fire('click');await f.e.clear.fire('click');
   assert.equal(f.e.history.children.length,0);assert.equal(f.e['export-chat'].disabled,true);assert.equal(f.calls.blobs.length,1);assert.match(f.e['backup-status'].textContent,/archivos guardados no se eliminan/);
+});
+test('local text attachment is read only after confirmation and included only on send',async()=>{
+  const f=fixture();
+  f.e['attachment-file'].files=[{name:'plan.md',size:24,text:async()=>'Rutina de movilidad de hombros.'}];
+  await f.e['attachment-file'].fire('change');
+  assert.match(f.e['file-status'].textContent,/Archivo preparado localmente/);
+  assert.equal(f.calls.load,0);
+  await f.e.load.fire('click');
+  await f.ask('Resume el archivo');
+  const user=f.seen[0].messages.filter(m=>m.role==='user').at(-1).content;
+  assert.match(user,/Resume el archivo/);
+  assert.match(user,/Archivo adjunto: plan.md/);
+  assert.match(user,/Rutina de movilidad de hombros/);
+  assert.equal(f.e['remove-file'].disabled,true);
+  assert.match(f.e['file-status'].textContent,/Ningún archivo seleccionado/);
+});
+test('local attachment rejects oversized and unsupported files',async()=>{
+  const f=fixture();
+  f.e['attachment-file'].files=[{name:'grande.txt',size:12001,text:async()=>'x'}];
+  await f.e['attachment-file'].fire('change');
+  assert.match(f.e['file-status'].textContent,/12 KB/);
+  f.e['attachment-file'].files=[{name:'datos.pdf',size:20,text:async()=>'x'}];
+  await f.e['attachment-file'].fire('change');
+  assert.match(f.e['file-status'].textContent,/TXT, MD, CSV o JSON/);
+});
+test('attachment decline does not read selected file',async()=>{
+  const f=fixture({allow:false});let read=0;
+  f.e['attachment-file'].files=[{name:'privado.txt',size:10,text:async()=>{read++;return 'secreto'}}];
+  await f.e['attachment-file'].fire('change');
+  assert.equal(read,0);
+  assert.match(f.e['file-status'].textContent,/cancelada/);
 });

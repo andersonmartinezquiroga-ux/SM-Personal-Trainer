@@ -1,0 +1,40 @@
+# WORK 052 — Candidato de integración de auxiliares 03, 05 y 09
+Corte 11-dic-2026 Colombia. Rama aislada lab/sjm-supercerebro-052-integracion. Base coordinada WORK 051 a4203e31e4bf2cd27d01f50536ee19261c4b0fdc; ancestro de las tres ramas WORK 049 7221e17ef8273d1479ca3cafc0d3850b7a1e6f53.
+- Auxiliar 03: catálogo de 24 fichas, 1 prototipo, 17 parciales, 6 no implementados, sin ciclos. No es cierre.
+- Auxiliar 05: fuente exacta acc594165d72e750aafb292906ff30ec4944509c. CI 48892894051, job 150363793646: 65 pruebas OK, 8.203s, cuatro etapas/entregables comprobados por SHA256, recuperación etapa 02 y cuatro roles concurrentes. El run anterior 48892770693 falló antes de pruebas por whitespace en relevo; el commit posterior corrige y amplía evidencia. El plan de aceptación fue manual: no acredita planificación por modelo real ni 24/7.
+- Auxiliar 09: fuente exacta 532d2b5b07a1ab5ac7175b0b996b168d1688b305; CI 48895761803, job 150373731168: 53/53, navegador Chromium emulado 390x844, PWA estática offline, adjuntos locales acotados, voz y prompt instalación simulados. Sin APK ni Motorola físico ni inferencia.
+- Se integran los 30 archivos cambiados por 05 y 09 sin alterar sus blobs; única colisión documental RELEVO-050.md: se conserva inventario 03 en su ruta original y el relevo 05 se copia como SC360-72H-20261211-05.md. Ninguna rama fuente se modifica.
+- Se añade CI de aceptación conjunta offline, sin descargar modelos ni usar API de IA; pendiente verificar resultado. No confundir coexistencia de código con integración funcional de todas las aplicaciones.
+- Auxiliar 08: contrato de recepción PING permanece en WORK 051. Sin conexión real con cerebro. No tocar macro o endpoints.
+- Pendientes: motor 4B privado/persistente, prueba integrada real de conversación y planificación, memoria y seguridad, IA 360/Kairós, validación Motorola. No se cambia producción, permisos, despliegues, colas, ni se activa Radar. Presupuesto 0 COP.
+## Manifiesto de archivos importados (blob SHA)
+- WORK01: .github/workflows/sjm-work01-360-acceptance.yml — e5b87dd198b355d1244dd58c02b57c8146938079
+- WORK01: supercerebro360/work/SC360-72H-20261211-05.md — 560f4588fe796824840c8b616d768bcf9dd2fe42
+- WORK01: supercerebro360/work/acceptance_lifecycle.py — 723780360c395f7e7e20e6b1734ad337b31c0e13
+- WORK01: supercerebro360/work/execution_lock.py — 010a6656415f039b10f27ca4753a0da1184a45b5
+- WORK01: supercerebro360/work/mission_panel.py — d6f36531fe4f0866999a4e2d86ae30d858a56e3c
+- WORK01: supercerebro360/work/mission_planner.py — 42167084d5731f78fd2624c7ae083cc379bdcfb8
+- WORK01: supercerebro360/work/mission_service.py — fb635004891f8e53a6a863f1ddd2f6ec212949ad
+- WORK01: supercerebro360/work/missions.py — 57fefaa072bbe3e734be69393c489bc2cab2ae63
+- WORK01: supercerebro360/work/test_mission_service.py — a86616fb2980df4d80aa21f26569d70ca15f0529
+- WORK01: supercerebro360/work/test_missions.py — 2776ab9123387073cb162ece857a1df7cba95e6f
+- WORK01: supercerebro360/work/test_work01_360_acceptance.py — b2d6a2d956942c5162bc0dd231757d3b8c8742b6
+- WORK01: supercerebro360/work/work01.py — 91628d6d3535968952c7ef32ce9fe542b8e5ff5e
+- WORK01: supercerebro360/work/work_panel.py — 6a12d29dd94be45d0f9f09ae478263f57ec2d22b
+- mobile: .github/workflows/sc360-72h-20261211-09-mobile.yml — 9560e6d5ed8b66013a60b12175e799ddf20991a4
+- mobile: supercerebro360/acceptance-mobile-ui.cjs — 375c1925e372b567283f835ecd2f3f70311903e1
+- mobile: supercerebro360/chat-backup.mjs — ff584721383dcf890f9499fe4ac493e8a797f439
+- mobile: supercerebro360/chat-runtime.mjs — b85b143e87002cd1dbdb50931e13b07e9140de83
+- mobile: supercerebro360/chat-session.mjs — 71e4d85e38f30bfd6a87e45cb4d7b84276989bff
+- mobile: supercerebro360/chat.html — 1893774b34e86f16059124a17ab572953d2be269
+- mobile: supercerebro360/device-check.html — f8c1dc1d9ca94fcaa5735ee8e184f67406d73dde
+- mobile: supercerebro360/manifest.webmanifest — c252d7309e1134c0f5e8b078b2ddc8f1deeb022e
+- mobile: supercerebro360/mobile-install.mjs — 9d18b4d057715a7e96641d3223ab5b9fd767b131
+- mobile: supercerebro360/mobile-voice.mjs — 379714c8656e2a6aa14e0c446a4768bede965eb1
+- mobile: supercerebro360/service-worker.js — f1292c5f2aaa25d9add162bbd37ba63ad1535f60
+- mobile: supercerebro360/test-chat-backup.mjs — 2036f44d6c7b358cc5cad9f2f8809d49f0541512
+- mobile: supercerebro360/test-chat-runtime.mjs — 0da0d714a7af6a4b667f8f4703730f976b5588ec
+- mobile: supercerebro360/test-chat-session.mjs — a1d36eeb750682ae7f6b1cb9cad9e3fcc3a59321
+- mobile: supercerebro360/test-mobile-install.mjs — dd9d67c805a8f4d3386b084d18b6dfa1708b5cd5
+- mobile: supercerebro360/test-mobile-voice.mjs — 1f1d9f3ee7c71e12a4e4a2f0862dd3dd3d5614e4
+- mobile: supercerebro360/work/SC360-72H-20261211-09.md — 1af301d3034ade5593e2c6bb7120e21986d1bbd9
