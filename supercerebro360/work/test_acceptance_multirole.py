@@ -45,6 +45,8 @@ class MultiRoleAcceptanceTests(unittest.TestCase):
             report=acceptance(MODEL,folder,send=qwen)
             self.assertTrue(report['passed'],report)
             self.assertTrue(report['approved'])
+            self.assertEqual(report['mode'],'controlled_multirole_acceptance')
+            self.assertEqual(report['transport'],'injected_test_transport')
             self.assertEqual(report['roles'],['01','02','04','06'])
             self.assertEqual(report['verified_steps'],4)
             self.assertEqual({x['name'] for x in report['artifacts']},
@@ -91,6 +93,7 @@ class MultiRoleAcceptanceTests(unittest.TestCase):
             self.assertFalse(report['passed'])
             self.assertFalse(report['approved'])
             self.assertEqual(report['reason'],'runtime_unavailable')
+            self.assertEqual(report['mode'],'controlled_multirole_acceptance')
             worker=Worker(Path(folder)/report['lab'])
             with worker.tx() as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM jobs').fetchone()[0],0)

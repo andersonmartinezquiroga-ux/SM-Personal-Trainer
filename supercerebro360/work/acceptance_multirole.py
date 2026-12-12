@@ -49,8 +49,8 @@ def acceptance(model, root, *, send=request):
     ]
     report = {
         'model':model,
-        'transport':'local_ollama_loopback',
-        'mode':'real_local_multirole_acceptance',
+        'transport':'local_ollama_loopback' if send is request else 'injected_test_transport',
+        'mode':'real_local_multirole_acceptance' if send is request else 'controlled_multirole_acceptance',
         'challenge':nonce,
         'lab':folder.name,
         'proposal_id':proposal.get('id'),

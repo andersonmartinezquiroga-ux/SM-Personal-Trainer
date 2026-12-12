@@ -1,0 +1,62 @@
+name: SC360 WORK 054 - real Qwen multirole acceptance
+on:
+  push:
+    branches: [lab/sjm-supercerebro-054-qwen-real]
+    paths:
+      - '.github/workflows/sjm-work054-qwen.yml'
+      - 'supercerebro360/work/acceptance_multirole.py'
+      - 'supercerebro360/work/test_acceptance_multirole.py'
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Controlled acceptance and evidence labels
+        working-directory: supercerebro360/work
+        run: |
+          PYTHONPATH=.. python3 -m unittest -v test_acceptance_multirole test_bound_inputs test_mission_panel
+  real-qwen:
+    needs: provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install official runtime in ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          sha256sum "$RUNNER_TEMP/ollama.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
+      - name: Real model, four stages, no external tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          server_pid=$!
+          trap 'tail -n 50 "$RUNNER_TEMP/ollama.log" || true; kill "$server_pid" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags
+          timeout 300 ollama pull qwen3:4b
+          ollama --version
+          curl -fsS http://127.0.0.1:11434/api/tags
+          cd supercerebro360/work
+          export PYTHONPATH="$PWD/.."
+          python3 acceptance_multirole.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-acceptance" --autorizar-prueba
