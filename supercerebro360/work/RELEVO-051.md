@@ -9,9 +9,9 @@ Scope: WORK 01 only; no Radar activation.
 - Repository: `andersonmartinezquiroga-ux/SM-Personal-Trainer`
 - Base: `7221e17ef8273d1479ca3cafc0d3850b7a1e6f53`
 - Branch: `lab/sc360-work01-72h-acceptance-20261211`
-- Revision with passing CI: `eb21d27fbf855b495c2492e90f8e8e5720b2d64a`
-- CI run: [48917245844 — success](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48917245844)
-- CI result: **136 tests passed, 0 failed**, 22.113 seconds, Python 3.12.3.
+- Revision with passing CI: `59be3db68dcee3b6013808d9628eedeb97429acd`
+- CI run: [48917508463 — success](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/48917245844)
+- CI result: **136 tests passed, 0 failed**, 22.274 seconds, Python 3.12.3.
 
 ## New capability
 
