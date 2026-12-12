@@ -3,8 +3,8 @@ import {routeMessages} from './chat-role-context.mjs';
 import {createLocalBridge,selectRoles} from './local-bridge.mjs';
 
 const cases=[
- ['director','Plan para lograr tres hitos: ¿qué va antes, definir el objetivo o medir el resultado?','definir'],
- ['investigador','Investigación: para probar causalidad, ¿cuál aporta mayor rigor, un ensayo aleatorizado o una anécdota?','aleatorizado'],
+ ['director','Plan para lograr tres hitos: ¿qué va antes, definir el objetivo o medir el resultado?','definir el objetivo'],
+ ['investigador','Investigación: para probar causalidad, ¿cuál aporta mayor rigor, un ensayo aleatorizado o una anécdota?','ensayo aleatorizado'],
  ['ingeniero','Código: en JavaScript, ¿cuánto vale el número que devuelve [2,4,6].length?','3'],
  ['empresarial','Negocio: el costo unitario es 4 y el precio es 9. ¿Cuál es el margen bruto unitario en dinero?','5'],
  ['financiero','Presupuesto: hay 90 y se gastan 35. ¿Qué saldo queda?','55'],
@@ -19,7 +19,8 @@ const answer=createLocalBridge(()=>({chat:{completions:{create:async args=>{
   assert.equal(args.tools,undefined);
   const response=await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model:'qwen3:4b',stream:false,think:false,messages:args.messages,
+    body:JSON.stringify({model:'qwen3:4b',stream:false,think:false,messages:[...args.messages,{role:'user',content:'Devuelve un objeto JSON con la clave respuesta. Su valor contiene solo la opción o valor final, sin razonamiento ni etiquetas.'}],
+      format:{type:'object',properties:{respuesta:{type:'string'}},required:['respuesta'],additionalProperties:false},
       options:{temperature:args.temperature,num_predict:args.max_tokens}}),
     signal:AbortSignal.timeout(45000),
   });
@@ -30,7 +31,11 @@ const answer=createLocalBridge(()=>({chat:{completions:{create:async args=>{
   assert.ok(body.eval_count>0);
   assert.ok(!body.message?.tool_calls?.length);
   provenance.push({tokens:body.eval_count});
-  return {choices:[{message:body.message}]};
+  const final=JSON.parse(body.message.content);
+  assert.deepEqual(Object.keys(final),['respuesta']);
+  assert.equal(typeof final.respuesta,'string');
+  assert.ok(!/<\/?think\b/i.test(final.respuesta));
+  return {choices:[{message:{content:final.respuesta}}]};
 }}}}));
 const failures=[];
 for(const [i,[role,q,expected]] of cases.entries()){
@@ -54,7 +59,7 @@ for(const [i,[role,q,expected]] of cases.entries()){
     console.log(JSON.stringify({role,answer:result.text,passed:true,...provenance[0]}));
   } catch(error) {
     failures.push(role);
-    console.log(JSON.stringify({role,passed:false,error:error.message,...provenance[0]}));
+    console.log(JSON.stringify({role,passed:false,error:String(error.message).slice(0,160),...provenance[0]}));
   }
 }
 assert.deepEqual(failures,[]);
