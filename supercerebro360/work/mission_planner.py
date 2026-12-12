@@ -123,15 +123,16 @@ class MissionPlanner:
             raise ValueError('invalid instruction')
         ident = hashlib.sha256(text.strip().encode()).hexdigest()
         return self._submit(text,ident,lambda:self.propose(text),parse_plan)
-    def submit_bound(self,text,csv,query,sources):
+    def submit_bound(self,text,csv,query,sources,diagnostic_check_id=None):
         if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
             raise ValueError("invalid instruction")
-        bundle=bundle_inputs(csv,query,sources)
+        bundle=bundle_inputs(csv,query,sources,diagnostic_check_id)
         ident=hashlib.sha256(("bound:"+canonical({"instruction":text.strip(),"bundle":bundle})).encode()).hexdigest()
         if self.bound_propose is None:
             return {"id":ident,"status":"runtime_unavailable","steps":None,"mission_id":None}
         def parse(raw):
             steps=bind_plan(raw,bundle,explicit_stage_count(text))
+            validate_steps(steps)
             for key,value in requested_literals(text):
                 if not any(s.get("tool")=="static_page" and s.get(key)==value for s in steps):
                     raise ValueError("quoted text mismatch")
