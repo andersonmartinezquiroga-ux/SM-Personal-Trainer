@@ -138,12 +138,12 @@ class MissionPlanner:
                     raise ValueError("quoted text mismatch")
             return steps
         return self._submit(text,ident,lambda:self.bound_propose(text,tuple(bundle)),parse)
-    def submit_specialist(self,role,text,csv='',query='',sources=None):
+    def submit_specialist(self,role,text,csv='',query='',sources=None,diagnostic_check_id=None):
         tools=allowed(role)
         if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
             raise ValueError('invalid instruction')
         sources=[] if sources is None else sources
-        bundle=bundle_inputs(csv,query,sources) if csv or query or sources else {}
+        bundle=bundle_inputs(csv,query,sources,diagnostic_check_id) if csv or query or sources or diagnostic_check_id is not None else {}
         if any(tool not in tools for tool in bundle):
             raise ValueError('input outside assigned role')
         if not bundle and not set(tools)&{'static_page','calculator'}:
