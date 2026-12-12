@@ -189,7 +189,9 @@ const mountRadar19=(root)=>{
          const answered=ref.http===200&&typeof ref.contentHash==="string"&&/^[0-9a-f]{64}$/.test(ref.contentHash);
          link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";
          link.textContent="Ficha de Minciencias #"+ref.url.split("/").pop();
-         li.append(link,document.createTextNode(answered?" · requisitos sin verificar":" · no se pudo leer"));
+         const cutoff=ref.cutoff;
+         const elapsed=cutoff?.state==="published_cutoff_passed"&&typeof cutoff.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(cutoff.date);
+         li.append(link,document.createTextNode(!answered?" · no se pudo leer":elapsed?" · cierre publicado: "+stampDate(cutoff.date)+" (ya pasó)":" · requisitos sin verificar"));
          details.append(li);
        }
      }
