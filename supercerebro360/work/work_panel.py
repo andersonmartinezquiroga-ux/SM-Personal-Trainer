@@ -7,6 +7,7 @@ import os
 import secrets
 from panel_delivery import deliver, parse_sources
 from health import snapshot
+from probe_local import readiness
 from job_control import ROUTES as JOB_ROUTES, dispatch as dispatch_job
 from missions import Missions
 from mission_planner import MissionPlanner, local_proposer
@@ -37,14 +38,24 @@ el('download').onclick=async()=>{if(busy)return;busy=true;try{const r=await fetc
 </script></html>'''
 
 
-def make_server(worker, planner, console, token, port=0, *, missions=None, mission_planner=None, chat=None):
+def make_server(worker, planner, console, token, port=0, *, missions=None, mission_planner=None, chat=None, chat_memory=None, model_readiness=None):
     if not isinstance(token, str) or len(token) < 32 or not token.isascii():
         raise ValueError('strong token required')
     routes = {'submit': {'instruction'}, 'propose': {'instruction'}, 'run': set(), 'pending': set(), 'approve': {'id'}, 'reject': {'id'}, 'status': {'id'}, 'research': {'query','sources'}, 'download': {'id'}, 'mission-submit': {'steps'}, 'mission-status': {'id'}, 'mission-list': set(), 'mission-events': {'id'}}
     routes.update(PROPOSAL_ROUTES)
     routes.update(JOB_ROUTES)
     routes['health'] = set()
+    routes['model-readiness'] = set()
     routes['chat'] = {'question'}
+    ia360_page = IA360_LOCAL_PAGE
+    if chat_memory is not None:
+        from private_chat_memory import PrivateChatMemory
+        from ia360_memory_page import IA360_MEMORY_PAGE
+        if not isinstance(chat_memory, PrivateChatMemory) or chat is None:
+            raise TypeError('explicit chat and lab memory required')
+        routes['chat-memory'] = {'question','conversation','use_memory','retain'}
+        routes['chat-forget'] = {'conversation','confirm'}
+        ia360_page = IA360_MEMORY_PAGE
     routes['diagnostic'] = {'check_id'}
     routes['data-report'] = {'csv'}
     routes['document'] = {'title', 'body'}
@@ -72,7 +83,7 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
         def do_GET(self):
             if not self.trusted(): return self.send_data(403,{'error':'origin'})
             if self.path == '/ia360/':
-                return self.send_data(200,IA360_LOCAL_PAGE,'text/html; charset=utf-8')
+                return self.send_data(200,ia360_page,'text/html; charset=utf-8')
             if self.path != '/': return self.send_data(404,{'error':'not_found'})
             self.send_data(200,PAGE,'text/html; charset=utf-8')
         def do_POST(self):
@@ -94,8 +105,30 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
                 if len(raw)!=length:raise ValueError('incomplete body')
                 self.connection.settimeout(30)
                 if not authorized:return self.send_data(401,{'error':'unauthorized'})
-                data=json.loads(raw)
-                if not isinstance(data,dict) or set(data)!=routes[action] or any(not isinstance(v,str) for k,v in data.items() if k!='sources'): raise ValueError()
+                if action in ('chat-memory','chat-forget'):
+                    def unique(pairs):
+                        out={}
+                        for key,value in pairs:
+                            if key in out: raise ValueError('duplicate memory field')
+                            out[key]=value
+                        return out
+                    data=json.loads(raw,object_pairs_hook=unique)
+                else:
+                    data=json.loads(raw)
+                if not isinstance(data,dict) or set(data)!=routes[action]: raise ValueError()
+                if action in ('chat-memory','chat-forget'):
+                    chat_memory.validate_thread(data['conversation'])
+                    if action=='chat-forget':
+                        if data['confirm'] is not True: raise ValueError()
+                        deleted=chat_memory.forget(data['conversation'],consent=True)
+                        return self.send_data(200,{'deleted':deleted})
+                    if (type(data['use_memory']) is not bool or type(data['retain']) is not bool or
+                            not (data['use_memory'] or data['retain']) or not isinstance(data['question'],str)):
+                        raise ValueError()
+                    try: return self.send_data(200,chat(data['question'],conversation=data['conversation'],
+                        use_memory=data['use_memory'],retain=data['retain']))
+                    except ChatUnavailable as exc: return self.send_data(503,{'error':str(exc)})
+                if any(not isinstance(v,str) for k,v in data.items() if k!='sources'): raise ValueError()
                 if action in JOB_ROUTES:
                     status, result = dispatch_job(worker, action, data)
                     return self.send_data(status, result)
@@ -104,6 +137,10 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
                     try: return self.send_data(200,chat(data['question']))
                     except ChatUnavailable as exc: return self.send_data(503,{'error':str(exc)})
                 if action=='health': return self.send_data(200,snapshot(worker))
+                if action=='model-readiness':
+                    if model_readiness is None:
+                        return self.send_data(503,{'error':'model_readiness_unconfigured'})
+                    return self.send_data(200,model_readiness())
                 if action in PROPOSAL_ROUTES:
                     status, result = dispatch_proposal(mission_planner, action, data)
                     return self.send_data(status, result)
@@ -172,10 +209,19 @@ def main():
     from work01 import Worker
     from planner import Planner
     from local_planner import Console,make_proposer
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--port',type=int,default=8766);p.add_argument('--model',default='qwen3:0.6b');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--port',type=int,default=8766);p.add_argument('--model',default='qwen3:0.6b');p.add_argument('--chat-memory-lab',action='store_true',help='Opt-in synthetic SQLite chat memory on loopback only');a=p.parse_args()
     token=os.environ.get('SJM_WORK_TOKEN') or secrets.token_urlsafe(32)
     worker=Worker(a.root); planner=Planner(worker); console=Console(worker,make_proposer(a.model))
-    with make_server(worker,planner,console,token,a.port,missions=Missions(worker), mission_planner=MissionPlanner(worker,local_proposer(a.model),local_bound_proposer(a.model)),chat=make_chat(a.model)) as server:
+    memory=None
+    if a.chat_memory_lab:
+        from private_chat_memory import PrivateChatMemory
+        raw_key=os.environ.get('SJM_CHAT_MEMORY_OWNER_KEY_HEX','')
+        if len(raw_key)!=64: p.error('SJM_CHAT_MEMORY_OWNER_KEY_HEX must contain 64 hexadecimal characters')
+        try: owner_key=bytes.fromhex(raw_key)
+        except ValueError: p.error('SJM_CHAT_MEMORY_OWNER_KEY_HEX must contain 64 hexadecimal characters')
+        if len(owner_key)!=32: p.error('SJM_CHAT_MEMORY_OWNER_KEY_HEX must contain 64 hexadecimal characters')
+        memory=PrivateChatMemory(a.root,owner_key)
+    with make_server(worker,planner,console,token,a.port,missions=Missions(worker), mission_planner=MissionPlanner(worker,local_proposer(a.model),local_bound_proposer(a.model)),chat=make_chat(a.model,memory=memory),chat_memory=memory,model_readiness=lambda:readiness(a.model)) as server:
         print(f'Panel local: http://127.0.0.1:{server.server_port}/',flush=True)
         if not os.environ.get('SJM_WORK_TOKEN'): print('Clave de esta sesión (no compartir): '+token,flush=True)
         server.serve_forever()

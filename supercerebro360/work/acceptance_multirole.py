@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import json
 import secrets
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -15,7 +17,39 @@ from work01 import Worker
 from probe_local import request
 
 
-def acceptance(model, root, *, send=request):
+def interrupt_after_first(worker, missions, scheduler, mission_id):
+    """Use the WORK01 crash fixture against a mission planned by this run."""
+    scheduler.cycle()
+    state = missions.status(mission_id)
+    if state['verified_steps'] != 1:
+        raise RuntimeError('first stage must be verified before interruption')
+    first = state['steps'][0]['job_id']
+    retained = read_verified(worker,first)
+    first_path = worker.root / state['steps'][0]['execution']['evidence']['path']
+    stamp = first_path.stat().st_mtime_ns
+    missions.advance(mission_id)
+    second = missions.status(mission_id)['steps'][1]['job_id']
+    crash = (
+        "import os,sys\n"
+        "from work01 import Worker\n"
+        "from execution_lock import execution_lock\n"
+        "w=Worker(sys.argv[1])\n"
+        "with execution_lock(w.root,name='worker-02'):\n"
+        "    item=w.claim('02')\n"
+        "    os._exit(23 if item and item[0]==sys.argv[2] else 24)\n"
+    )
+    child = subprocess.run(
+        [sys.executable,'-c',crash,str(worker.root),second],
+        cwd=Path(__file__).resolve().parent,capture_output=True,timeout=10
+    )
+    worker = Worker(worker.root)
+    interrupted = worker.status(second)
+    if child.returncode != 23 or not interrupted or interrupted['status'] != 'running' or interrupted['attempts'] != 1:
+        raise RuntimeError('second stage claim did not survive the abrupt process exit')
+    return worker,(first,retained,first_path,stamp,child.returncode)
+
+
+def acceptance(model, root, *, send=request, crash_resume=False):
     # Always create a new synthetic lab; never open the owner's live WORK queue.
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -78,6 +112,10 @@ def acceptance(model, root, *, send=request):
         report['proposal_status'] = 'approved'
         report['mission_id'] = planner.status(proposal['id'])['mission_id']
         scheduler = Scheduler(worker)
+        recovery = None
+        if crash_resume:
+            worker,recovery = interrupt_after_first(worker,missions,scheduler,report['mission_id'])
+            missions,scheduler = Missions(worker),Scheduler(worker)
         state = None
         for _ in range(32):
             scheduler.cycle()
@@ -112,6 +150,21 @@ def acceptance(model, root, *, send=request):
                 and required.issubset(set(report['events']))
                 and report['roles'] == ['01','02','04','06']
             )
+            if recovery is not None:
+                first,original,path,stamp,exit_code = recovery
+                attempts = [entry['execution']['attempts'] for entry in state['steps']]
+                audit = missions.events(report['mission_id'])
+                recovered = [row['stage_index'] for row in audit if row['event']=='step_recovered']
+                first_unchanged = read_verified(worker,first)==original and path.stat().st_mtime_ns==stamp
+                once = all(report['events'].count(event)==n for event,n in
+                           (('mission_completed',1),('step_verified',4),('delivered',4)))
+                # Exercise the reopened scheduler once after terminal state: nothing may repeat.
+                never_reran = scheduler.cycle() is None and len(list((worker.root/'deliverables'/first).glob('*/calculator.py')))==1
+                report['crash_resume'] = {'worker_exit_code':exit_code,'attempts':attempts,
+                    'recovered_stage_indexes':recovered,'first_artifact_unchanged':first_unchanged,
+                    'audit_exactly_once':once,'terminal_did_not_rerun':never_reran}
+                report['passed'] = (report['passed'] and attempts==[1,2,1,1] and recovered==[1]
+                                    and first_unchanged and once and never_reran)
             report['reason'] = 'verified' if report['passed'] else 'artifact_or_audit_verification_failed'
         else:
             report['reason'] = 'mission_execution_incomplete'
@@ -133,8 +186,9 @@ def main():
     parser.add_argument('--model',default='qwen3:4b')
     parser.add_argument('--root',default='pruebas_aceptacion')
     parser.add_argument('--autorizar-prueba',action='store_true',required=True)
+    parser.add_argument('--crash-resume',action='store_true')
     args = parser.parse_args()
-    result = acceptance(args.model,args.root)
+    result = acceptance(args.model,args.root,crash_resume=args.crash_resume)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0 if result['passed'] else 2
 
