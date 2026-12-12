@@ -1,0 +1,78 @@
+name: SC360 WORK056 - mobile Android PWA closure
+on:
+  push:
+    branches:
+      - lab/sc360-closure-056-mobile-android-check
+    paths:
+      - supercerebro360/chat.html
+      - supercerebro360/chat-runtime.mjs
+      - supercerebro360/chat-sealed-history.mjs
+      - supercerebro360/mobile-voice.mjs
+      - supercerebro360/mobile-install.mjs
+      - supercerebro360/device-check.html
+      - supercerebro360/device-check-ui.mjs
+      - supercerebro360/device-check.mjs
+      - supercerebro360/manifest.webmanifest
+      - supercerebro360/service-worker.js
+      - supercerebro360/android_pwa_check.py
+      - supercerebro360/test-mobile-*.mjs
+      - supercerebro360/test-device-check*.mjs
+      - .github/workflows/sc360-work056-mobile-android.yml
+permissions:
+  contents: read
+jobs:
+  mobile-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Run focused mobile, voice, file and accessibility regressions
+        working-directory: supercerebro360
+        run: |
+          set -euo pipefail
+          node --check chat-runtime.mjs
+          node --check mobile-voice.mjs
+          node --check mobile-install.mjs
+          node --check device-check.mjs
+          node --check device-check-ui.mjs
+          node --test \
+            test-chat-runtime.mjs \
+            test-mobile-voice.mjs \
+            test-mobile-install.mjs \
+            test-device-check.mjs \
+            test-device-check-ui.mjs \
+            test-mobile-accessibility.mjs
+  android-emulator-pwa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify isolated Android emulator PWA installation
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -accel off
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            python3 -m py_compile supercerebro360/android_pwa_check.py
+            python3 supercerebro360/android_pwa_check.py
+      - name: Upload Android emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sc360-work056-android-pwa-evidence
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
