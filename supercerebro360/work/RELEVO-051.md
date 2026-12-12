@@ -1,7 +1,7 @@
 # SC360-72H-20261211-05 — Continuación: Qwen local multirrol
 
-Date: 12-Dec-2026 (Colombia)  
-Continuation of: `RELEVO-050.md`  
+Date: 12-Dec-2026 (Colombia)
+Continuation of: `RELEVO-050.md`
 Scope: WORK 01 only; no Radar activation.
 
 ## Isolated branch and verified revision
