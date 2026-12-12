@@ -17,10 +17,11 @@ const cases=[
 let provenance=[];
 const answer=createLocalBridge(()=>({chat:{completions:{create:async args=>{
   assert.equal(args.tools,undefined);
+  const integerOnly=args.messages.at(-1).content.endsWith(' El valor debe ser un número entero.');
   const response=await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({model:'qwen3:4b',stream:false,think:false,messages:[...args.messages,{role:'user',content:'Devuelve un objeto JSON con la clave respuesta. Su valor contiene solo la opción o valor final, sin razonamiento ni etiquetas.'}],
-      format:{type:'object',properties:{respuesta:{type:'string'}},required:['respuesta'],additionalProperties:false},
+      format:{type:'object',properties:{respuesta:{type:integerOnly?'integer':'string'}},required:['respuesta'],additionalProperties:false},
       options:{temperature:args.temperature,num_predict:args.max_tokens}}),
     signal:AbortSignal.timeout(45000),
   });
@@ -33,14 +34,16 @@ const answer=createLocalBridge(()=>({chat:{completions:{create:async args=>{
   provenance.push({tokens:body.eval_count});
   const final=JSON.parse(body.message.content);
   assert.deepEqual(Object.keys(final),['respuesta']);
-  assert.equal(typeof final.respuesta,'string');
-  assert.ok(!/<\/?think\b/i.test(final.respuesta));
-  return {choices:[{message:{content:final.respuesta}}]};
+  if(integerOnly) assert.ok(Number.isSafeInteger(final.respuesta));
+  else assert.equal(typeof final.respuesta,'string');
+  const content=String(final.respuesta);
+  assert.ok(!/<\/?think\b/i.test(content));
+  return {choices:[{message:{content}}]};
 }}}}));
 const failures=[];
 for(const [i,[role,q,expected]] of cases.entries()){
   try {
-    const prompt=q+' Responde solamente con la opción o valor correcto, sin explicación.';
+    const prompt=q+' Responde solamente con la opción o valor correcto, sin explicación.'+(['ingeniero','empresarial','financiero'].includes(role)?' El valor debe ser un número entero.':'');
     assert.deepEqual(selectRoles(prompt),[role]);
     const base=[{role:'system',content:'Responde en español.'},{role:'user',content:prompt}];
     const routed=routeMessages(base);
