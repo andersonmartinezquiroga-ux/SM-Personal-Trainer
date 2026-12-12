@@ -162,11 +162,11 @@ const renderHistory=(root,regionId,slot=null)=>{
 // Only show pilot controls after the owner-only RPC verifies availability.
 const mountRadar19=(root)=>{
  const token=session;if(!token)return;
- const box=document.createElement("section"),status=document.createElement("p");
+ const box=document.createElement("section"),status=document.createElement("p"),details=document.createElement("ul");
  status.setAttribute("role","status");box.append(status);
  const search=document.createElement("button"),refresh=document.createElement("button");
  search.type=refresh.type="button";search.textContent="Buscar con Radar 19";refresh.textContent="Actualizar estado";
- box.append(search,refresh);
+ box.append(search,refresh,details);
  let pendingKey=null,busy=false;
  const run=async action=>{
    if(busy||session!==token)return;
@@ -181,6 +181,18 @@ const mountRadar19=(root)=>{
      if(session!==token||!radarTree.querySelector('[data-slot="LAT-04"][aria-current="true"]'))return;
      if(!box.isConnected)root.prepend(box);
      status.textContent=(v.paused?"Radar Mundial en pausa. ":"")+states[v.status];
+     details.replaceChildren();
+     if(v.detailReview?.state==="detail_sources_checked"&&Array.isArray(v.detailReview.references)){
+       for(const ref of v.detailReview.references.slice(0,3)){
+         if(typeof ref?.url!=="string"||!/^https:\/\/www\.minciencias\.gov\.co\/node\/[1-9][0-9]{0,8}$/.test(ref.url))continue;
+         const li=document.createElement("li"),link=document.createElement("a");
+         const answered=ref.http===200&&typeof ref.contentHash==="string"&&/^[0-9a-f]{64}$/.test(ref.contentHash);
+         link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";
+         link.textContent="Ficha de Minciencias #"+ref.url.split("/").pop();
+         li.append(link,document.createTextNode(answered?" · requisitos sin verificar":" · no se pudo leer"));
+         details.append(li);
+       }
+     }
      search.textContent="Buscar con Radar 19";
      if(action==="buscar")pendingKey=null;
      search.disabled=v.paused||v.status==="queued"||v.status==="working";
