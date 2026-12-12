@@ -1,0 +1,20 @@
+name: SC360 AUX 06 - local text tool
+on:
+  push:
+    branches: [lab/sjm-supercerebro-aux06-text-20261212]
+permissions:
+  contents: read
+jobs:
+  bounded-tool:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Unit and authenticated loopback acceptance
+        working-directory: supercerebro360/work
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. python3 -m unittest -v test_document_tool test_work_tools test_work_panel
