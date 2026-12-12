@@ -80,6 +80,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model',default='qwen3:4b')
     parser.add_argument('--root',required=True)
+    parser.add_argument('--focus',choices=[f'{i:02}' for i in range(1,11)])
     args=parser.parse_args()
     result=run(args.model,args.root,focus=args.focus)
     print(json.dumps(result,ensure_ascii=False,indent=2))
