@@ -1,0 +1,17 @@
+name: SC360 Aux01 - local model readiness
+on:
+  push:
+    branches: [lab/sc360-aux01-model-readiness-20261212]
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify offline gate and existing local controls
+        working-directory: supercerebro360/work
+        run: PYTHONPATH=.. python3 -m unittest -v test_model_readiness test_work_panel test_local_chat test_document_tool
