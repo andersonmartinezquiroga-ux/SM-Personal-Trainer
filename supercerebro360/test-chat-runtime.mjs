@@ -1,9 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {LOCAL_HISTORY_KEY} from './chat-sealed-history.mjs';
 import {bindChat} from './chat-runtime.mjs';
 import {encodeHistory,decodeHistory} from './chat-backup.mjs';
 
-function fixture({allow=true,failLoad=false,failGenerate=false}={}){
+function fixture({allow=true,failLoad=false,failGenerate=false,secure=true,stored=new Map(),deniedStorage=false}={}){
   class Element{
     constructor(){this.events={};this.children=[];this.disabled=false;this.value='';this.textContent='';this.files=[];this.clicks=0}
     addEventListener(name,fn){this.events[name]=fn}
@@ -13,12 +15,15 @@ function fixture({allow=true,failLoad=false,failGenerate=false}={}){
     remove(){}
     async fire(name){await this.events[name]?.({preventDefault(){}})}
   }
-  const ids=['export-chat','import-chat','chat-file','backup-status','load','send','clear','input','status','history','form','attach-file','remove-file','attachment-file','file-status'];
+  const ids=['export-chat','import-chat','chat-file','backup-status','load','send','clear','input','status','history','form','attach-file','remove-file','attachment-file','file-status','local-save','local-restore','local-delete','local-phrase','local-history-status'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
   const body=new Element();
   const doc={body,getElementById:id=>elements[id],createElement:()=>new Element()};
   const seen=[];const calls={load:0,generate:0,blobs:[],revoked:[]};
-  const win={confirm:()=>allow,Blob,URL:{createObjectURL:b=>{calls.blobs.push(b);return 'blob:test'},revokeObjectURL:u=>calls.revoked.push(u)},setTimeout:fn=>{fn()}};
+  const win={confirm:()=>allow,Blob,btoa,atob,crypto:webcrypto,isSecureContext:secure,
+    get localStorage(){if(deniedStorage)throw Error('denied');return {
+      getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)
+    }},URL:{createObjectURL:b=>{calls.blobs.push(b);return 'blob:test'},revokeObjectURL:u=>calls.revoked.push(u)},setTimeout:fn=>{fn()}};
   const generator=async()=>{calls.generate++;if(failGenerate)throw Error('model unavailable');return [{generated_text:'Respuesta de prueba'}]};
   generator.tokenizer={apply_chat_template:(messages,options)=>{seen.push({messages,options});return 'mock prompt'}};
   const loader=async()=>{calls.load++;if(failLoad)throw Error('load failure');return {env:{backends:{onnx:{wasm:{}}}},pipeline:async()=>generator}};
@@ -90,4 +95,50 @@ test('attachment decline does not read selected file',async()=>{
   await f.e['attachment-file'].fire('change');
   assert.equal(read,0);
   assert.match(f.e['file-status'].textContent,/cancelada/);
+});
+
+test('explicit encrypted history round trips after reload without loading the model',async()=>{
+  const secret='mi frase propia de prueba';
+  const stored=new Map();
+  const first=fixture({stored});await first.restore(encodeHistory(history));
+  assert.equal(stored.size,0);
+  first.e['local-phrase'].value=secret;
+  await first.e['local-save'].fire('click');
+  const sealed=stored.get(LOCAL_HISTORY_KEY);
+  assert.ok(sealed);assert.ok(!sealed.includes(history[0].content));assert.ok(!sealed.includes(secret));
+  assert.equal(first.e['local-phrase'].value,'');
+  const reopened=fixture({stored});
+  assert.equal(reopened.e.history.children.length,0);
+  assert.equal(reopened.e['local-restore'].disabled,false);
+  reopened.e['local-phrase'].value='una frase distinta';
+  await reopened.e['local-restore'].fire('click');
+  assert.equal(reopened.e.history.children.length,0);assert.match(reopened.e['local-history-status'].textContent,/no coincide/);
+  reopened.e['local-phrase'].value=secret;
+  await reopened.e['local-restore'].fire('click');
+  assert.equal(reopened.calls.load,0);assert.equal(reopened.calls.generate,0);
+  assert.equal(reopened.e.history.children.length,2);
+  await reopened.e.load.fire('click');await reopened.ask('sigue');
+  assert.equal(reopened.seen[0].messages[1].content,history[0].content);
+  assert.equal(stored.get(LOCAL_HISTORY_KEY),sealed);
+  await reopened.e['local-delete'].fire('click');
+  assert.equal(stored.has(LOCAL_HISTORY_KEY),false);
+  assert.equal(reopened.e.history.children.length,4);
+});
+test('denied consent, unavailable secure context and blocked storage write nothing',async()=>{
+  for(const setup of [{allow:false},{secure:false},{deniedStorage:true}]){
+    const stored=new Map(),f=fixture({...setup,stored});await f.restore(encodeHistory(history));
+    f.e['local-phrase'].value='mi frase propia de prueba';
+    await f.e['local-save'].fire('click');assert.equal(stored.size,0);
+    assert.equal(f.e.history.children.length,2);
+  }
+});
+test('ciphertext changes fail closed and do not replace a conversation',async()=>{
+  const stored=new Map(),f=fixture({stored}),secret='mi frase propia de prueba';
+  await f.restore(encodeHistory(history));f.e['local-phrase'].value=secret;await f.e['local-save'].fire('click');
+  const sealed=JSON.parse(stored.get(LOCAL_HISTORY_KEY));
+  sealed.c=(sealed.c[0]==='A'?'B':'A')+sealed.c.slice(1);
+  stored.set(LOCAL_HISTORY_KEY,JSON.stringify(sealed));
+  f.e['local-phrase'].value=secret;await f.e['local-restore'].fire('click');
+  assert.equal(f.e.history.children.length,2);
+  assert.match(f.e['local-history-status'].textContent,/dañada/);
 });
