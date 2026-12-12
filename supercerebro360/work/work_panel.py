@@ -83,7 +83,7 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
             # Never parse or dispatch an unauthorized request.
             try:
                 length=int(self.headers.get('Content-Length','0'))
-                limit=400000 if action in ('research','data-report','ai-mission-inputs','ai-mission-specialist') else 16000
+                limit=400000 if action in ('research','data-report','ai-mission-inputs','ai-mission-specialist') else 18000 if action == 'document' else 16000
                 valid=0 < length <= limit and not self.headers.get('Transfer-Encoding')
                 if action not in routes or not valid:
                     return self.send_data(401 if not authorized else 404 if action not in routes else 400,{'error':'unauthorized' if not authorized else 'not_found' if action not in routes else 'invalid_request'})

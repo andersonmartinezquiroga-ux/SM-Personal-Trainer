@@ -54,14 +54,15 @@ class ToolAcceptance(unittest.TestCase):
         self.assertIsNone(read_verified(self.worker, job))
 
     def test_loopback_has_explicit_gate_and_exact_schema(self):
-        srv = make_server(self.worker, None, None, 'synthetic-token')
+        fixture_token = 'synthetic-test-only-' + 's' * 40
+        srv = make_server(self.worker, None, None, fixture_token)
         self.addCleanup(srv.server_close)
         th = threading.Thread(target=srv.serve_forever, daemon=True)
         th.start()
         self.addCleanup(th.join, 3)
         self.addCleanup(srv.shutdown)
         base = f'http://127.0.0.1:{srv.server_port}/api/'
-        token = {'Authorization': 'Bearer synthetic-token'}
+        token = {'Authorization': 'Bearer ' + fixture_token}
 
         def post(action, payload, authorized=True):
             headers = {'Content-Type': 'application/json', **(token if authorized else {})}
