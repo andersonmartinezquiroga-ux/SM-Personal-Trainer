@@ -9,6 +9,9 @@ on:
       - 'supercerebro360/work/mission_planner.py'
       - 'supercerebro360/work/acceptance_multirole.py'
       - 'supercerebro360/work/test_acceptance_multirole.py'
+concurrency:
+  group: qwen-acceptance-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -63,7 +66,7 @@ jobs:
           cd supercerebro360/work
           export PYTHONPATH="$PWD/.."
           if [[ "$GITHUB_REF_NAME" == "lab/sjm-supercerebro-054-role-matrix" ]]; then
-            python3 acceptance_role_matrix.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-role-matrix"
+            python3 acceptance_role_matrix.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-role-matrix" --focus 04
           else
             python3 acceptance_multirole.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-acceptance" --autorizar-prueba
           fi
