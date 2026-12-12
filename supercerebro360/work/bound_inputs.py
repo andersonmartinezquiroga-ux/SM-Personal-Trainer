@@ -86,8 +86,10 @@ def local_bound_proposer(model, *, send=request):
         system='Return a JSON object with key steps. Choose exact tools for the requested task. Input tools: '+allowed+'. data_report means analyze supplied CSV; research means search only operator-supplied source text; workspace_diagnostic means perform a read-only diagnostic of this isolated WORK workspace. For these input tools, the ONLY field is tool. The server binds the supplied inputs. Other tools: calculator with operation sum or multiply; static_page with title and description. Unsupported tasks: {"steps":[]}. Copy quoted text exactly. Do not invent inputs or diagnostic IDs.'
         if count is not None:
             system+=f' Return exactly {count} steps. No additional steps.'
-        for attempt in range(2):
-            result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+(' Your last response was invalid. Return only the exact tool fields, no arguments.' if attempt else '')},{'role':'user','content':text}]})
+        formats=[schema,'json']
+        for attempt,fmt in enumerate(formats):
+            retry=' Previous output did not satisfy the plan schema. Return JSON only; check the exact stage count, order, allowed tools, and quoted text.' if attempt else ''
+            result=send('/api/chat',{'model':model,'stream':False,'format':fmt,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+retry},{'role':'user','content':text}]})
             if result.get('done') is not True or result.get('done_reason','stop')!='stop':
                 raise RuntimeError('incomplete response')
             raw=result['message']['content']
