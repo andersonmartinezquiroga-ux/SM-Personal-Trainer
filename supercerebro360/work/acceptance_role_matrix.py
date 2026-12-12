@@ -43,6 +43,7 @@ def run(model, root, *, transport=request, focus=None):
         return transport(path,payload)
     worker=Worker(Path(tempfile.mkdtemp(prefix='role-matrix-',dir=root)))
     planner=MissionPlanner(worker,local_proposer(model,send=measured),local_bound_proposer(model,send=measured))
+    expected_operation={'01':'multiply','03':'sum','08':'multiply'}
     rows=[]
     targets=[focus] if focus else [f'{i:02}' for i in range(1,11)]
     for r in targets:
@@ -62,12 +63,13 @@ def run(model, root, *, transport=request, focus=None):
         if len(steps)==1 and steps[0].get('tool')==expected:
             try:
                 validate_role(r,steps)
-                good=(proposal.get('roles')==[r] and proposal.get('status')=='awaiting_approval' and proposal.get('mission_id') is None)
+                requested=expected_operation.get(r)
+                good=((requested is None or steps[0].get('operation')==requested) and proposal.get('roles')==[r] and proposal.get('status')=='awaiting_approval' and proposal.get('mission_id') is None)
             except ValueError:
                 pass
         own_calls=calls[before:]
         model_verified=bool(own_calls and all(x['returned_model']==model and type(x['tokens']) is int and x['tokens']>0 for x in own_calls))
-        rows.append({'role':r,'state':proposal.get('status'),'passed':good and (model_verified or transport is not request),'selected':steps[0].get('tool') if steps else None,'model_calls':len(own_calls),'genuine_model_tokens':sum(x['tokens'] for x in own_calls if type(x['tokens']) is int),'executed':False})
+        rows.append({'role':r,'state':proposal.get('status'),'passed':good and (model_verified or transport is not request),'selected':steps[0].get('tool') if steps else None,'operation':steps[0].get('operation') if steps else None,'model_calls':len(own_calls),'genuine_model_tokens':sum(x['tokens'] for x in own_calls if type(x['tokens']) is int),'executed':False})
     with worker.tx() as db:
         jobs=db.execute('SELECT count(*) FROM jobs').fetchone()[0]
         missions=db.execute('SELECT count(*) FROM missions').fetchone()[0]
