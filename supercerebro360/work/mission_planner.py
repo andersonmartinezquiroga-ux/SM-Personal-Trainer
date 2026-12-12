@@ -4,7 +4,7 @@ import json
 import re
 import time
 from missions import Missions, canonical, validate_steps, ROLE_BY_TOOL
-from bound_inputs import bundle_inputs, bind_plan, explicit_stage_count
+from bound_inputs import bundle_inputs, bind_plan, explicit_stage_count, requested_literals
 from model_planner import validate
 from probe_local import request
 from specialists import allowed, validate_role
@@ -30,14 +30,6 @@ def parse_plan(raw):
     for step in steps:
         validate(canonical(step))
     return steps
-
-
-def requested_literals(text):
-    """Conservative check of explicitly quoted Spanish title/description values."""
-    fields = {'title':r'\btitulad[oa]\s+"([^"\r\n]+)"',
-              'description':r'\bdescripci[oó]n\s+"([^"\r\n]+)"'}
-    return [(key,value) for key,pattern in fields.items()
-            for value in re.findall(pattern,text,re.I)]
 
 
 def preserves_literals(raw, literals):
