@@ -4,37 +4,37 @@
     "render-executor-health": {
       "outcome": "needs_review",
       "http_status": 200,
-      "evidence_sha256": "10467024f6b77e74dc5f47180e6a2b4bcf21c43b79b67d7812cf2223499a536a",
+      "evidence_sha256": "ba6a490ac371102348c24ba8ebc674c37109046ef6d6b6c8b1daeeea757d0f47",
       "detail": "Executor version or ready status differs",
-      "checks_attempted": 1,
-      "checked_utc": "2026-12-11T16:35:29Z",
-      "next_due": "2026-12-11T17:35:29Z",
+      "checks_attempted": 2,
+      "checked_utc": "2026-12-12T08:51:32Z",
+      "next_due": "2026-12-12T09:51:32Z",
       "kind": "executor_health",
       "url": "https://sjm-playwright-executor.onrender.com/healthz",
-      "attempts": 116
+      "attempts": 117
     },
     "europe-eic-official": {
       "outcome": "checked_ok",
       "http_status": 200,
       "evidence_sha256": "4329fc9cf6533921a286903cc27dfd93f4035b5cf5b5ec3e9042b87fc288af08",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-11T16:35:29Z",
-      "next_due": "2026-12-12T04:35:29Z",
+      "checked_utc": "2026-12-12T08:51:32Z",
+      "next_due": "2026-12-12T20:51:32Z",
       "kind": "official_page",
       "url": "https://eic.ec.europa.eu/",
-      "attempts": 59
+      "attempts": 60
     },
     "awesome-foundation-official": {
       "outcome": "checked_ok",
       "http_status": 200,
-      "evidence_sha256": "cc57fa6ec649b7369c0ae807870f08ce08d306610738bcaaff018003a9c0fdfb",
+      "evidence_sha256": "7fbca21597600f3bdc7cf8e550b6bd9c42e7d549beb5b3049073026a7103d5f7",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-11T16:35:29Z",
-      "next_due": "2026-12-12T04:35:29Z",
+      "checked_utc": "2026-12-12T08:51:32Z",
+      "next_due": "2026-12-12T20:51:32Z",
       "kind": "official_page",
       "url": "https://www.awesomefoundation.org/en",
-      "attempts": 59
+      "attempts": 60
     }
   },
-  "last_cycle": "2026-12-11T16:35:29Z"
+  "last_cycle": "2026-12-12T08:51:32Z"
 }
