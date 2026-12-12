@@ -87,7 +87,7 @@ class Tests(unittest.TestCase):
                         c.request('POST','/api/'+action,json.dumps(data),{'Authorization':'Bearer '+token} if auth else {})
                         r=c.getresponse();return r.status,json.loads(r.read())
                     finally:c.close()
-                body={'instruction':'Analiza y busca','csv':CSV,'query':QUERY,'sources':SOURCES}
+                body={'instruction':'Analiza y busca','csv':CSV,'query':QUERY,'sources':SOURCES,'check_id':''}
                 self.assertEqual(call('ai-mission-inputs',body,False)[0],401)
                 code,r=call('ai-mission-inputs',body);self.assertEqual(code,200);self.assertEqual(r['status'],'awaiting_approval')
                 self.assertEqual(call('ai-mission-approve',{'id':r['id']},False)[0],401)
