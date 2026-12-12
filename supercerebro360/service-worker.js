@@ -1,10 +1,11 @@
 // Static app shell only. Never caches chat content, model weights, or cross-origin requests.
-const CACHE='sjm360-shell-20261211-09-v1';
+const CACHE='sjm360-shell-20261211-09-v2';
 const SHELL=[
   './chat.html',
   './chat-runtime.mjs',
   './chat-session.mjs',
   './chat-backup.mjs',
+  './chat-sealed-history.mjs',
   './chat-role-context.mjs',
   './local-bridge.mjs',
   './mobile-voice.mjs',
