@@ -1,0 +1,20 @@
+name: SC360 Aux 04 - Private memory restart
+on:
+  push:
+    branches: [lab/sc360-aux04-private-memory-20261212]
+    paths:
+      - 'supercerebro360/work/**'
+      - '.github/workflows/sc360-aux04-private-memory.yml'
+permissions:
+  contents: read
+jobs:
+  memory-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Real SQLite restart and stateless compatibility
+        working-directory: supercerebro360/work
+        run: PYTHONPATH=.. python3 -m unittest -v test_private_chat_memory test_local_chat test_work_panel test_panel_integration
