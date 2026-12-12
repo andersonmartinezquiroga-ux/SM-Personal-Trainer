@@ -11,12 +11,23 @@ Auxiliar 08: tres archivos nuevos de fixture JSON crudo y guion de macro, base d
 04 Memoria: SQLite privada sintética y recuperación con Qwen real; retención/borrado local; sin cifrado SQLite en reposo, sin memoria Supabase ni embeddings probados.
 05 WORK: aceptación real cuatro etapas, cuatro roles concurrentes en prueba separada, recuperación tras interrupción y artefactos; no operación permanente en dispositivo.
 06 Herramientas: documentos de texto locales y catálogo restringido; no navegador autónomo, MCP, visión, Whisper ni multimedia aceptados. No declarar disponibles.
-07 IA360: página y API local autenticada, memoria optativa y conversación real en laboratorio; no conexión móvil remota ni publicación.
+07 IA360: página IA360 y API chat local autenticada sin historial ni herramientas; conversación real HTTP. Memoria optativa probada aparte mediante interfaz Python, no conectada a la página IA360. Sin conexión móvil remota ni publicación.
 08 Kairós: receptor sintético y HTTP loopback; incorporación de validación JSON/HTTP crudos y acuse correlacionado; pendientes macro física, canal autenticado autorizado y acuse real.
 09 Móvil: interfaz y almacenamiento cifrado WebCrypto con pruebas controladas, PWA shell en emulación anterior; no Android físico ni APK ni Qwen4B en móvil.
 10 Calidad: CI base aprobado, revisión documental y nueva regresión conjunta; falta auditoría integral y aceptación en dispositivo. Sin promover producción.
 ## Integración
-Se crea rama aislada lab/sc360-closure-056-coord a partir del commit exacto WORK055. Se conservan seis blobs de dos entregas nuevas; no se copian workflows de ramas fuente. CI offline conjunta ampliada, no descargas de modelo ni APIs. Resultado pendiente al escribir este registro. El próximo gate real debe usar el mismo código integrado y distinguir resultados de simulaciones. El registro anterior SC360-CLOSURE-MATRIX-A03-A10.md se conserva como fotografía histórica; este addendum actualiza solo evidencia comprobada, no niveles de aceptación.
+Se crea rama aislada lab/sc360-closure-056-coord a partir del commit exacto WORK055. Se conservan seis blobs de dos entregas nuevas; no se copian workflows de ramas fuente. CI offline conjunta ampliada, no descargas de modelo ni APIs. Run 49003918695, job 150726880912: success. Evidencia de logs:
+- 2026-12-12T17:28:21.0744881Z PASS — 24/24 IDs únicos y ordenados; 24/24 fichas contienen dependencias, estado, responsable, evidencia, criterio de aceptación y plan de cierre; dependencias válidas y sin autorreferencias.
+- 2026-12-12T17:28:21.3941712Z Ran 15 tests in 0.059s
+- 2026-12-12T17:28:21.3942051Z OK
+- 2026-12-12T17:28:21.9724351Z # tests 56
+- 2026-12-12T17:28:21.9724755Z # pass 56
+- 2026-12-12T17:28:21.9724965Z # fail 0
+- 2026-12-12T17:28:47.6604753Z Ran 156 tests in 25.498s
+- 2026-12-12T17:28:47.6605294Z OK
+- 2026-12-12T17:28:47.7484294Z # tests 2
+- 2026-12-12T17:28:47.7484937Z # pass 2
+- 2026-12-12T17:28:47.7485244Z # fail 0 El próximo gate real debe usar el mismo código integrado y distinguir resultados de simulaciones. El registro anterior SC360-CLOSURE-MATRIX-A03-A10.md se conserva como fotografía histórica; este addendum actualiza solo evidencia comprobada, no niveles de aceptación.
 - supercerebro360/acceptance_chat_roles_real.mjs — 175430ab8857437fa6a4c91dd85e05b71427ddd3 (279bd15)
 - supercerebro360/work/acceptance_role_matrix.py — 88bc0a7df58ef32ac332243b50b81c6ad0151175 (279bd15)
 - supercerebro360/work/mission_planner.py — f800e415964e204f17e9fa283b65dac88a324b23 (279bd15)
