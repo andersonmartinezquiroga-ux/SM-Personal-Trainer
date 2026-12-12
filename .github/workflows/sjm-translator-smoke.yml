@@ -99,8 +99,8 @@ jobs:
           import xml.etree.ElementTree as E
           texts=[n.get('text','') for n in E.parse('evidence/share.xml').iter('node')]
           assert any('Texto recibido' in t for t in texts), texts
-          assert any('Importar' in t for t in texts), texts
-          assert any('Cancelar' in t for t in texts), texts
+          assert any(t.strip().casefold() == 'importar' for t in texts), texts
+          assert any(t.strip().casefold() == 'cancelar' for t in texts), texts
           print('PASS: shared synthetic text requires explicit confirmation')
           PY
           adb shell input keyevent 4
