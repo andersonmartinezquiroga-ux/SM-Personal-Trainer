@@ -3,7 +3,7 @@ import json
 import re
 from specialists import catalog
 
-ROUTES = {'ai-mission-roles': set(), 'ai-mission-specialist': {'role','instruction','csv','query','sources'}, 'ai-mission-inputs': {'instruction','csv','query','sources'}, 'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
+ROUTES = {'ai-mission-roles': set(), 'ai-mission-specialist': {'role','instruction','csv','query','sources','check_id'}, 'ai-mission-inputs': {'instruction','csv','query','sources','check_id'}, 'ai-mission-propose': {'instruction'}, 'ai-mission-list': set(),
           'ai-mission-status': {'id'}, 'ai-mission-approve': {'id'}, 'ai-mission-reject': {'id'}}
 
 
@@ -13,10 +13,10 @@ def dispatch(planner, action, data):
     if action == 'ai-mission-roles':
         return 200, {'roles':catalog()}
     if action == 'ai-mission-specialist':
-        result=planner.submit_specialist(data['role'],data['instruction'],data['csv'],data['query'],data['sources'])
+        result=planner.submit_specialist(data['role'],data['instruction'],data['csv'],data['query'],data['sources'],data['check_id'] or None)
         return (503 if result['status']=='runtime_unavailable' else 200), result
     if action == 'ai-mission-inputs':
-        result=planner.submit_bound(data['instruction'],data['csv'],data['query'],data['sources'])
+        result=planner.submit_bound(data['instruction'],data['csv'],data['query'],data['sources'],data['check_id'] or None)
         return (503 if result['status']=='runtime_unavailable' else 200), result
     if action == 'ai-mission-propose':
         result = planner.submit(data['instruction'])
