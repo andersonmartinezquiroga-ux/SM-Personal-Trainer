@@ -34,7 +34,8 @@ function fixture({consent=false,voices=[{lang:'es-CO',localService:true}]}={}){
     addEventListener(){},
     setConsent:value=>{allow=value}
   };
-  const doc={getElementById:element,createElement:()=>({append(){}})};
+  const doc={getElementById:element,createElement:()=>({children:[],append(...items){this.children.push(...items)}})};
+  element('status');
   bindDeviceCheck(win,doc);
   return {win,doc,e:elements,calls};
 }
