@@ -56,7 +56,7 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):p.submit_specialist('04','x',csv='x\n1')
     def test_role_route(self):
         p=MissionPlanner(self.w,lambda _:PAGE)
-        code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]})
+        code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[],'check_id':''})
         self.assertEqual(code,200);self.assertEqual(r['role'],'04');self.assertEqual(r['status'],'awaiting_approval')
 
     def test_structured_specialist_retry(self):
@@ -108,7 +108,7 @@ class Tests(unittest.TestCase):
                     r=c.getresponse();return r.status,json.loads(r.read())
                 finally:c.close()
             try:
-                body={'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]}
+                body={'role':'04','instruction':'Crea página','csv':'','query':'','sources':[],'check_id':''}
                 self.assertEqual(call('ai-mission-roles',{},False)[0],401)
                 self.assertEqual(len(call('ai-mission-roles',{})[1]['roles']),8)
                 self.assertEqual(call('ai-mission-specialist',body,False)[0],401)
