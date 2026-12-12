@@ -56,62 +56,7 @@ jobs:
           emupid=$!
           for i in $(seq 1 120); do
             kill -0 "$emupid" 2>/dev/null || { cat evidence/emulator.log; exit 1; }
-            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
-          for i in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
-            sleep 2
-          done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell input keyevent 82
-      - name: Install and launch exact APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          pkg=com.sjm.translator
-          adb install exact-apk/app-debug.apk | tee evidence/install.txt
-          grep -q Success evidence/install.txt
-          adb logcat -c
-          adb shell am start -W -n "$pkg/.MainActivity" | tee evidence/launch.txt
-          grep -q 'Status: ok' evidence/launch.txt
-          sleep 3
-          adb shell pidof "$pkg" | tee evidence/pid.txt
-          test -s evidence/pid.txt
-          adb shell dumpsys package "$pkg" > evidence/package.txt
-          grep -q 'android.permission.RECORD_AUDIO: granted=false' evidence/package.txt
-          adb shell dumpsys meminfo "$pkg" > evidence/memory.txt
-          adb shell uiautomator dump /sdcard/sjm-smoke.xml
-          adb pull /sdcard/sjm-smoke.xml evidence/home.xml
-          python3 - <<'PY'
-          import xml.etree.ElementTree as E
-          nodes=list(E.parse('evidence/home.xml').iter('node'))
-          assert any('SJM UNIVERSAL TRANSLATOR' in n.get('text','') for n in nodes)
-          assert any('Modo silencioso' in n.get('text','') and n.get('checked')=='true' for n in nodes)
-          print('PASS: launch, title, default silent mode, microphone permission not granted')
-          PY
-          adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT SJM_SMOKE_ONLY -n "$pkg/.MainActivity"
-          sleep 2
-          adb shell uiautomator dump /sdcard/sjm-smoke.xml
-          adb pull /sdcard/sjm-smoke.xml evidence/share.xml
-          python3 - <<'PY'
-          import xml.etree.ElementTree as E
-          texts=[n.get('text','') for n in E.parse('evidence/share.xml').iter('node')]
-          assert any('Texto recibido' in t for t in texts), texts
-          assert any('Importar' in t for t in texts), texts
-          assert any('Cancelar' in t for t in texts), texts
-          print('PASS: shared synthetic text requires explicit confirmation')
-          PY
-          adb shell input keyevent 4
-          adb shell pidof "$pkg"
-          adb logcat -d -s AndroidRuntime:E > evidence/runtime-errors.txt
-          if grep -q 'Process: com.sjm.translator' evidence/runtime-errors.txt; then exit 1; fi
-          echo 'PASS: exact APK smoke; not a real-device or voice/translation test' | tee evidence/result.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: SJM-v03-smoke-evidence
-          path: evidence/
-          retention-days: 7
-; then break; fi
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
             sleep 2
           done
           timeout 15 adb wait-for-device
