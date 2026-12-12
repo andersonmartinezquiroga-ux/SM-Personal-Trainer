@@ -159,6 +159,46 @@ const renderHistory=(root,regionId,slot=null)=>{
  for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["Esperando respuesta",counted("blue")],["Por hacer",counted("yellow")],["Urgente",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
  box.append(bar,summary,strip,pager,totals);draw();
 };
+// Only show pilot controls after the owner-only RPC verifies availability.
+const mountRadar19=(root)=>{
+ const token=session;if(!token)return;
+ const box=document.createElement("section"),status=document.createElement("p");
+ status.setAttribute("role","status");box.append(status);
+ const search=document.createElement("button"),refresh=document.createElement("button");
+ search.type=refresh.type="button";search.textContent="Buscar con Radar 19";refresh.textContent="Actualizar estado";
+ box.append(search,refresh);
+ let pendingKey=null,busy=false;
+ const run=async action=>{
+   if(busy||session!==token)return;
+   busy=true;search.disabled=refresh.disabled=true;
+   try{
+     if(action==="buscar")pendingKey??=crypto.randomUUID();
+     const r=await request("/rest/v1/rpc/sjm_radar19_panel_v1",{p_action:action,p_request:action==="buscar"?pendingKey:null},token);
+     if(!r.ok)throw new Error("radar19_unavailable");
+     const v=await r.json();
+     const states={idle:"Sin búsquedas",queued:"Búsqueda en cola",working:"Búsqueda en curso",sources_checked:"3 catálogos oficiales consultados. No confirma oportunidades elegibles ni postulaciones.",partial:"Solo respondieron "+v.sourcesChecked+" de 3 fuentes. Búsqueda incompleta.",blocked:"No respondió ninguna de las 3 fuentes. Búsqueda bloqueada."};
+     if(v?.radar!==19||typeof v.paused!=="boolean"||!Object.hasOwn(states,v.status)||(v.status==="sources_checked"&&v.sourcesChecked!==3)||(v.status==="blocked"&&v.sourcesChecked!==0)||(v.status==="partial"&&![1,2].includes(v.sourcesChecked)))throw new Error("radar19_unverified");
+     if(session!==token||!radarTree.querySelector('[data-slot="LAT-04"][aria-current="true"]'))return;
+     if(!box.isConnected)root.prepend(box);
+     status.textContent=(v.paused?"Radar Mundial en pausa. ":"")+states[v.status];
+     search.textContent="Buscar con Radar 19";
+     if(action==="buscar")pendingKey=null;
+     search.disabled=v.paused||v.status==="queued"||v.status==="working";
+   }catch{
+     if(session===token&&box.isConnected){
+       status.textContent="No se pudo comprobar la orden. Consulte el estado antes de repetir.";
+       search.disabled=false;
+     }
+   }finally{busy=false;refresh.disabled=false;}
+ };
+ search.addEventListener("click",()=>{
+   // A second explicit tap confirms; no automatic sends.
+   if(search.textContent!=="Confirmar búsqueda"){search.textContent="Confirmar búsqueda";return;}
+   void run("buscar");
+ });
+ refresh.addEventListener("click",()=>void run("status"));
+ void run("status");
+};
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
 const buildRadarTree=panel=>{
   const regions=new Map(), state=new Map(Array.from(radarTree.querySelectorAll(".radar-region"),x=>[x.dataset.region,x.open]));
@@ -181,7 +221,7 @@ const buildRadarTree=panel=>{
       byId("section-title").textContent=lane;byId("description").textContent=region+" · "+code;
       byId("report").hidden=true;byId("command-status").hidden=true;
       const detail=byId("overview");detail.hidden=false;
-      byId("section").dataset.mode="category";byId("section").setAttribute("aria-label",lane+" · "+region);detail.replaceChildren();renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));byId("section").scrollIntoView({block:"nearest"});
+      byId("section").dataset.mode="category";byId("section").setAttribute("aria-label",lane+" · "+region);detail.replaceChildren();renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));if(code==="LAT-04")mountRadar19(detail);byId("section").scrollIntoView({block:"nearest"});
     });
   }
 };
