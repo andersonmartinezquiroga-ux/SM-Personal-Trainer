@@ -11,7 +11,7 @@ from specialists import ROLES, validate_role
 from work01 import Worker
 
 
-def run(model, root, *, transport=request):
+def run(model, root, *, transport=request, focus=None):
     nonce=secrets.token_hex(4)
     title=f'Role fixture {nonce}'
     csv='label,value\nsynthetic-a,7\nsynthetic-b,12'
@@ -44,7 +44,8 @@ def run(model, root, *, transport=request):
     worker=Worker(Path(tempfile.mkdtemp(prefix='role-matrix-',dir=root)))
     planner=MissionPlanner(worker,local_proposer(model,send=measured),local_bound_proposer(model,send=measured))
     rows=[]
-    for r in (f'{i:02}' for i in range(1,11)):
+    targets=[focus] if focus else [f'{i:02}' for i in range(1,11)]
+    for r in targets:
         before=len(calls)
         if r not in ROLES:
             try:
@@ -71,8 +72,8 @@ def run(model, root, *, transport=request):
         jobs=db.execute('SELECT count(*) FROM jobs').fetchone()[0]
         missions=db.execute('SELECT count(*) FROM missions').fetchone()[0]
     return {'mode':'real_local_role_selection' if transport is request else 'synthetic_transport','challenge':nonce,
-            'roles':rows,'registered':len(ROLES),'jobs_created':jobs,'missions_created':missions,
-            'passed':len(rows)==10 and all(x['passed'] for x in rows) and not jobs and not missions and not forbidden_payload_sent}
+            'roles':rows,'focus':focus,'registered':len(ROLES),'jobs_created':jobs,'missions_created':missions,
+            'passed':len(rows)==len(targets) and all(x['passed'] for x in rows) and not jobs and not missions and not forbidden_payload_sent}
 
 
 def main():
@@ -80,7 +81,7 @@ def main():
     parser.add_argument('--model',default='qwen3:4b')
     parser.add_argument('--root',required=True)
     args=parser.parse_args()
-    result=run(args.model,args.root)
+    result=run(args.model,args.root,focus=args.focus)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0 if result['passed'] else 2
 
