@@ -1,0 +1,20 @@
+name: SC360 Aux 05 - Atomic interruption recovery
+on:
+  push:
+    branches: [lab/sc360-aux05-atomic-recovery-20261212]
+    paths:
+      - 'supercerebro360/work/**'
+      - '.github/workflows/sc360-aux05-atomic-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Real local SQLite crash and full WORK regression
+        working-directory: supercerebro360/work
+        run: PYTHONPATH=.. python3 -m unittest -v test_mission_atomic_recovery test_work01 test_work_tools test_missions test_mission_planner test_mission_service test_work_panel test_continuity test_panel_integration test_local_planner test_model_planner test_bound_inputs test_specialists test_ai_mission_panel test_mission_panel test_acceptance test_acceptance_multirole test_work01_360_acceptance
