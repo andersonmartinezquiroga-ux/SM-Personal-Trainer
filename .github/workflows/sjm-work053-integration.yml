@@ -1,0 +1,36 @@
+name: SC360 WORK 053 - extended integration acceptance
+on:
+  push:
+    branches: [lab/sjm-supercerebro-053-integracion]
+    paths:
+      - 'supercerebro360/**'
+      - '.github/workflows/sjm-work053-integration.yml'
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify inventory and compile Python
+        run: |
+          set -euo pipefail
+          python3 supercerebro360/work/validate_component_inventory_050.py
+          python3 -m compileall -q supercerebro360
+      - name: WORK 01 lifecycle and regressions
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. python3 -m unittest -v test_work01 test_work_tools test_missions test_mission_planner test_mission_service test_work_panel test_continuity test_panel_integration test_local_planner test_model_planner test_bound_inputs test_specialists test_ai_mission_panel test_mission_panel test_acceptance test_acceptance_multirole test_work01_360_acceptance
+      - name: Mobile offline regressions
+        run: |
+          set -euo pipefail
+          node --check supercerebro360/chat-runtime.mjs
+          node --check supercerebro360/service-worker.js
+          node --test supercerebro360/test-chat-runtime.mjs supercerebro360/test-chat-backup.mjs supercerebro360/test-chat-session.mjs supercerebro360/test-chat-role-context.mjs supercerebro360/test-local-bridge.mjs supercerebro360/test-mobile-voice.mjs supercerebro360/test-mobile-install.mjs supercerebro360/test-device-check.mjs

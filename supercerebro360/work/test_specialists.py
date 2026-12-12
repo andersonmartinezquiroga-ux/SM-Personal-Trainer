@@ -4,6 +4,7 @@ import threading
 import tempfile
 import unittest
 from mission_planner import MissionPlanner, local_proposer
+from bound_inputs import local_bound_proposer
 from mission_service import Scheduler
 from specialists import catalog
 from work01 import Worker
@@ -56,8 +57,34 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):p.submit_specialist('04','x',csv='x\n1')
     def test_role_route(self):
         p=MissionPlanner(self.w,lambda _:PAGE)
-        code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]})
+        code,r=dispatch(p,'ai-mission-specialist',{'role':'04','instruction':'Crea página','csv':'','query':'','sources':[],'check_id':''})
         self.assertEqual(code,200);self.assertEqual(r['role'],'04');self.assertEqual(r['status'],'awaiting_approval')
+
+    def test_role06_read_only_diagnostic_with_bound_id(self):
+        check_id='0123456789abcdef0123456789abcdef'
+        def send(path,payload=None):
+            if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
+            self.assertEqual(payload['messages'][-1]['role'],'user')
+            return {'done':True,'done_reason':'stop',
+                    'message':{'content':'{"steps":[{"tool":"workspace_diagnostic"}]}'}}
+        p=MissionPlanner(self.w,lambda _: '{}',local_bound_proposer('qwen3:4b',send=send))
+        code,proposal=dispatch(p,'ai-mission-specialist',{
+            'role':'06','instruction':'Genera un diagnóstico de solo lectura. Una etapa.',
+            'csv':'','query':'','sources':[],'check_id':check_id
+        })
+        self.assertEqual(code,200)
+        self.assertEqual(proposal['status'],'awaiting_approval')
+        self.assertEqual(proposal['roles'],['06'])
+        self.assertEqual(proposal['steps'],[{'tool':'workspace_diagnostic','check_id':check_id}])
+        self.assertEqual(Scheduler(self.w).active(),[])
+        self.assertTrue(p.decide(proposal['id'],True))
+        mission=p.status(proposal['id'])['mission_id']
+        scheduler=Scheduler(self.w)
+        for _ in range(4):scheduler.cycle()
+        state=p.missions.status(mission)
+        self.assertEqual(state['status'],'complete')
+        self.assertEqual(state['roles'],['06'])
+        self.assertIsNotNone(read_verified(self.w,state['steps'][0]['job_id']))
 
     def test_structured_specialist_retry(self):
         calls=[]
@@ -108,7 +135,7 @@ class Tests(unittest.TestCase):
                     r=c.getresponse();return r.status,json.loads(r.read())
                 finally:c.close()
             try:
-                body={'role':'04','instruction':'Crea página','csv':'','query':'','sources':[]}
+                body={'role':'04','instruction':'Crea página','csv':'','query':'','sources':[],'check_id':''}
                 self.assertEqual(call('ai-mission-roles',{},False)[0],401)
                 self.assertEqual(len(call('ai-mission-roles',{})[1]['roles']),8)
                 self.assertEqual(call('ai-mission-specialist',body,False)[0],401)

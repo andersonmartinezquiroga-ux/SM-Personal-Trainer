@@ -38,4 +38,12 @@ jobs:
             test_work_panel \
             test_continuity \
             test_panel_integration \
+            test_local_planner \
+            test_model_planner \
+            test_bound_inputs \
+            test_specialists \
+            test_ai_mission_panel \
+            test_mission_panel \
+            test_acceptance \
+            test_acceptance_multirole \
             test_work01_360_acceptance

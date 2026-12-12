@@ -31,6 +31,18 @@ class Tests(unittest.TestCase):
         for raw in ['{"steps":[{"tool":"data_report","csv":"fake"}]}','{"steps":[{"tool":"research"}]}','{"steps":[{"tool":"data_report"},{"tool":"data_report"}]}','{"steps":[{"tool":"calculator","operation":"sum"}]}','{"steps":[{"tool":"data_report","tool":"research"}]}']:
             with self.subTest(raw=raw),self.assertRaises(ValueError):bind_plan(raw,b)
         with self.assertRaises(ValueError):parse_plan(RAW)
+    def test_diagnostic_input_is_bound_not_model_supplied(self):
+        check_id='0123456789abcdef0123456789abcdef'
+        bundle=bundle_inputs('','',[],check_id)
+        self.assertEqual(bundle['workspace_diagnostic'],
+                         {'tool':'workspace_diagnostic','check_id':check_id})
+        raw='{"steps":[{"tool":"workspace_diagnostic"}]}'
+        self.assertEqual(bind_plan(raw,bundle),[bundle['workspace_diagnostic']])
+        with self.assertRaises(ValueError):
+            bundle_inputs('','',[],'not-a-check-id')
+        with self.assertRaises(ValueError):
+            bind_plan('{"steps":[{"tool":"workspace_diagnostic","check_id":"'+check_id+'"}]}',bundle)
+
     def test_model_only_receives_metadata(self):
         sent=[]
         def send(path,payload=None):
@@ -87,7 +99,7 @@ class Tests(unittest.TestCase):
                         c.request('POST','/api/'+action,json.dumps(data),{'Authorization':'Bearer '+token} if auth else {})
                         r=c.getresponse();return r.status,json.loads(r.read())
                     finally:c.close()
-                body={'instruction':'Analiza y busca','csv':CSV,'query':QUERY,'sources':SOURCES}
+                body={'instruction':'Analiza y busca','csv':CSV,'query':QUERY,'sources':SOURCES,'check_id':''}
                 self.assertEqual(call('ai-mission-inputs',body,False)[0],401)
                 code,r=call('ai-mission-inputs',body);self.assertEqual(code,200);self.assertEqual(r['status'],'awaiting_approval')
                 self.assertEqual(call('ai-mission-approve',{'id':r['id']},False)[0],401)

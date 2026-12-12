@@ -4,10 +4,11 @@ import re
 from data_report import parse as parse_csv
 from research import validate as validate_research
 from model_planner import validate
+from workspace_diagnostic import validate_id
 from probe_local import request
 
 
-def bundle_inputs(csv, query, sources):
+def bundle_inputs(csv, query, sources, diagnostic_check_id=None):
     if not isinstance(csv,str) or not isinstance(query,str) or not isinstance(sources,list):
         raise ValueError('invalid input types')
     bundle = {}
@@ -17,6 +18,9 @@ def bundle_inputs(csv, query, sources):
     if query or sources:
         validate_research(query,sources)
         bundle['research'] = {'tool':'research','query':query,'sources':sources}
+    if diagnostic_check_id is not None:
+        validate_id(diagnostic_check_id)
+        bundle['workspace_diagnostic'] = {'tool':'workspace_diagnostic','check_id':diagnostic_check_id}
     if not bundle:
         raise ValueError('supply CSV or query and sources')
     return bundle
@@ -48,7 +52,7 @@ def bind_plan(raw, bundle, count=None):
         if not isinstance(step,dict) or not isinstance(step.get('tool'),str):
             raise ValueError('invalid step')
         tool=step['tool']
-        if tool in ('data_report','research'):
+        if tool in ('data_report','research','workspace_diagnostic'):
             if set(step)!={'tool'} or tool not in bundle or tool in used:
                 raise ValueError('unbound or repeated input reference')
             result.append(bundle[tool]);used.add(tool)
@@ -64,7 +68,7 @@ def local_bound_proposer(model, *, send=request):
     if not isinstance(model,str) or not re.fullmatch(r'qwen[\w.-]*(?::[\w.-]+)?',model,re.I) or 'cloud' in model.lower():
         raise ValueError('local Qwen required')
     def propose(text, available):
-        if not available or not set(available)<= {'data_report','research'}:
+        if not available or not set(available)<= {'data_report','research','workspace_diagnostic'}:
             raise ValueError('invalid available inputs')
         if model not in {m.get('name') for m in send('/api/tags')['models']}:
             raise RuntimeError('model not installed')
@@ -79,11 +83,13 @@ def local_bound_proposer(model, *, send=request):
         if count is not None:
             schema['properties']['steps'].update(minItems=count,maxItems=count)
         allowed=', '.join('{"tool":"'+name+'"}' for name in sorted(available))
-        system='Return a JSON object with key steps. Choose exact tools for the requested task. Input tools: '+allowed+'. data_report means analyze CSV; research means search supplied sources. For these input tools, the ONLY field is tool. The server binds the inputs. Other tools: calculator with operation sum or multiply; static_page with title and description. Unsupported tasks: {"steps":[]}. Copy quoted text exactly. Do not invent inputs.'
+        system='Return a JSON object with key steps. Choose exact tools for the requested task. Input tools: '+allowed+'. data_report means analyze supplied CSV; research means search only operator-supplied source text; workspace_diagnostic means perform a read-only diagnostic of this isolated WORK workspace. For these input tools, the ONLY field is tool. The server binds the supplied inputs. Other tools: calculator with operation sum or multiply; static_page with title and description. Unsupported tasks: {"steps":[]}. Copy quoted text exactly. Do not invent inputs or diagnostic IDs.'
         if count is not None:
             system+=f' Return exactly {count} steps. No additional steps.'
-        for attempt in range(2):
-            result=send('/api/chat',{'model':model,'stream':False,'format':schema,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+(' Your last response was invalid. Return only the exact tool fields, no arguments.' if attempt else '')},{'role':'user','content':text}]})
+        formats=[schema,'json']
+        for attempt,fmt in enumerate(formats):
+            retry=' Previous output did not satisfy the plan schema. Return JSON only; check the exact stage count, order, allowed tools, and quoted text.' if attempt else ''
+            result=send('/api/chat',{'model':model,'stream':False,'format':fmt,'think':False,'options':{'temperature':0,'num_predict':2048},'messages':[{'role':'system','content':system+retry},{'role':'user','content':text}]})
             if result.get('done') is not True or result.get('done_reason','stop')!='stop':
                 raise RuntimeError('incomplete response')
             raw=result['message']['content']

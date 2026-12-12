@@ -123,26 +123,27 @@ class MissionPlanner:
             raise ValueError('invalid instruction')
         ident = hashlib.sha256(text.strip().encode()).hexdigest()
         return self._submit(text,ident,lambda:self.propose(text),parse_plan)
-    def submit_bound(self,text,csv,query,sources):
+    def submit_bound(self,text,csv,query,sources,diagnostic_check_id=None):
         if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
             raise ValueError("invalid instruction")
-        bundle=bundle_inputs(csv,query,sources)
+        bundle=bundle_inputs(csv,query,sources,diagnostic_check_id)
         ident=hashlib.sha256(("bound:"+canonical({"instruction":text.strip(),"bundle":bundle})).encode()).hexdigest()
         if self.bound_propose is None:
             return {"id":ident,"status":"runtime_unavailable","steps":None,"mission_id":None}
         def parse(raw):
             steps=bind_plan(raw,bundle,explicit_stage_count(text))
+            validate_steps(steps)
             for key,value in requested_literals(text):
                 if not any(s.get("tool")=="static_page" and s.get(key)==value for s in steps):
                     raise ValueError("quoted text mismatch")
             return steps
         return self._submit(text,ident,lambda:self.bound_propose(text,tuple(bundle)),parse)
-    def submit_specialist(self,role,text,csv='',query='',sources=None):
+    def submit_specialist(self,role,text,csv='',query='',sources=None,diagnostic_check_id=None):
         tools=allowed(role)
         if not isinstance(text,str) or not 1<=len(text.strip())<=3300 or len(text)>3300:
             raise ValueError('invalid instruction')
         sources=[] if sources is None else sources
-        bundle=bundle_inputs(csv,query,sources) if csv or query or sources else {}
+        bundle=bundle_inputs(csv,query,sources,diagnostic_check_id) if csv or query or sources or diagnostic_check_id is not None else {}
         if any(tool not in tools for tool in bundle):
             raise ValueError('input outside assigned role')
         if not bundle and not set(tools)&{'static_page','calculator'}:
