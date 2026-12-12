@@ -191,7 +191,7 @@ const mountRadar19=(root)=>{
          link.textContent="Ficha de Minciencias #"+ref.url.split("/").pop();
          const cutoff=ref.cutoff;
          const elapsed=cutoff?.state==="published_cutoff_passed"&&typeof cutoff.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(cutoff.date);
-         li.append(link,document.createTextNode(!answered?" · no se pudo leer":elapsed?" · cierre publicado: "+stampDate(cutoff.date)+" (ya pasó)":" · requisitos sin verificar"));
+         li.append(link,document.createTextNode(!answered?" · no se pudo leer":elapsed?" · cierre publicado: "+cutoff.date.split("-").reverse().join("/")+" (ya pasó)":" · requisitos sin verificar"));
          details.append(li);
        }
      }
