@@ -199,6 +199,55 @@ const mountRadar19=(root)=>{
  refresh.addEventListener("click",()=>void run("status"));
  void run("status");
 };
+// Opt-in expansion slots. Keep the established Radar 19 and legacy controls unchanged.
+const mountRadar42Slot=(root,slot)=>{
+ const token=session;
+ if(!token||!radar42Catalog.some(x=>x[0]===slot&&x[3]===null)||slot==="LAT-04")return;
+ const active=()=>session===token&&!!radarTree.querySelector('[data-slot="'+slot+'"][aria-current="true"]');
+ const box=document.createElement("section"),note=document.createElement("p");
+ const results=document.createElement("ul"),search=document.createElement("button"),refresh=document.createElement("button");
+ search.type=refresh.type="button";search.textContent="Buscar en este radar";refresh.textContent="Actualizar estado";
+ note.setAttribute("role","status");box.append(note,search,refresh,results);
+ let key=null,busy=false;
+ const states={idle:"Sin búsquedas",queued:"Búsqueda en cola",working:"Búsqueda en curso",sources_checked:"Fuentes consultadas",partial:"Respondió solo una parte de las fuentes",blocked:"Ninguna fuente respondió"};
+ const run=async action=>{
+  if(!active()||busy)return;
+  busy=true;search.disabled=refresh.disabled=true;
+  try{
+   if(action==="buscar")key??=crypto.randomUUID();
+   const r=await request("/rest/v1/rpc/sjm_radar42_slot_v1",{p_slot:slot,p_action:action,p_request:action==="buscar"?key:null},token);
+   if(!r.ok)throw new Error("slot_unavailable");
+   const v=await r.json();
+   if(!active()||v?.slot!==slot)return;
+   if(v.state==="not_enabled"){box.remove();return;}
+   if(!Object.hasOwn(states,v.state)||typeof v.paused!=="boolean")throw new Error("invalid_slot");
+   results.replaceChildren();
+   const evidence=v.report?.sources;
+   if(!["idle","queued","working"].includes(v.state)){
+    if(!Array.isArray(evidence)||evidence.length<2||evidence.length>3||
+       v.report.verifiedOpportunities!==0||v.report.submissions!==0)throw new Error("invalid_slot_report");
+    for(const source of evidence){
+     if(typeof source.name!=="string"||typeof source.caveat!=="string"||typeof source.responded!=="boolean"||
+        typeof source.url!=="string"||!/^https:\/\/[a-z0-9.-]+\/[^\s]*$/.test(source.url))throw new Error("invalid_slot_source");
+     const li=document.createElement("li"),link=document.createElement("a");
+     link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=source.name;
+     li.append(link,document.createTextNode((source.responded?" · Respondió. ":" · No respondió. ")+source.caveat));
+     results.append(li);
+    }
+   }
+   if(!box.isConnected)root.prepend(box);
+   note.textContent=(v.paused?"Radar Mundial en pausa. ":"")+states[v.state]+(evidence?". No confirma oportunidades aptas ni postulaciones.":"");
+   search.textContent="Buscar en este radar";
+   if(action==="buscar")key=null;
+   search.disabled=v.paused||v.state==="queued"||v.state==="working";
+  }catch{
+   if(active()&&box.isConnected){note.textContent="No se pudo comprobar el estado. Consulte antes de repetir.";search.disabled=false;}
+  }finally{busy=false;refresh.disabled=false;}
+ };
+ search.addEventListener("click",()=>{if(search.textContent!=="Confirmar búsqueda"){search.textContent="Confirmar búsqueda";return;}void run("buscar");});
+ refresh.addEventListener("click",()=>void run("status"));
+ void run("status");
+};
 const radarDisplayState=(row,legacy)=>!legacy||!row?["preparation","En preparación"]:row.last_source_evidence_at?["evidence","Evidencia registrada"]:["no-evidence","Conectado, sin evidencia registrada"];
 const buildRadarTree=panel=>{
   const regions=new Map(), state=new Map(Array.from(radarTree.querySelectorAll(".radar-region"),x=>[x.dataset.region,x.open]));
@@ -221,7 +270,7 @@ const buildRadarTree=panel=>{
       byId("section-title").textContent=lane;byId("description").textContent=region+" · "+code;
       byId("report").hidden=true;byId("command-status").hidden=true;
       const detail=byId("overview");detail.hidden=false;
-      byId("section").dataset.mode="category";byId("section").setAttribute("aria-label",lane+" · "+region);detail.replaceChildren();renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));if(code==="LAT-04")mountRadar19(detail);byId("section").scrollIntoView({block:"nearest"});
+      byId("section").dataset.mode="category";byId("section").setAttribute("aria-label",lane+" · "+region);detail.replaceChildren();renderHistory(detail,regionKeys.indexOf(code.split("-")[0])+1,Number(code.split("-")[1]));if(code==="LAT-04")mountRadar19(detail);else if(!legacy)mountRadar42Slot(detail,code);byId("section").scrollIntoView({block:"nearest"});
     });
   }
 };
