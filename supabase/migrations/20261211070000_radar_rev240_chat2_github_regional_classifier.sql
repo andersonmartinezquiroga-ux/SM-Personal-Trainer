@@ -89,7 +89,8 @@ BEGIN
   -- Some feed titles omit the country while the official eligibility note states
   -- it explicitly. Accept only positive "official posting/listing lists ..." text;
   -- a negative note such as "does not list Colombia" must not assign Radar 1.
-  IF geo_note ~* 'official[[:space:]]+(posting|listing)[[:space:]]+lists?[^.]{0,80}(colombia|chile|méxico|mexico|perú|peru|brasil|brazil|argentina|costa rica|panamá|panama|ecuador|bolivia|paraguay|uruguay|venezuela|guatemala|honduras|el salvador|nicaragua|belize|belice|cuba|república dominicana|republica dominicana|dominican republic|haiti|haití|jamaica|trinidad|barbados|bahamas|guyana|surinam|suriname|puerto rico|latam|latin america|latinoamérica|latinoamerica|hispanoamérica|hispanoamerica|south america|caribbean|caribe|centroamérica|centroamerica)' THEN
+  IF geo_note !~* '(^|[^a-z])(exclud(e|es|ed|ing)|outside|except|not|ineligible|unavailable|excepto|exclu(y|i)[a-záéíóú]*)([^a-z]|$)'
+     AND geo_note ~* 'official[[:space:]]+(posting|listing)[[:space:]]+lists?[^.]{0,80}(colombia|chile|méxico|mexico|perú|peru|brasil|brazil|argentina|costa rica|panamá|panama|ecuador|bolivia|paraguay|uruguay|venezuela|guatemala|honduras|el salvador|nicaragua|belize|belice|cuba|república dominicana|republica dominicana|dominican republic|haiti|haití|jamaica|trinidad|barbados|bahamas|guyana|surinam|suriname|puerto rico|latam|latin america|latinoamérica|latinoamerica|hispanoamérica|hispanoamerica|south america|caribbean|caribe|centroamérica|centroamerica)' THEN
     RETURN 1;
   END IF;
 
