@@ -35,7 +35,7 @@ function fixture({consent=false,voices=[{lang:'es-CO',localService:true}]}={}){
     setConsent:value=>{allow=value}
   };
   const doc={getElementById:element,createElement:()=>({children:[],append(...items){this.children.push(...items)}})};
-  element('status');
+  element('status').textContent='Ninguna prueba de micrófono o altavoz iniciada.';
   bindDeviceCheck(win,doc);
   return {win,doc,e:elements,calls};
 }
