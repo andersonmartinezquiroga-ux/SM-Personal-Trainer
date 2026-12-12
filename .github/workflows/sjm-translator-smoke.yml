@@ -9,7 +9,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -42,9 +42,79 @@ jobs:
           test -x "$sdk/emulator/emulator"
           test -e /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-          echo no | "$tools/avdmanager" create avd --force --name sjm-smoke --package "$image"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$tools/avdmanager" create avd --force --name sjm-smoke --package "$image" --path "$ANDROID_AVD_HOME/sjm-smoke.avd"
+          # Use one explicit AVD location for both avdmanager and emulator.
+          test -s "$ANDROID_AVD_HOME/sjm-smoke.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/sjm-smoke.avd" > "$ANDROID_AVD_HOME/sjm-smoke.ini"
+          "$sdk/emulator/emulator" -list-avds | tee evidence/avds.txt
+          grep -Fxq sjm-smoke evidence/avds.txt
           nohup "$sdk/emulator/emulator" -avd sjm-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > evidence/emulator.log 2>&1 < /dev/null &
-          timeout 180 adb wait-for-device
+          emupid=$!
+          for i in $(seq 1 120); do
+            kill -0 "$emupid" 2>/dev/null || { cat evidence/emulator.log; exit 1; }
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+      - name: Install and launch exact APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg=com.sjm.translator
+          adb install exact-apk/app-debug.apk | tee evidence/install.txt
+          grep -q Success evidence/install.txt
+          adb logcat -c
+          adb shell am start -W -n "$pkg/.MainActivity" | tee evidence/launch.txt
+          grep -q 'Status: ok' evidence/launch.txt
+          sleep 3
+          adb shell pidof "$pkg" | tee evidence/pid.txt
+          test -s evidence/pid.txt
+          adb shell dumpsys package "$pkg" > evidence/package.txt
+          grep -q 'android.permission.RECORD_AUDIO: granted=false' evidence/package.txt
+          adb shell dumpsys meminfo "$pkg" > evidence/memory.txt
+          adb shell uiautomator dump /sdcard/sjm-smoke.xml
+          adb pull /sdcard/sjm-smoke.xml evidence/home.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          nodes=list(E.parse('evidence/home.xml').iter('node'))
+          assert any('SJM UNIVERSAL TRANSLATOR' in n.get('text','') for n in nodes)
+          assert any('Modo silencioso' in n.get('text','') and n.get('checked')=='true' for n in nodes)
+          print('PASS: launch, title, default silent mode, microphone permission not granted')
+          PY
+          adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT SJM_SMOKE_ONLY -n "$pkg/.MainActivity"
+          sleep 2
+          adb shell uiautomator dump /sdcard/sjm-smoke.xml
+          adb pull /sdcard/sjm-smoke.xml evidence/share.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          texts=[n.get('text','') for n in E.parse('evidence/share.xml').iter('node')]
+          assert any('Texto recibido' in t for t in texts), texts
+          assert any('Importar' in t for t in texts), texts
+          assert any('Cancelar' in t for t in texts), texts
+          print('PASS: shared synthetic text requires explicit confirmation')
+          PY
+          adb shell input keyevent 4
+          adb shell pidof "$pkg"
+          adb logcat -d -s AndroidRuntime:E > evidence/runtime-errors.txt
+          if grep -q 'Process: com.sjm.translator' evidence/runtime-errors.txt; then exit 1; fi
+          echo 'PASS: exact APK smoke; not a real-device or voice/translation test' | tee evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SJM-v03-smoke-evidence
+          path: evidence/
+          retention-days: 7
+; then break; fi
+            sleep 2
+          done
+          timeout 15 adb wait-for-device
           for i in $(seq 1 90); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
