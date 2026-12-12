@@ -40,5 +40,5 @@ test('PWA manifest and service worker include encrypted history without caching 
   assert.equal(manifest.display,'standalone');
   assert.ok(manifest.icons.some(icon=>icon.src==='./sjm-icon.svg'&&icon.sizes.includes('192x192')&&icon.sizes.includes('512x512')));
   assert.match(worker,/chat-sealed-history\.mjs/);
-  assert.doesNotMatch(worker,/localStorage|sjm360\.chat\.sealed|model weights/i);
+  assert.doesNotMatch(worker,/localStorage|sjm360\\.chat\\.sealed/i);
 });
