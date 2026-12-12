@@ -85,6 +85,27 @@ class MultiRoleAcceptanceTests(unittest.TestCase):
             self.assertIsInstance(qwen.calls[0]['format'],dict)
             self.assertEqual(qwen.calls[1]['format'],'json')
 
+    def test_literal_mismatch_is_retried_without_changing_the_owner_text(self):
+        class MisspelledFirst(FakeQwen):
+            def __call__(self,path,payload=None):
+                reply=super().__call__(path,payload)
+                if path=='/api/chat' and len(self.calls)==1:
+                    proposal=json.loads(reply['message']['content'])
+                    proposal['steps'][2]['title']+='-incorrect'
+                    reply['message']['content']=json.dumps(proposal)
+                return reply
+        with tempfile.TemporaryDirectory() as folder:
+            qwen=MisspelledFirst()
+            result=acceptance(MODEL,folder,send=qwen)
+            self.assertTrue(result['passed'],result)
+            self.assertEqual(len(qwen.calls),2)
+            first,second=qwen.calls
+            fields=next(opt['properties'] for opt in first['format']['properties']['steps']['items']['anyOf']
+                        if opt['properties']['tool']['enum']==['static_page'])
+            self.assertEqual(fields['description']['enum'],['Prueba multietapa local'])
+            self.assertTrue(fields['title']['enum'][0].startswith('SJM-'))
+            self.assertEqual(second['format'],'json')
+
     def test_runtime_unavailable_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             def unavailable(path,payload=None):
