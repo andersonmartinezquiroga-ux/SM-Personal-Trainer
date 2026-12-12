@@ -114,14 +114,49 @@ class Tests(unittest.TestCase):
         self.assertEqual(r['steps'],expected);self.assertEqual(r['status'],'awaiting_approval')
         self.assertEqual(calls[0]['format'],'json');self.assertEqual(calls[1]['format']['properties']['steps']['maxItems'],2)
         self.assertEqual(Scheduler(self.w).active(),[])
-    def test_alternate_format_still_blocks_invalid(self):
+    def test_calculator_schema_and_retry_follow_explicit_intent(self):
+        for role,word,operation in (('01','multiplicación','multiply'),('03','suma','sum')):
+            calls=[]
+            expected=[{'tool':'calculator','operation':operation}]
+            def send(path,payload=None):
+                if path=='/api/tags': return {'models':[{'name':'qwen3:4b'}]}
+                calls.append(payload)
+                raw=PAGE if len(calls)==1 else json.dumps({'steps':expected})
+                return {'done':True,'message':{'content':raw}}
+            p=MissionPlanner(self.w,local_proposer('qwen3:4b',send=send))
+            actual=p.submit_specialist(role,'Una etapa: crea una calculadora de '+word+'.')
+            self.assertEqual(actual['status'],'awaiting_approval')
+            self.assertEqual(actual['steps'],expected)
+            self.assertEqual(len(calls),2)
+            schema=calls[0]['format']['properties']['steps']
+            self.assertEqual(schema['minItems'],1)
+            self.assertEqual(schema['maxItems'],1)
+            options=schema['items']['anyOf']
+            self.assertEqual([x['properties']['tool']['enum'] for x in options],[['calculator']])
+            self.assertEqual(options[0]['properties']['operation']['enum'],[operation])
+        self.assertEqual(Scheduler(self.w).active(),[])
+
+    def test_explicit_wrong_operation_fails_closed_even_for_custom_proposer(self):
+        p=MissionPlanner(self.w,lambda _:CALC)
+        result=p.submit_specialist('01','Una etapa: crea una calculadora de multiplicación.')
+        self.assertEqual(result['status'],'blocked')
+        self.assertFalse(p.decide(result['id'],True))
+        self.assertEqual(Scheduler(self.w).active(),[])
+
+    def test_calculator_mention_in_page_does_not_force_calculator(self):
+        p=MissionPlanner(self.w,lambda _:PAGE)
+        result=p.submit_specialist('01','Una etapa: crea una página para documentar la calculadora.')
+        self.assertEqual(result['status'],'awaiting_approval')
+        self.assertEqual(result['steps'],json.loads(PAGE)['steps'])
+
+    def test_unsupported_direct_calculator_is_blocked_without_model_call(self):
         calls=[]
         def send(path,payload=None):
             if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
             calls.append(payload);return {'done':True,'message':{'content':CALC}}
         p=MissionPlanner(self.w,local_proposer('qwen3:4b',send=send))
         r=p.submit_specialist('04','Crea una calculadora. Una etapa.')
-        self.assertEqual(r['status'],'blocked');self.assertEqual(len(calls),2);self.assertFalse(p.decide(r['id'],True))
+        self.assertEqual(r['status'],'blocked');self.assertEqual(len(calls),0);self.assertFalse(p.decide(r['id'],True))
         self.assertEqual(Scheduler(self.w).active(),[])
 
     def test_http(self):
