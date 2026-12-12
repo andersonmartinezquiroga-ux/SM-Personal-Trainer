@@ -43,6 +43,29 @@ def preserves_literals(raw, literals):
                    for step in steps) for key,value in literals)
 
 
+def explicit_calculator_intent(text):
+    """Recognize only a simple, affirmative, single-stage calculator order."""
+    match = re.fullmatch(
+        r'\s*(?:(?:exactamente\s+)?(?:una|1)\s+(?:sola\s+)?etapa\s*:\s*)?'
+        r'(?:crea|genera|haz|construye|prepara|desarrolla)\s+(?:una\s+)?calculadora'
+        r'(?:\s+de\s+(suma(?:s)?|adici[oó]n|multiplicaci[oó]n|producto(?:s)?))?'
+        r'\s*[.!]?(?:\s*(?:exactamente\s+)?(?:una|1)\s+(?:sola\s+)?etapa\s*[.!]?)?\s*',
+        text.casefold(),
+    )
+    if match is None:
+        return None
+    operation = match.group(1)
+    if operation is None:
+        return ('sum','multiply')
+    return ('sum',) if operation.startswith(('sum','adi')) else ('multiply',)
+
+
+def preserves_calculator_intent(steps, operations):
+    return (operations is None or
+            (len(steps) == 1 and steps[0].get('tool') == 'calculator'
+             and steps[0].get('operation') in operations))
+
+
 def local_proposer(model, *, send=request):
     if not isinstance(model, str) or not re.fullmatch(r'qwen[\w.-]*(?::[\w.-]+)?', model, re.I) or 'cloud' in model.lower():
         raise ValueError('local Qwen required')
@@ -67,7 +90,12 @@ def local_proposer(model, *, send=request):
         return '{"steps":[]}'
     def specialist(text, tools):
         options = []
-        fields = {'calculator': {'operation': {'type':'string','enum':['sum','multiply']}},
+        calculator = explicit_calculator_intent(text)
+        if calculator is not None:
+            if 'calculator' not in tools:
+                return '{"steps":[]}'
+            tools = ('calculator',)
+        fields = {'calculator': {'operation': {'type':'string','enum':list(calculator or ('sum','multiply'))}},
                   'static_page': {'title': {'type':'string'}, 'description': {'type':'string'}}}
         literals=requested_literals(text)
         for key,spec in fields['static_page'].items():
@@ -81,13 +109,15 @@ def local_proposer(model, *, send=request):
         if not options: raise ValueError('no available tools')
         if model not in {m.get('name') for m in send('/api/tags')['models']}:
             raise RuntimeError('model not installed')
-        count=explicit_stage_count(text)
+        count=1 if calculator is not None else explicit_stage_count(text)
         schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':options},'maxItems':count or 8}},'required':['steps'],'additionalProperties':False}
         if count is not None:
             schema['properties']['steps']['minItems']=count
         system='Return JSON with key steps. Use only the allowed tools. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Do not add unrequested steps.'
         examples={'calculator':'{"tool":"calculator","operation":"sum"} or {"tool":"calculator","operation":"multiply"}', 'static_page':'{"tool":"static_page","title":"...","description":"..."}'}
         system+=' Allowed step formats: '+ '; '.join(examples[t] for t in tools if t in examples)+'. Preserve the requested order.'
+        if calculator is not None:
+            system+=' The user explicitly wants a calculator, not an HTML page. Allowed operations for this request: '+', '.join(calculator)+'.'
         if count is not None: system+=f' For supported requests return exactly {count} steps.'
         else: system+=' Unsupported requests: {"steps":[]}.'
         # A single-stage grammar and a multi-stage JSON proposal have different
@@ -102,6 +132,7 @@ def local_proposer(model, *, send=request):
                 steps=parse_plan(raw)
                 if any(step['tool'] not in tools for step in steps): continue
                 if count is not None and len(steps)!=count: continue
+                if not preserves_calculator_intent(steps,calculator): continue
                 if preserves_literals(raw,requested_literals(text)): return raw
             except (ValueError,TypeError): pass
         return '{"steps":[]}'
@@ -149,8 +180,11 @@ class MissionPlanner:
         if not bundle and not set(tools)&{'static_page','calculator'}:
             raise ValueError('role requires supplied inputs')
         ident=hashlib.sha256(('role:'+canonical({'role':role,'instruction':text.strip(),'bundle':bundle})).encode()).hexdigest()
+        calculator=explicit_calculator_intent(text) if not bundle else None
         prompt=text+'\nHerramientas permitidas para este encargo: '+', '.join(tools)+'. No uses otras herramientas.'
         def generate():
+            if calculator is not None and 'calculator' not in tools:
+                return '{"steps":[]}'
             if bundle:
                 if self.bound_propose is None: raise RuntimeError('bound planner unavailable')
                 return self.bound_propose(prompt,tuple(bundle))
@@ -159,6 +193,7 @@ class MissionPlanner:
         def parse(raw):
             steps=bind_plan(raw,bundle,explicit_stage_count(text)) if bundle else parse_plan(raw)
             validate_role(role,steps)
+            if not preserves_calculator_intent(steps,calculator): raise ValueError('calculator intent mismatch')
             count=explicit_stage_count(text)
             if count is not None and count!=len(steps): raise ValueError('stage count mismatch')
             for key,value in requested_literals(text):
