@@ -12,6 +12,7 @@ from missions import Missions
 from mission_planner import MissionPlanner, local_proposer
 from bound_inputs import local_bound_proposer
 from local_chat import make_chat, ChatUnavailable
+from ia360_local_page import IA360_LOCAL_PAGE
 from mission_panel import ROUTES as PROPOSAL_ROUTES, dispatch as dispatch_proposal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -68,6 +69,8 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
             return self.headers.get('Host')==host and self.headers.get('Origin') in (None,'http://'+host)
         def do_GET(self):
             if not self.trusted(): return self.send_data(403,{'error':'origin'})
+            if self.path == '/ia360/':
+                return self.send_data(200,IA360_LOCAL_PAGE,'text/html; charset=utf-8')
             if self.path != '/': return self.send_data(404,{'error':'not_found'})
             self.send_data(200,PAGE,'text/html; charset=utf-8')
         def do_POST(self):
