@@ -54,6 +54,10 @@ textarea::placeholder{color:#9fb2c8}
 .button-grid{display:grid;grid-template-columns:1fr;gap:10px}
 .file-card{padding:13px;border:1px dashed #7897b8;border-radius:14px;background:#0d2035}
 .file-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.row{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.row button{width:100%;min-width:0}
+input[type=password]{display:block;width:100%;min-height:52px;padding:12px 15px;border:1px solid #8aa9cb;border-radius:15px;background:#091a2d;color:#fff}
+input[type=password]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .small{font-size:15px}
 .muted-note{font-size:14px;color:#b9cbe0}
 footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:14px;color:#b9cbe0}
@@ -63,6 +67,7 @@ footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:1
  .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
  .button-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .file-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .row{grid-template-columns:repeat(3,minmax(0,1fr))}
  .history article{max-width:82%}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
@@ -103,19 +108,19 @@ footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:1
       <textarea id="input" maxlength="1200" placeholder="Escribe aquí. El micrófono nunca se activa solo." disabled></textarea>
 
       <div class="button-grid" aria-label="Controles de voz">
-        <button class="secondary" type="button" id="dictate" aria-pressed="false">🎙 Dictar (voluntario)</button>
-        <button class="secondary" type="button" id="stopdictate" disabled>Detener dictado</button>
-        <button class="secondary" type="button" id="speak">🔊 Leer respuesta</button>
-        <button class="secondary" type="button" id="quiet">Detener lectura</button>
+        <button class="secondary" type="button" id="dictate" aria-pressed="false" aria-describedby="voice-status">🎙 Dictar (voluntario)</button>
+        <button class="secondary" type="button" id="stopdictate" aria-describedby="voice-status" aria-controls="input" disabled>Detener dictado</button>
+        <button class="secondary" type="button" id="speak" aria-describedby="voice-status">🔊 Leer respuesta</button>
+        <button class="secondary" type="button" id="quiet" aria-describedby="voice-status">Detener lectura</button>
       </div>
       <p id="voice-status" class="status" role="status" aria-live="polite">Voz opcional. El dictado y la lectura requieren una acción y confirmación.</p>
 
       <div class="file-card">
         <strong>Archivos de texto</strong>
-        <p class="small">Selecciona TXT, MD, CSV o JSON. El contenido se lee en este dispositivo y se muestra en el borrador; no se carga ni se envía automáticamente.</p>
+        <p class="small">Selecciona TXT, MD, CSV, JSON o LOG. El contenido se lee en este dispositivo y se muestra en el borrador; no se carga ni se envía automáticamente.</p>
         <div class="file-actions">
-          <button class="secondary" type="button" id="attach-file">Adjuntar archivo</button>
-          <button class="secondary" type="button" id="remove-file" disabled>Quitar archivo</button>
+          <button class="secondary" type="button" id="attach-file" aria-describedby="file-status">Adjuntar archivo</button>
+          <button class="secondary" type="button" id="remove-file" aria-describedby="file-status" disabled>Quitar archivo</button>
         </div>
         <input type="file" id="attachment-file" accept=".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json" hidden>
         <p id="file-status" class="muted-note" role="status" aria-live="polite">Ningún archivo seleccionado. Máximo 12 KB por archivo.</p>
@@ -128,18 +133,18 @@ footer{margin-top:22px;padding-top:16px;border-top:1px solid #3c526c;font-size:1
   <section class="panel" aria-labelledby="backup-title">
     <h2 id="backup-title">Historial y archivos de respaldo</h2>
     <div class="button-grid">
-      <button class="secondary" type="button" id="export-chat" disabled>Guardar historial JSON</button>
-      <button class="secondary" type="button" id="import-chat" disabled>Restaurar historial JSON</button>
+      <button class="secondary" type="button" id="export-chat" aria-describedby="backup-status" disabled>Guardar historial JSON</button>
+      <button class="secondary" type="button" id="import-chat" aria-describedby="backup-status" disabled>Restaurar historial JSON</button>
     </div>
     <input type="file" id="chat-file" accept=".json,application/json" hidden>
     <p id="backup-status" class="status" role="status" aria-live="polite">Respaldo manual local. No se guarda automáticamente.</p>
     <h3>Copia cifrada en este navegador</h3>
     <label for="local-phrase">Frase de cifrado (12 a 256 caracteres)</label>
     <input id="local-phrase" type="password" minlength="12" maxlength="256" autocomplete="off" aria-describedby="local-history-status">
-    <div class="row">
-      <button class="secondary" type="button" id="local-save" disabled>Guardar copia cifrada</button>
-      <button class="secondary" type="button" id="local-restore" disabled>Abrir copia cifrada</button>
-      <button class="secondary" type="button" id="local-delete" disabled>Eliminar copia cifrada</button>
+    <div class="row" role="group" aria-label="Controles de copia cifrada">
+      <button class="secondary" type="button" id="local-save" aria-describedby="local-history-status" disabled>Guardar copia cifrada</button>
+      <button class="secondary" type="button" id="local-restore" aria-describedby="local-history-status" disabled>Abrir copia cifrada</button>
+      <button class="secondary" type="button" id="local-delete" aria-describedby="local-history-status" disabled>Eliminar copia cifrada</button>
     </div>
     <p id="local-history-status" class="status" role="status" aria-live="polite">No se guarda nada automáticamente. Conserva la frase: la copia no se sincroniza y no se puede recuperar sin ella.</p>
     <p class="muted-note">El archivo JSON no está cifrado. Si adjuntas un archivo a un mensaje, su texto también quedará incluido en el historial y en el respaldo que decidas guardar.</p>
