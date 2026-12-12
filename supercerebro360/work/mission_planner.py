@@ -69,6 +69,11 @@ def local_proposer(model, *, send=request):
         options = []
         fields = {'calculator': {'operation': {'type':'string','enum':['sum','multiply']}},
                   'static_page': {'title': {'type':'string'}, 'description': {'type':'string'}}}
+        literals=requested_literals(text)
+        for key,spec in fields['static_page'].items():
+            exact={value for field,value in literals if field==key}
+            if len(exact)==1:
+                spec['enum']=[next(iter(exact))]
         for tool in tools:
             if tool not in fields: continue
             props={'tool':{'type':'string','enum':[tool]},**fields[tool]}
@@ -78,10 +83,13 @@ def local_proposer(model, *, send=request):
             raise RuntimeError('model not installed')
         count=explicit_stage_count(text)
         schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':options},'maxItems':count or 8}},'required':['steps'],'additionalProperties':False}
-        system='Return JSON with key steps. Use only the allowed tools. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Unsupported requests: {"steps":[]}. Do not add unrequested steps.'
+        if count is not None:
+            schema['properties']['steps']['minItems']=count
+        system='Return JSON with key steps. Use only the allowed tools. Calculator operation sum means addition; multiply means multiplication. Copy quoted title and description exactly. Do not add unrequested steps.'
         examples={'calculator':'{"tool":"calculator","operation":"sum"} or {"tool":"calculator","operation":"multiply"}', 'static_page':'{"tool":"static_page","title":"...","description":"..."}'}
         system+=' Allowed step formats: '+ '; '.join(examples[t] for t in tools if t in examples)+'. Preserve the requested order.'
         if count is not None: system+=f' For supported requests return exactly {count} steps.'
+        else: system+=' Unsupported requests: {"steps":[]}.'
         # A single-stage grammar and a multi-stage JSON proposal have different
         # failure modes. Try the alternative once; validate both identically.
         formats=['json',schema] if count and count>1 else [schema,'json']
