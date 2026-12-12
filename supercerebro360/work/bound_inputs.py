@@ -64,6 +64,14 @@ def bind_plan(raw, bundle, count=None):
     return result
 
 
+def requested_literals(text):
+    """Conservative check of explicitly quoted Spanish title/description values."""
+    fields = {'title':r'\btitulad[oa]\s+"([^"\r\n]+)"',
+              'description':r'\bdescripci[oó]n\s+"([^"\r\n]+)"'}
+    return [(key,value) for key,pattern in fields.items()
+            for value in re.findall(pattern,text,re.I)]
+
+
 def local_bound_proposer(model, *, send=request):
     if not isinstance(model,str) or not re.fullmatch(r'qwen[\w.-]*(?::[\w.-]+)?',model,re.I) or 'cloud' in model.lower():
         raise ValueError('local Qwen required')
@@ -76,8 +84,14 @@ def local_bound_proposer(model, *, send=request):
         def spec(tool,extra=None):
             props={'tool':{'type':'string','enum':[tool]},**(extra or {})}
             return {'type':'object','properties':props,'required':list(props),'additionalProperties':False}
+        literals=requested_literals(text)
+        page_fields={key:{'type':'string'} for key in ('title','description')}
+        for key in page_fields:
+            exact={value for field,value in literals if field==key}
+            if len(exact)==1:
+                page_fields[key]['enum']=[next(iter(exact))]
         choices=[spec(name) for name in sorted(available)]
-        choices += [spec('calculator',{'operation':{'type':'string','enum':['sum','multiply']}}),spec('static_page',{'title':{'type':'string'},'description':{'type':'string'}})]
+        choices += [spec('calculator',{'operation':{'type':'string','enum':['sum','multiply']}}),spec('static_page',page_fields)]
         schema={'type':'object','properties':{'steps':{'type':'array','items':{'anyOf':choices},'maxItems':8}},'required':['steps'],'additionalProperties':False}
         count=explicit_stage_count(text)
         if count is not None:
@@ -94,7 +108,10 @@ def local_bound_proposer(model, *, send=request):
                 raise RuntimeError('incomplete response')
             raw=result['message']['content']
             try:
-                bind_plan(raw,{name:{'tool':name} for name in available},count)
+                bound=bind_plan(raw,{name:{'tool':name} for name in available},count)
+                if not all(any(step.get('tool')=='static_page' and step.get(key)==value
+                               for step in bound) for key,value in literals):
+                    raise ValueError('quoted text mismatch')
                 return raw
             except (ValueError,TypeError):
                 pass
