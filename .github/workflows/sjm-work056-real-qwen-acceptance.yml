@@ -1,0 +1,72 @@
+name: SC360 WORK 056 - exact-source real Qwen acceptance
+on:
+  push:
+    branches: [lab/sc360-closure-056-real-qwen-20261212]
+    paths:
+      - '.github/workflows/sjm-work056-real-qwen-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  real-qwen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+      EXPECTED_BASE: b4c2721d56349d6f1c29a11cbd32a5b10384963b
+      EXPECTED_MODEL: 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7
+      EXPECTED_RUNTIME: 6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact source parity with WORK 056
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_BASE"
+          test "$(git diff --name-only "$EXPECTED_BASE" HEAD)" = .github/workflows/sjm-work056-real-qwen-acceptance.yml
+          git diff --check "$EXPECTED_BASE" HEAD
+          printf 'work056_source=%s workflow_head=%s\n' "$EXPECTED_BASE" "$(git rev-parse HEAD)"
+      - name: Install previously observed official runtime in ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
+      - name: Execute real model gates on loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          server_pid=$!
+          trap 'tail -n 60 "$RUNNER_TEMP/ollama.log" || true; kill "$server_pid" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          timeout 300 ollama pull qwen3:4b
+          ollama --version
+          curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,os,sys; m=[m for m in json.load(sys.stdin)["models"] if m["name"]=="qwen3:4b"]; assert len(m)==1 and m[0]["digest"]==os.environ["EXPECTED_MODEL"]; print("verified_qwen_digest="+m[0]["digest"])'
+          cd supercerebro360/work
+          export PYTHONPATH="$PWD/.."
+          rc=0
+          echo '=== Four-stage approved mission and delivery hashes ==='
+          python3 acceptance_multirole.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-mission" --autorizar-prueba || rc=1
+          echo '=== Real local IA 360 owner HTTP and opt-in private recall ==='
+          python3 acceptance_real_local_chat_055.py || rc=1
+          echo '=== Real local WORK specialist planner matrix ==='
+          python3 acceptance_role_matrix.py --model qwen3:4b --root "$RUNNER_TEMP/sc360-specialists" || rc=1
+          echo '=== Real local router: ten chat perspectives ==='
+          node ../acceptance_chat_roles_real.mjs || rc=1
+          exit "$rc"
