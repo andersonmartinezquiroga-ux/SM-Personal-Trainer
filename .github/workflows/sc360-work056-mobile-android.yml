@@ -15,6 +15,7 @@ on:
       - supercerebro360/manifest.webmanifest
       - supercerebro360/service-worker.js
       - supercerebro360/android_pwa_check.py
+      - supercerebro360/test-chat-runtime.mjs
       - supercerebro360/test-mobile-*.mjs
       - supercerebro360/test-device-check*.mjs
       - .github/workflows/sc360-work056-mobile-android.yml
