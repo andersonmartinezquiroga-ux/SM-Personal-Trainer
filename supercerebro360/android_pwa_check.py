@@ -175,6 +175,7 @@ def install_pwa():
 
 def main():
     server = None
+    exit_code = 0
     try:
         wait_for_boot()
         REPORT["api_level"] = adb("shell", "getprop", "ro.build.version.sdk")
@@ -209,7 +210,7 @@ def main():
     except Exception as exc:
         REPORT["blocker"] = str(exc)[:1200]
         REPORT["pwa_installation"] = "blocked_emulator_check_error"
-        sys.exit_code = 2
+        exit_code = 2
     finally:
         if server is not None:
             server.terminate()
@@ -221,6 +222,8 @@ def main():
             json.dumps(REPORT, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(REPORT, ensure_ascii=False, indent=2))
         print("MICROPHONE=NOT_REQUESTED SPEAKER_AUDIO=NOT_REQUESTED PHYSICAL_MOTOROLA=NOT_ACCESSED")
+    if exit_code:
+        raise SystemExit(exit_code)
 
 if __name__ == "__main__":
     main()
