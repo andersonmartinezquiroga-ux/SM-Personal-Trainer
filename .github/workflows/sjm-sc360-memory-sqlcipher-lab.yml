@@ -43,7 +43,7 @@ jobs:
           python3 -m py_compile work_panel.py acceptance_ia360_sqlcipher_gateway.py
           python3 acceptance_ia360_sqlcipher_gateway.py
   ia360-ui-sqlcipher-integration:
-    if: github.ref == 'refs/heads/lab/sc360-final-acceptance-matrix-20261213'
+    if: github.ref == 'refs/heads/lab/sc360-final-acceptance-matrix-20261213-acceptance'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
