@@ -1,0 +1,25 @@
+name: Radar - queue source evidence panel lab
+on:
+  push:
+    branches: [lab/radar-queue-source-panel-20261212]
+permissions:
+  contents: read
+jobs:
+  isolated-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Existing drain and worker checks
+        working-directory: sjm-executor
+        run: |
+          python3 radar_cloud_continuation_candidate.py
+          python3 radar_worker.py --self-test
+      - name: Queue to source to SQLite to existing panel JavaScript
+        working-directory: sjm-executor
+        run: python3 check_radar_queue_source_panel.py
