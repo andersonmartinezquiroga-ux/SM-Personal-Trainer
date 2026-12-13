@@ -194,7 +194,8 @@ def main(real_qwen=False):
         same_thread_context = first_trace[3]
         assert any(m.get("role") == "user" and MARKER in m.get("content", "")
                    for m in same_thread_context), same_thread_context
-        assert any(m.get("role") == "assistant" and ANSWER in m.get("content", "")
+        stored_answer = stored[0]["answer"]
+        assert any(m.get("role") == "assistant" and stored_answer in m.get("content", "")
                    for m in same_thread_context), same_thread_context
         other_thread_context = first_trace[4]
         assert MARKER not in json.dumps(other_thread_context, ensure_ascii=False)
@@ -209,7 +210,7 @@ def main(real_qwen=False):
         recovery_trace = read_trace(trace_recovery)
         assert len(recovery_trace) == 2, len(recovery_trace)
         assert any(MARKER in m.get("content", "") for m in recovery_trace[0]), recovery_trace[0]
-        assert any(ANSWER in m.get("content", "") for m in recovery_trace[0]), recovery_trace[0]
+        assert any(stored_answer in m.get("content", "") for m in recovery_trace[0]), recovery_trace[0]
         assert not any(MARKER in m.get("content", "") for m in recovery_trace[1]), recovery_trace[1]
         assert PrivateChatMemory(root, OWNER_KEY).read(thread_id) == []
 
@@ -243,7 +244,7 @@ def main(real_qwen=False):
             "first_stage": first,
             "recovery_stage": recovered,
             "personal_data": False,
-            "external_network_calls": 0,
+            "inference_external_network_calls": 0,
             "production": False,
             "device_tested": False,
         }, ensure_ascii=False, sort_keys=True))
