@@ -1,0 +1,30 @@
+name: SC360 - encrypted SQLite memory lab
+on:
+  push:
+    branches: [lab/sc360-memory-sqlcipher-20261212]
+    paths:
+      - 'supercerebro360/work/private_chat_memory_sqlcipher.py'
+      - 'supercerebro360/work/test_private_chat_memory_sqlcipher.py'
+      - '.github/workflows/sjm-sc360-memory-sqlcipher-lab.yml'
+permissions:
+  contents: read
+jobs:
+  encrypted-memory-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify runtime
+        run: python3 --version
+      - name: Install pinned open-source SQLCipher DB-API wheel
+        run: python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: sqlcipher3==0.6.5
+      - name: Encrypted disk, sidecar, temp, log, restart and key-failure acceptance
+        working-directory: supercerebro360/work
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          python3 -m py_compile private_chat_memory_sqlcipher.py test_private_chat_memory_sqlcipher.py
+          python3 test_private_chat_memory_sqlcipher.py
