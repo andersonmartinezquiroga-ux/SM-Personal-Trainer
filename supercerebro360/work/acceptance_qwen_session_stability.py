@@ -172,6 +172,7 @@ def acceptance(model, report_path):
         "production_touched": False,
         "deployment_performed": False,
     }
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     log_path = report_path.parent / "ollama.log"
     server = None
     log = None
