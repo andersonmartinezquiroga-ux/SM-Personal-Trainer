@@ -48,16 +48,16 @@
 
 | Puerta | Veredicto | Fuente exacta | Dependencia/bloqueo restante |
 |---|---|---|---|
-| A01 Motor real | **PARCIAL** — Qwen3:4B real respondió y recuperó sesiones en runner temporal. | CI 49045777205; CI 49002779875; RELEVO-057.md. | Ejecución y reinicio en el equipo objetivo; recursos medidos; continuidad real. |
+| 01 Motor real | **PARCIAL** — Qwen3:4B real completó sesiones y recuperación en runner temporal; la misión WORK conjunta también se aceptó en runner. | CI 49045777205; CI 49044748622; CI 49002779875; RELEVO-057.md. | Ejecución y reinicio en el equipo objetivo; recursos medidos; continuidad real. |
 | 02 Diez perfiles | **PARCIAL** — 10/10 respuestas de prompts de rol, pero no se demuestra toda la selección, divergencia y abstención exigida; son perspectivas sobre un motor compartido. | CI 49002779875; core.py, collective.py; RELEVO-057.md. | Recepción Control 8/10; roles 01 y 07 sin recibo; no hay diez ejecutores. |
-| A03 Inventario | **PASS documental 24/24**. IDs, dependencias, estados, responsables, evidencias, criterios y planes validados. | RELEVO-050.md; validate_component_inventory_050.py; CI 49046421606. | La validación documental no implementa ni acepta los 24 componentes. |
+| 03 Inventario | **PASS documental 24/24**. IDs, dependencias, estados, responsables, evidencias, criterios y planes validados. | RELEVO-050.md; validate_component_inventory_050.py; CI 49046421606. | La validación documental no implementa ni acepta los 24 componentes. |
 | 04 Memoria | **PARCIAL** — PASS del slice UI/SQLCipher: consentimiento, aislamiento entre dos IDs de conversación, reinicio y borrado. | CI 49044479422; CI 49066480529; CI 49074918955. | No se probó expiración ni aislamiento dueño/aplicación Supabase; faltan almacén persistente de claves y migración. |
 | 05 WORK | **PARCIAL** — misión sintética con cuatro etapas, hashes, recuperación y cuatro trabajos reportados completados. | CI 49044748622; job WORK 057 150864816223; WORK01_ACCEPTANCE_RESULT y WORK01_PARALLEL_RESULT; referencia 86bb4dc según Control. | No demuestra servicio permanente, cuatro ejecutores autónomos, herramientas OS/navegador ni efectos externos exactamente una vez. |
-| A06 Herramientas | **PARCIAL**: herramientas locales acotadas y rechazos negativos probados. | work_tools.py, test_work_tools.py, test_specialists.py; CI 49046421606. | MCP no implementado; no hay shell/navegador general ni catálogo de herramientas externas aceptado. |
+| 06 Herramientas | **PARCIAL**: herramientas locales acotadas y rechazos negativos probados. | work_tools.py, test_work_tools.py, test_specialists.py; CI 49046421606. | MCP no implementado; no hay shell/navegador general ni catálogo de herramientas externas aceptado. |
 | 07 IA 360 | **PARCIAL** — PASS de integración del slice UI→HTTP→SQLCipher con fixture sintético. | CI 49044479422; CI 49066480529; CI 49074918955. | No acepta por sí solo identidad/token completo, Qwen en el equipo objetivo, Supabase ni gestión real de claves. |
 | 08 Kairós | **PARCIAL** — PASS de regresión loopback (18 pruebas), no de acuse real tras control del titular. | CI 49046421606; test_kairos_receipt_lab, test_kairos_receipt_loopback, test_kairos_macro_response_fixture, test_kairos_raw_wire_acceptance. | Sin macro real, Motorola ni servicio persistente. |
-| A09 Móvil | **PARCIAL**: pruebas JS de voz y accesibilidad aprobadas. | CI 49046421606; mobile-voice.mjs; test-mobile-voice.mjs; RELEVO-057.md. | El job Android/ADB falló; no hay aceptación física Motorola ni APK instalado y verificado. |
-| A10 QA | **PASS de regresión 258/258; aceptación global PARCIAL**. | CI 49046421606; workflow sjm-work057-closure.yml; esta matriz. | No se cierran las puertas de dispositivo, servicio permanente, Supabase ni componentes no implementados. |
+| 09 Móvil | **PARCIAL**: pruebas JS de voz y accesibilidad aprobadas. | CI 49046421606; mobile-voice.mjs; test-mobile-voice.mjs; RELEVO-057.md. | El job Android/ADB falló; no hay aceptación física Motorola ni APK instalado y verificado. |
+| 10 QA | **PASS de regresión 258/258; aceptación global PARCIAL**. | CI 49046421606; workflow sjm-work057-closure.yml; esta matriz. | No se cierran las puertas de dispositivo, servicio permanente, Supabase ni componentes no implementados. |
 
 ## 4. Matriz obligatoria C01–C24
 
