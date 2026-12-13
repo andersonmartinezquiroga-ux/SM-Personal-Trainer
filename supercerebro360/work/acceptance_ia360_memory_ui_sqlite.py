@@ -76,7 +76,7 @@ def serve_child(root, owner_key_hex, token, trace_path, real_qwen=False):
         server.serve_forever()
 
 
-def start_server(root, trace_path):
+def start_server(root, trace_path, real_qwen=False):
     env = os.environ.copy()
     env["PYTHONPATH"] = str(HERE.parent) + os.pathsep + env.get("PYTHONPATH", "")
     proc = subprocess.Popen(
@@ -84,6 +84,7 @@ def start_server(root, trace_path):
             sys.executable, str(Path(__file__).resolve()), "--serve",
             "--root", str(root), "--owner-key-hex", OWNER_KEY.hex(),
             "--token", TOKEN, "--trace", str(trace_path),
+            *(["--real-qwen"] if real_qwen else []),
         ],
         cwd=str(HERE),
         env=env,
@@ -127,9 +128,10 @@ def stop_server(proc):
         proc.stdout.close()
 
 
-def run_ui(origin, stage, thread_id=None):
+def run_ui(origin, stage, thread_id=None, real_qwen=False):
     result = subprocess.run(
-        ["node", str(NODE_TEST), origin, TOKEN, stage, thread_id or ""],
+        ["node", str(NODE_TEST), origin, TOKEN, stage, thread_id or "",
+         "real-qwen" if real_qwen else "fixture"],
         cwd=str(HERE),
         capture_output=True,
         text=True,
@@ -153,7 +155,7 @@ def read_trace(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def main():
+def main(real_qwen=False):
     if not NODE_TEST.is_file():
         raise RuntimeError("Node UI acceptance script is missing")
     with tempfile.TemporaryDirectory(prefix="sc360-ia360-ui-sqlite-") as tmp:
@@ -163,16 +165,22 @@ def main():
         trace_recovery = Path(tmp) / "model-recovery.jsonl"
 
         # Stage 1: actual IA360 page/script, real loopback HTTP, real SQLite.
-        proc, origin = start_server(root, trace_first)
+        if real_qwen:
+            from probe_local import request
+            catalog = request("/api/tags")
+            if MODEL not in {item.get("name") for item in catalog.get("models", [])}:
+                raise RuntimeError("qwen3:4b is not already installed on the loopback Ollama runtime")
+        proc, origin = start_server(root, trace_first, real_qwen=real_qwen)
         try:
-            first = run_ui(origin, "first")
+            first = run_ui(origin, "first", real_qwen=real_qwen)
         finally:
             stop_server(proc)
 
         thread_id = first["thread"]
         memory_after_restart = PrivateChatMemory(root, OWNER_KEY)
         stored = memory_after_restart.read(thread_id)
-        assert stored == [{"question": QUESTION, "answer": ANSWER}], stored
+        assert len(stored) == 1 and stored[0]["question"] == QUESTION, stored
+        assert isinstance(stored[0]["answer"], str) and stored[0]["answer"].strip(), stored
         assert stat.S_IMODE(memory_after_restart.directory.stat().st_mode) == 0o700
         assert stat.S_IMODE(memory_after_restart.path.stat().st_mode) == 0o600
         assert OWNER_KEY not in memory_after_restart.path.read_bytes()
@@ -192,9 +200,9 @@ def main():
         assert MARKER not in json.dumps(other_thread_context, ensure_ascii=False)
 
         # Stage 2: terminate the server process and start a fresh process on the same SQLite file.
-        proc, origin = start_server(root, trace_recovery)
+        proc, origin = start_server(root, trace_recovery, real_qwen=real_qwen)
         try:
-            recovered = run_ui(origin, "recover", thread_id)
+            recovered = run_ui(origin, "recover", thread_id, real_qwen=real_qwen)
         finally:
             stop_server(proc)
 
@@ -212,8 +220,10 @@ def main():
             "http": "actual authenticated HTTP on 127.0.0.1 loopback",
             "storage": "real SQLite private_chat_memory.py",
             "restart": "server subprocess stopped and restarted; same SQLite file reopened",
-            "model_transport": "deterministic synthetic fixture; NOT real Qwen",
-            "real_qwen": "not rerun; separate prior Qwen3:4b loopback acceptance is cited in report",
+            "model_transport": ("real Qwen3:4b via local Ollama loopback" if real_qwen
+                                else "deterministic synthetic fixture; NOT real Qwen"),
+            "real_qwen": ("actual local Ollama; cloud disabled; synthetic prompts only" if real_qwen
+                          else "not used in this fixture run"),
             "verified": [
                 "no-consent turn uses stateless /api/chat and creates no memory",
                 "retain checkbox persists exactly one turn",
@@ -247,10 +257,12 @@ if __name__ == "__main__":
     parser.add_argument("--owner-key-hex")
     parser.add_argument("--token")
     parser.add_argument("--trace")
+    parser.add_argument("--real-qwen", action="store_true",
+                        help="Use an already-installed local qwen3:4b; never pull or call cloud")
     args = parser.parse_args()
     if args.serve:
         if not all((args.root, args.owner_key_hex, args.token, args.trace)):
             parser.error("server mode requires root, owner key, token and trace")
-        serve_child(args.root, args.owner_key_hex, args.token, args.trace)
+        serve_child(args.root, args.owner_key_hex, args.token, args.trace, real_qwen=args.real_qwen)
     else:
-        main()
+        main(real_qwen=args.real_qwen)
