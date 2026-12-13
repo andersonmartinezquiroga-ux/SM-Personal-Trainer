@@ -115,8 +115,8 @@ def request(port, path, body=None, token=None):
         if body is None:
             connection.request("GET", path, headers=headers)
         else:
-            connection.request("POST", path, body=json.dumps(body, ensure_ascii=False),
-                               headers=headers)
+            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            connection.request("POST", path, body=payload, headers=headers)
         response = connection.getresponse()
         raw = response.read()
         try:
