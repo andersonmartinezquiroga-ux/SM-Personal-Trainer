@@ -19,7 +19,7 @@ permissions:
 jobs:
   ia360-ui-sqlite:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,8 +36,37 @@ jobs:
           set -euo pipefail
           python3 -m py_compile acceptance_ia360_memory_ui_sqlite.py
           node --check acceptance_ia360_memory_ui_sqlite.mjs
-      - name: Actual IA360 UI -> loopback HTTP -> SQLite -> process restart
+      - name: Actual IA360 UI -> loopback HTTP -> SQLite -> process restart (fixture model)
         working-directory: supercerebro360/work
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 acceptance_ia360_memory_ui_sqlite.py
+      - name: Actual IA360 UI -> SQLite -> process restart with real local Qwen
+        working-directory: supercerebro360/work
+        env:
+          OLLAMA_HOST: 127.0.0.1:11434
+          OLLAMA_NO_CLOUD: '1'
+          OLLAMA_MODELS: ${{ runner.temp }}/ollama-models
+          CUDA_VISIBLE_DEVICES: '-1'
+          EXPECTED_MODEL: 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7
+          EXPECTED_RUNTIME: 6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 \
+            https://ollama.com/download/ollama-linux-amd64.tar.zst \
+            -o "$RUNNER_TEMP/ollama.tar.zst"
+          printf '%s  %s\\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          export PATH="$RUNNER_TEMP/ollama-runtime/bin:$PATH"
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          server_pid=$!
+          trap 'tail -n 60 "$RUNNER_TEMP/ollama.log" || true; kill "$server_pid" 2>/dev/null || true' EXIT
+          for n in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          timeout 300 ollama pull qwen3:4b
+          curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,os,sys; m=[m for m in json.load(sys.stdin)["models"] if m["name"]=="qwen3:4b"]; assert len(m)==1 and m[0]["digest"]==os.environ["EXPECTED_MODEL"]; print("verified_qwen_digest="+m[0]["digest"])'
+          python3 acceptance_ia360_memory_ui_sqlite.py --real-qwen
