@@ -12,7 +12,8 @@ jobs:
       - name: Verify runtime
         run: python3 --version
       - name: Install pinned open-source SQLCipher DB-API wheel
-        run: python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: sqlcipher3==0.6.5
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: sqlcipher3==0.6.5
       - name: Encrypted disk, sidecar, temp, log, restart and key-failure acceptance
         working-directory: supercerebro360/work
         env:
