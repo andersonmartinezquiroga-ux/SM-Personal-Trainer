@@ -57,7 +57,7 @@ jobs:
           echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
 
       - name: Prepare isolated acceptance evidence folder
-        run: mkdir -p "$GITHUB_WORKSPACE/.ci-artifacts"
+        run: mkdir -p "$GITHUB_WORKSPACE/ci-artifacts"
 
       - name: Three real Qwen 4B sessions, outage diagnosis and same-model recovery
         shell: bash
@@ -68,7 +68,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/supercerebro360/work"
           python3 acceptance_qwen_session_stability.py \
             --model qwen3:4b \
-            --report "$GITHUB_WORKSPACE/.ci-artifacts/acceptance.json"
+            --report "$GITHUB_WORKSPACE/ci-artifacts/acceptance.json"
 
       - name: Synthetic unit guards (not counted as real model sessions)
         working-directory: supercerebro360/work
@@ -79,6 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sc360-qwen-session-stability
-          path: .ci-artifacts/
+          path: ci-artifacts/
           retention-days: 30
           if-no-files-found: error
