@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import secrets
+import sys
 from panel_delivery import deliver, parse_sources
 from health import snapshot
 from probe_local import readiness
@@ -36,6 +37,20 @@ el('document').onclick=()=>{if(confirm('¿Encolar este documento local sin envia
 el('research').onclick=()=>{try{call('research',{query:el('query').value,sources:JSON.parse(el('sources').value)});}catch(e){el('result').textContent='Fuentes JSON inválidas.';}};
 el('download').onclick=async()=>{if(busy)return;busy=true;try{const r=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+el('token').value},body:JSON.stringify({id:el('ident').value})});if(!r.ok)throw Error();const blob=await r.blob();const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=r.headers.get('X-SJM-Filename')||'entregable';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);el('result').textContent='Entregable verificado.';}catch(e){el('result').textContent='No se pudo descargar el entregable.';}finally{busy=false;}};
 </script></html>'''
+
+
+
+def create_sqlcipher_lab_memory(root, key_stream):
+    """Create encrypted lab memory from exactly 32 raw bytes read server-side.
+
+    The key is read from a private input stream (normally server stdin), never
+    from argv, environment variables, browser requests, repository files or logs.
+    """
+    raw_key = key_stream.read(33)
+    if not isinstance(raw_key, bytes) or len(raw_key) != 32:
+        raise ValueError("SQLCipher lab requires exactly 32 raw key bytes on server stdin")
+    from private_chat_memory_sqlcipher import SQLCipherPrivateChatMemory
+    return SQLCipherPrivateChatMemory(root, raw_key)
 
 
 def make_server(worker, planner, console, token, port=0, *, missions=None, mission_planner=None, chat=None, chat_memory=None, model_readiness=None):
@@ -209,11 +224,20 @@ def main():
     from work01 import Worker
     from planner import Planner
     from local_planner import Console,make_proposer
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--port',type=int,default=8766);p.add_argument('--model',default='qwen3:0.6b');p.add_argument('--chat-memory-lab',action='store_true',help='Opt-in synthetic SQLite chat memory on loopback only');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True);p.add_argument('--port',type=int,default=8766);p.add_argument('--model',default='qwen3:0.6b')
+    memory_mode=p.add_mutually_exclusive_group()
+    memory_mode.add_argument('--chat-memory-lab',action='store_true',help='Opt-in synthetic plaintext SQLite memory; legacy lab only')
+    memory_mode.add_argument('--chat-memory-sqlcipher-lab',action='store_true',help='Opt-in encrypted memory; reads exactly 32 raw key bytes from server stdin')
+    a=p.parse_args()
     token=os.environ.get('SJM_WORK_TOKEN') or secrets.token_urlsafe(32)
     worker=Worker(a.root); planner=Planner(worker); console=Console(worker,make_proposer(a.model))
     memory=None
-    if a.chat_memory_lab:
+    if a.chat_memory_sqlcipher_lab:
+        try:
+            memory=create_sqlcipher_lab_memory(a.root,sys.stdin.buffer)
+        except Exception:
+            p.error('SQLCipher lab memory unavailable; refusing plaintext fallback')
+    elif a.chat_memory_lab:
         from private_chat_memory import PrivateChatMemory
         raw_key=os.environ.get('SJM_CHAT_MEMORY_OWNER_KEY_HEX','')
         if len(raw_key)!=64: p.error('SJM_CHAT_MEMORY_OWNER_KEY_HEX must contain 64 hexadecimal characters')
