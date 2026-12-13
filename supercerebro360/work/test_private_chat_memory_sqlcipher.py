@@ -14,9 +14,11 @@ import unittest
 from sqlcipher3 import dbapi2 as sqlcipher
 from private_chat_memory import PrivateChatMemory
 from private_chat_memory_sqlcipher import SQLCipherPrivateChatMemory
-from local_chat import make_chat
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from local_chat import make_chat
+
 KEY = bytes(range(32))  # Synthetic fixture key only; never a production key.
 THREAD = "0123456789abcdef0123456789abcdef"
 
@@ -146,19 +148,28 @@ print("RECOVERY_OK")
 
     def test_wrong_or_absent_key_never_reads_or_mutates_existing_database(self):
         self.memory.remember(THREAD, self.question, self.answer, consent=True)
-        before = self.memory.path.read_bytes()
-        self.assertNotIn(self.marker.encode(), before)
+        before = self.snapshot()
+        self.assertNotIn(self.marker.encode(), self.memory.path.read_bytes())
 
         wrong = SQLCipherPrivateChatMemory(self.root, bytes(reversed(KEY)))
         with self.assertRaises(Exception) as rejected:
             wrong.read(THREAD)
         self.assertNotIn(self.marker, str(rejected.exception))
-        self.assertEqual(self.memory.path.read_bytes(), before)
+        after_wrong_key = self.snapshot()
+        for relative_path, content in before.items():
+            self.assertEqual(after_wrong_key.get(relative_path), content)
         self.logger.warning("encrypted_memory_wrong_key_rejected")
 
         with self.assertRaises(ValueError):
             SQLCipherPrivateChatMemory(self.root, None)
-        self.assertEqual(self.memory.path.read_bytes(), before)
+        after_missing_key = self.snapshot()
+        for relative_path, content in before.items():
+            self.assertEqual(after_missing_key.get(relative_path), content)
+        no_key_root = self.base / "missing-key-root"
+        no_key_root.mkdir(mode=0o700)
+        with self.assertRaises(ValueError):
+            SQLCipherPrivateChatMemory(no_key_root, None)
+        self.assertFalse((no_key_root / ".sc360-private-chat-sqlcipher" / "memory.sqlite").exists())
         self.assertEqual(self.memory.read(THREAD), [
             {"question": self.question, "answer": self.answer}
         ])
@@ -196,6 +207,10 @@ print("RECOVERY_OK")
         self.assertNotIn(self.marker.encode(), log_bytes)
         self.assertNotIn(KEY.hex().encode(), log_bytes)
         self.assertNotIn(bytes(KEY), log_bytes)
+        for path in self.files():
+            content = path.read_bytes()
+            self.assertNotIn(KEY.hex().encode(), content)
+            self.assertNotIn(bytes(KEY), content)
         self.assert_no_plaintext()
 
 
