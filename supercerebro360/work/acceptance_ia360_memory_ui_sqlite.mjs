@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 
-const [origin, token, stage, suppliedThread] = process.argv.slice(2);
+const [origin, token, stage, suppliedThread, modelMode] = process.argv.slice(2);
+const realQwen = modelMode === 'real-qwen';
 assert.ok(origin && token && stage);
 assert.equal(new URL(origin).hostname, "127.0.0.1");
 assert.equal(new URL(origin).protocol, "http:");
@@ -94,8 +95,10 @@ if (stage === "first") {
   assert.equal(notSaved.path, "/api/chat");
   assert.deepEqual(notSaved.body, {question:"Este segundo turno no se debe guardar"});
 
-  const recalled = await ask("Consulta el hilo con memoria", {use:true});
+  const recalled = await ask("¿Cuál es el marcador sintético que te indiqué antes? Responde solo con el código.", {use:true});
   assert.equal(recalled.path, "/api/chat-memory");
+  if (realQwen) assert.ok(el("ia-answer").textContent.toUpperCase().includes(MARKER),
+    "real Qwen must recall the synthetic marker from the selected thread");
   assert.equal(recalled.body.conversation, THREAD);
   assert.equal(recalled.body.use_memory, true);
   assert.equal(recalled.body.retain, false);
@@ -117,8 +120,10 @@ if (stage === "first") {
 } else if (stage === "recover") {
   assert.match(suppliedThread || "", /^[0-9a-f]{32}$/);
   el("ia-conversation").value = suppliedThread;
-  const recovered = await ask("Consulta después de reiniciar", {use:true});
+  const recovered = await ask("¿Cuál es el marcador sintético que te indiqué antes? Responde solo con el código.", {use:true});
   assert.equal(recovered.path, "/api/chat-memory");
+  if (realQwen) assert.ok(el("ia-answer").textContent.toUpperCase().includes(MARKER),
+    "real Qwen must recall the synthetic marker after the server process restart");
   assert.equal(recovered.body.conversation, suppliedThread);
   assert.equal(recovered.body.use_memory, true);
 
@@ -133,7 +138,7 @@ if (stage === "first") {
     body:{conversation:suppliedThread,confirm:true}
   });
 
-  const afterDelete = await ask("Consulta después del borrado", {use:true});
+  const afterDelete = await ask("¿Qué marcador había guardado antes? Si no hay historial, di que no hay memoria.", {use:true});
   assert.equal(afterDelete.path, "/api/chat-memory");
   assert.equal(afterDelete.body.conversation, suppliedThread);
   assert.equal(calls.length, 3);
