@@ -110,7 +110,7 @@ $('attachment-file').addEventListener('change',async()=>{
   const name=String(file.name||'archivo').replace(/[\u0000-\u001f]/g,'').slice(0,120);
   const extension=name.toLowerCase().split('.').pop();
   if(!ALLOWED_FILE_TYPES.has(extension)){
-    fileStatus('Tipo no admitido. Selecciona TXT, MD, CSV o JSON.');
+    fileStatus('Tipo no admitido. Selecciona TXT, MD, CSV, JSON o LOG.');
     return;
   }
   if(!Number.isFinite(file.size)||file.size>MAX_ATTACHMENT_BYTES){

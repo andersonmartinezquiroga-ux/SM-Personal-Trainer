@@ -6,7 +6,7 @@ import http.client
 from work01 import Worker
 from planner import Planner
 from local_planner import Console
-from local_chat import make_chat
+from local_chat import make_chat, ChatUnavailable
 from work_panel import make_server
 
 class ChatTests(unittest.TestCase):
@@ -14,7 +14,9 @@ class ChatTests(unittest.TestCase):
         calls=[]
         def send(path,payload=None):
             calls.append((path,payload))
-            return {'models':[{'name':'qwen3:4b'}]} if path=='/api/tags' else result
+            if path=='/api/tags':
+                return {'models':[{'name':'qwen3:4b'}]}
+            return result if 'model' in result else {'model':'qwen3:4b',**result}
         return make_chat('qwen3:4b',send=send),calls
     def test_plain_reply_no_tools(self):
         chat,calls=self.make({'done':True,'done_reason':'stop','message':{'content':json.dumps({'answer':'<think>hidden</think> Hola'})}})
@@ -39,6 +41,30 @@ class ChatTests(unittest.TestCase):
     def test_missing_model(self):
         chat=make_chat('qwen3:4b',send=lambda *_:{'models':[]})
         with self.assertRaises(RuntimeError):chat('hola')
+    def test_response_model_mismatch_is_rejected_without_substitution(self):
+        calls=[]
+        def send(path,payload=None):
+            calls.append((path,payload))
+            if path=='/api/tags':
+                return {'models':[{'name':'qwen3:4b'}]}
+            return {'model':'qwen3:0.6b','done':True,'done_reason':'stop',
+                    'message':{'content':json.dumps({'answer':'102'})}}
+        chat=make_chat('qwen3:4b',send=send)
+        with self.assertRaisesRegex(ChatUnavailable,'model_mismatch'):
+            chat('Responde 102')
+        self.assertEqual([path for path,_ in calls],['/api/tags','/api/chat'])
+        self.assertEqual(calls[1][1]['model'],'qwen3:4b')
+
+    def test_runtime_outage_is_reported_without_fallback(self):
+        calls=[]
+        def stopped(path,payload=None):
+            calls.append(path)
+            raise ConnectionRefusedError('synthetic local outage')
+        chat=make_chat('qwen3:4b',send=stopped)
+        with self.assertRaisesRegex(ChatUnavailable,'runtime_unavailable'):
+            chat('Hola')
+        self.assertEqual(calls,['/api/tags'])
+
     def test_authenticated_chat_does_not_enqueue(self):
         with tempfile.TemporaryDirectory() as root:
             w=Worker(root)

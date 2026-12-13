@@ -14,7 +14,7 @@ class LocalIATests(unittest.TestCase):
             self.model_calls.append((path,payload))
             if path=='/api/tags':
                 return {'models':[{'name':'qwen3:4b'}]}
-            return {'done':True,'done_reason':'stop','message':{'content':'{"answer":"Respuesta simulada."}'}}
+            return {'model':'qwen3:4b','done':True,'done_reason':'stop','message':{'content':'{"answer":"Respuesta simulada."}'}}
         self.server=make_server(None,None,None,self.token,chat=make_chat('qwen3:4b',send=stub_transport))
         self.thread=threading.Thread(target=self.server.serve_forever,daemon=True)
         self.thread.start()

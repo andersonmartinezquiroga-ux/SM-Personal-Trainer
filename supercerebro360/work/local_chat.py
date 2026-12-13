@@ -24,12 +24,30 @@ def make_chat(model, *, send=request, memory=None):
                 raise ValueError('explicit local memory configuration required')
             memory.validate_thread(conversation)
         context = memory.bounded_context(conversation) if use_memory else []
-        if model not in {m.get('name') for m in send('/api/tags')['models']}:
+
+        # Fail closed: the chosen local model must be present before inference.
+        try:
+            catalog = send('/api/tags')
+        except OSError:
+            raise ChatUnavailable('runtime_unavailable') from None
+        models = catalog.get('models') if isinstance(catalog,dict) else None
+        if not isinstance(models,list) or not all(
+                isinstance(item,dict) and isinstance(item.get('name'),str)
+                for item in models):
+            raise ChatUnavailable('invalid_catalog')
+        if model not in {item['name'] for item in models}:
             raise ChatUnavailable('model_not_installed')
-        result=send('/api/chat',{'model':model,'stream':False,'think':False,
-            'format':{'type':'object','properties':{'answer':{'type':'string'}},'required':['answer'],'additionalProperties':False},
-            'options':{'temperature':0,'num_predict':768,'num_ctx':4096},
-            'messages':[{'role':'system','content':'Devuelve un objeto JSON con un único campo answer que contiene tu respuesta textual. Responde en español salvo que el usuario solicite otro idioma. Eres una IA local sin acceso a herramientas ni internet en este chat. Sigue las instrucciones de formato del usuario. No afirmes haber ejecutado acciones externas. Si no sabes algo, dilo.'},*context,{'role':'user','content':text.strip()}]})
+
+        # The exact model is sent on every request; any server-side substitution is rejected.
+        try:
+            result=send('/api/chat',{'model':model,'stream':False,'think':False,
+                'format':{'type':'object','properties':{'answer':{'type':'string'}},'required':['answer'],'additionalProperties':False},
+                'options':{'temperature':0,'num_predict':768,'num_ctx':4096},
+                'messages':[{'role':'system','content':'Devuelve un objeto JSON con un único campo answer que contiene tu respuesta textual. Responde en español salvo que el usuario solicite otro idioma. Eres una IA local sin acceso a herramientas ni internet en este chat. Sigue las instrucciones de formato del usuario. No afirmes haber ejecutado acciones externas. Si no sabes algo, dilo.'},*context,{'role':'user','content':text.strip()}]})
+        except OSError:
+            raise ChatUnavailable('runtime_unavailable') from None
+        if not isinstance(result,dict) or result.get('model') != model:
+            raise ChatUnavailable('model_mismatch')
         if result.get('done') is not True or result.get('done_reason')!='stop':
             raise ChatUnavailable('incomplete_response')
         raw=result.get('message',{}).get('content')

@@ -35,7 +35,7 @@ textarea{width:100%;min-height:180px;background:#0d1e32;font-size:14px}
 <main id="main">
   <a href="./chat.html">‹ Volver a Súpercerebro</a>
   <h1>Diagnóstico voluntario del celular</h1>
-  <p>Android 043 · Esta página no descarga la IA, no inicia el micrófono y no reproduce sonido al abrirse. Las comprobaciones de micrófono y altavoz requieren que tú pulses sus controles y confirmes el permiso correspondiente.</p>
+  <p>Diagnóstico de navegador · Esta página no descarga la IA, no inicia el micrófono y no reproduce sonido al abrirse. Describe únicamente las capacidades del navegador donde se ejecuta; no puede determinar por sí sola si está en un navegador de escritorio, un emulador Android o un Motorola físico. Las pruebas de micrófono y altavoz requieren una acción y una confirmación separada.</p>
 
   <section class="panel" aria-labelledby="cap-title">
     <h2 id="cap-title">Capacidades del navegador</h2>
@@ -44,12 +44,12 @@ textarea{width:100%;min-height:180px;background:#0d1e32;font-size:14px}
 
   <section class="panel" aria-labelledby="test-title">
     <h2 id="test-title">Pruebas manuales opcionales</h2>
-    <div class="controls">
-      <button id="mic" type="button">🎙 Comprobar permiso del micrófono</button>
-      <button id="voice" type="button">🔊 Probar sonido local</button>
-      <button id="stop" type="button">Detener sonido</button>
-      <button id="yes" type="button" disabled>Sí, escuché</button>
-      <button id="no" type="button" disabled>No escuché</button>
+    <div class="controls" role="group" aria-label="Pruebas opcionales de micrófono y sonido">
+      <button id="mic" type="button" aria-describedby="status">🎙 Comprobar permiso del micrófono</button>
+      <button id="voice" type="button" aria-describedby="status">🔊 Probar sonido local (voluntario)</button>
+      <button id="stop" type="button" aria-describedby="status">Detener sonido</button>
+      <button id="yes" type="button" aria-describedby="status" disabled>Sí, escuché</button>
+      <button id="no" type="button" aria-describedby="status" disabled>No escuché</button>
     </div>
     <p id="status" class="status" role="status" aria-live="polite">Ninguna prueba de micrófono o altavoz iniciada.</p>
   </section>
@@ -58,7 +58,7 @@ textarea{width:100%;min-height:180px;background:#0d1e32;font-size:14px}
     <h2 id="report-title">Informe técnico sin datos personales</h2>
     <label for="report">Informe que solo se copia si tú lo solicitas</label>
     <textarea id="report" readonly></textarea>
-    <button id="copy" type="button" style="margin-top:10px">Copiar informe</button>
+    <button id="copy" type="button" aria-describedby="status" style="margin-top:10px">Copiar informe</button>
   </section>
   <p>El informe no se envía automáticamente. No se recopilan nombre, número de teléfono, ubicación ni identificadores del dispositivo. La detección de capacidades no demuestra que el modelo pueda ejecutarse.</p>
 </main>

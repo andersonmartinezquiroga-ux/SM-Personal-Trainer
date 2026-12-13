@@ -87,7 +87,7 @@ test('local attachment rejects oversized and unsupported files',async()=>{
   assert.match(f.e['file-status'].textContent,/12 KB/);
   f.e['attachment-file'].files=[{name:'datos.pdf',size:20,text:async()=>'x'}];
   await f.e['attachment-file'].fire('change');
-  assert.match(f.e['file-status'].textContent,/TXT, MD, CSV o JSON/);
+  assert.match(f.e['file-status'].textContent,/TXT, MD, CSV, JSON o LOG/);
 });
 test('attachment decline does not read selected file',async()=>{
   const f=fixture({allow:false});let read=0;

@@ -35,7 +35,7 @@ class TestIA360Memory(unittest.TestCase):
         def model(path,payload=None):
             if path=='/api/tags':return {'models':[{'name':'qwen3:4b'}]}
             self.calls.append(payload['messages'])
-            return {'done':True,'done_reason':'stop','message':{'content':'{"answer":"sintética"}'}}
+            return {'model':'qwen3:4b','done':True,'done_reason':'stop','message':{'content':'{"answer":"sintética"}'}}
         mem=self.memory if with_memory else None
         self.server=make_server(None,None,None,self.token,chat=make_chat('qwen3:4b',send=model,memory=mem),chat_memory=mem)
         t=threading.Thread(target=self.server.serve_forever,daemon=True);t.start()

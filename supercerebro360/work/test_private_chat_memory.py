@@ -29,7 +29,7 @@ class PrivateMemoryTests(unittest.TestCase):
         self.calls.append((path,payload))
         if path == '/api/tags':
             return {'models':[{'name':'qwen3:4b'}]}
-        return {'done':True,'done_reason':'stop','message':{'content':'{"answer":"Respuesta sintética"}'}}
+        return {'model':'qwen3:4b','done':True,'done_reason':'stop','message':{'content':'{"answer":"Respuesta sintética"}'}}
 
     def test_default_is_stateless_even_when_memory_is_configured(self):
         chat = make_chat('qwen3:4b',send=self.send,memory=self.memory)
