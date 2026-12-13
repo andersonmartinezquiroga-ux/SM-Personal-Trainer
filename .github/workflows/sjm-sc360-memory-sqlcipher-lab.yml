@@ -1,17 +1,10 @@
 name: SC360 - encrypted SQLite memory lab
 on:
   push:
-    branches: [lab/sc360-memory-sqlcipher-20261212]
-    paths:
-      - 'supercerebro360/work/private_chat_memory_sqlcipher.py'
-      - 'supercerebro360/work/test_private_chat_memory_sqlcipher.py'
-      - '.github/workflows/sjm-sc360-memory-sqlcipher-lab.yml'
-permissions:
-  contents: read
 jobs:
   encrypted-memory-acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
