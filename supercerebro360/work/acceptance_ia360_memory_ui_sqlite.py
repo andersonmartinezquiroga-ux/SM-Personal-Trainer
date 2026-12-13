@@ -30,7 +30,7 @@ QUESTION = "Guarda este marcador sintético: " + MARKER
 ANSWER = "Respuesta sintética persistida por el fixture."
 
 
-def serve_child(root, owner_key_hex, token, trace_path):
+def serve_child(root, owner_key_hex, token, trace_path, real_qwen=False):
     """Child process: real WORK HTTP and PrivateChatMemory SQLite, fake model only."""
     from local_chat import make_chat
     from work_panel import make_server
@@ -39,25 +39,36 @@ def serve_child(root, owner_key_hex, token, trace_path):
     root.mkdir(parents=True, exist_ok=True)
     memory = PrivateChatMemory(root, bytes.fromhex(owner_key_hex))
 
-    def send(path, payload=None):
-        if path == "/api/tags":
-            return {"models": [{"name": MODEL}]}
-        if path != "/api/chat" or not isinstance(payload, dict):
-            raise AssertionError("unexpected model transport route")
-        messages = payload.get("messages")
+    def trace(messages):
         if not isinstance(messages, list):
             raise AssertionError("model message contract missing")
-        raw = (json.dumps(messages, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+        raw = (json.dumps(messages, ensure_ascii=False, separators=(",", ":")) + "\\n").encode()
         fd = os.open(trace_path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
         try:
             os.write(fd, raw)
         finally:
             os.close(fd)
-        return {
-            "done": True,
-            "done_reason": "stop",
-            "message": {"content": json.dumps({"answer": ANSWER}, ensure_ascii=False)},
-        }
+
+    if real_qwen:
+        # This adapter calls only probe_local.request -> http://127.0.0.1:11434.
+        # OLLAMA_NO_CLOUD=1 is set by the workflow; no prompt goes to a provider.
+        from probe_local import request
+        def send(path, payload=None):
+            if path == "/api/chat":
+                trace(payload.get("messages") if isinstance(payload, dict) else None)
+            return request(path, payload)
+    else:
+        def send(path, payload=None):
+            if path == "/api/tags":
+                return {"models": [{"name": MODEL}]}
+            if path != "/api/chat" or not isinstance(payload, dict):
+                raise AssertionError("unexpected model transport route")
+            trace(payload.get("messages"))
+            return {
+                "done": True,
+                "done_reason": "stop",
+                "message": {"content": json.dumps({"answer": ANSWER}, ensure_ascii=False)},
+            }
 
     chat = make_chat(MODEL, send=send, memory=memory)
     with make_server(None, None, None, token, port=0, chat=chat, chat_memory=memory) as server:
