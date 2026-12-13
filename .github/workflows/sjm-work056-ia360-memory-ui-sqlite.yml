@@ -1,0 +1,43 @@
+name: SC360 WORK056 - IA360 UI real SQLite consent and recovery
+
+on:
+  push:
+    branches:
+      - lab/sc360-closure-056-ia360-memory-ui-sqlite-20261212
+    paths:
+      - .github/workflows/sjm-work056-ia360-memory-ui-sqlite.yml
+      - supercerebro360/work/acceptance_ia360_memory_ui_sqlite.py
+      - supercerebro360/work/acceptance_ia360_memory_ui_sqlite.mjs
+      - supercerebro360/work/private_chat_memory.py
+      - supercerebro360/work/local_chat.py
+      - supercerebro360/work/ia360_memory_page.py
+      - supercerebro360/work/work_panel.py
+
+permissions:
+  contents: read
+
+jobs:
+  ia360-ui-sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          python3 -m py_compile acceptance_ia360_memory_ui_sqlite.py
+          node --check acceptance_ia360_memory_ui_sqlite.mjs
+      - name: Actual IA360 UI -> loopback HTTP -> SQLite -> process restart
+        working-directory: supercerebro360/work
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 acceptance_ia360_memory_ui_sqlite.py
