@@ -1,8 +1,8 @@
 """End-to-end IA360 UI -> real loopback WORK HTTP -> real SQLite memory acceptance.
 
 Synthetic data only. The HTTP server is restarted in a separate process between
-save and recovery. Model transport is a deterministic local fixture, not Qwen.
-No Ollama pull, cloud call, external URL, personal data, device or deployment.
+save and recovery. Model transport is a deterministic fixture by default; optional Qwen uses preinstalled loopback only.
+The acceptance itself never pulls a model or calls cloud; no personal data, device or deployment.
 Run from this directory:
     python3 acceptance_ia360_memory_ui_sqlite.py
 """
@@ -42,7 +42,7 @@ def serve_child(root, owner_key_hex, token, trace_path, real_qwen=False):
     def trace(messages):
         if not isinstance(messages, list):
             raise AssertionError("model message contract missing")
-        raw = (json.dumps(messages, ensure_ascii=False, separators=(",", ":")) + "\\n").encode()
+        raw = (json.dumps(messages, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
         fd = os.open(trace_path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
         try:
             os.write(fd, raw)
