@@ -42,3 +42,8 @@ jobs:
           set -euo pipefail
           python3 -m py_compile work_panel.py acceptance_ia360_sqlcipher_gateway.py
           python3 acceptance_ia360_sqlcipher_gateway.py
+  ui-sqlcipher-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Smoke
+        run: echo "SC360 isolated UI SQLCipher lab"
