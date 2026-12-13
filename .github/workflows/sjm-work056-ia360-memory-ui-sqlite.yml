@@ -56,7 +56,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 180 \
             https://ollama.com/download/ollama-linux-amd64.tar.zst \
             -o "$RUNNER_TEMP/ollama.tar.zst"
-          printf '%s  %s\\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
           tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
           export PATH="$RUNNER_TEMP/ollama-runtime/bin:$PATH"
           ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
