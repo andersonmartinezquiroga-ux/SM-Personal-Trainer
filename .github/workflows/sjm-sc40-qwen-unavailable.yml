@@ -1,0 +1,42 @@
+name: SC40 - IA360 reports local Qwen unavailable
+
+on:
+  push:
+    branches:
+      - lab/sc360-closure-056-ia360-memory-ui-sqlite-20261212
+    paths:
+      - .github/workflows/sjm-sc40-qwen-unavailable.yml
+      - supercerebro360/work/acceptance_ia360_qwen_unavailable.py
+      - supercerebro360/work/acceptance_ia360_qwen_unavailable.mjs
+      - supercerebro360/work/ia360_local_page.py
+      - supercerebro360/work/local_chat.py
+      - supercerebro360/work/work_panel.py
+
+permissions:
+  contents: read
+
+jobs:
+  qwen-unavailable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84e4e4022e16d87065
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          python3 -m py_compile acceptance_ia360_qwen_unavailable.py
+          node --check acceptance_ia360_qwen_unavailable.mjs
+      - name: Actual IA360 UI -> real WORK HTTP -> absent Qwen -> no answer
+        working-directory: supercerebro360/work
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 acceptance_ia360_qwen_unavailable.py
