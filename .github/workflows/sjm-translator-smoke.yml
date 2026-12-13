@@ -9,7 +9,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -108,6 +108,48 @@ jobs:
           adb logcat -d -s AndroidRuntime:E > evidence/runtime-errors.txt
           if grep -q 'Process: com.sjm.translator' evidence/runtime-errors.txt; then exit 1; fi
           echo 'PASS: exact APK smoke; not a real-device or voice/translation test' | tee evidence/result.txt
+      - name: Test actual bidirectional ML Kit translation
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb shell wm size 1080x2400
+          adb shell wm density 320
+          python3 - <<'PY'
+          import subprocess as s, time, re, xml.etree.ElementTree as E
+          def adb(*args):
+              return s.check_output(['adb',*args],text=True)
+          def nodes():
+              adb('shell','uiautomator','dump','/sdcard/sjm-functional.xml')
+              return list(E.fromstring(adb('shell','cat','/sdcard/sjm-functional.xml')).iter('node'))
+          def tap(label):
+              for _ in range(5):
+                  for n in nodes():
+                      if n.get('text','').strip().casefold()==label.casefold() and n.get('clickable')=='true':
+                          x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds')))
+                          adb('shell','input','tap',str((x+X)//2),str((y+Y)//2)); return
+                  adb('shell','input','swipe','500','1900','500','800','400')
+              raise AssertionError('Button missing: '+label)
+          def translate(text, expected, direction):
+              adb('shell','am','start','-W','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',text,'-n','com.sjm.translator/.MainActivity')
+              tap('IMPORTAR')
+              if direction: tap('Inglés → Español')
+              tap('Traducir texto')
+              for _ in range(50):
+                  ns=nodes()
+                  ts=[n.get('text','') for n in ns]
+                  if any('Traducido en' in t for t in ts):
+                      adb('shell','input','swipe','500','1900','500','800','400')
+                      ts += [n.get('text','') for n in nodes()]
+                      assert any(expected.casefold() in t.casefold() for t in ts), ts
+                      print('PASS actual translation:',text,'=>',expected,flush=True)
+                      return
+                  if any('No se pudo' in t for t in ts): raise AssertionError(ts)
+                  time.sleep(3)
+              raise AssertionError('Translation timeout: '+str(ts))
+          translate('Hello','Hola',False)
+          adb('shell','input','swipe','500','600','500','2000','400')
+          translate('Gracias','Thank',True)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
