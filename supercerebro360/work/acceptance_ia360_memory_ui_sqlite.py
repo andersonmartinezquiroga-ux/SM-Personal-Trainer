@@ -20,6 +20,7 @@ import time
 from private_chat_memory import PrivateChatMemory
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
 NODE_TEST = HERE / "acceptance_ia360_memory_ui_sqlite.mjs"
 MODEL = "qwen3:4b"
 TOKEN = "SJM-WORK056-SYNTHETIC-LOCAL-HTTP-KEY-ONLY-0001"
