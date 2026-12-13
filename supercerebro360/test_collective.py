@@ -1,5 +1,11 @@
 import json, os, sqlite3, tempfile, unittest
-from collective import Memory, Collective, ROLES
+from pathlib import Path
+from collective import (Memory, Collective, ROLES, RFC9110_SOURCE_URL,
+                        RFC9110_VERSION, RFC9110_SECTION, RFC9110_FIELD,
+                        RFC9110_SNAPSHOT_SHA256)
+
+RFC9110_SNAPSHOT = (Path(__file__).parent / 'fixtures' /
+                    'rfc9110-15.5.5-excerpt.txt').read_bytes()
 
 class TestCollective(unittest.TestCase):
     def setUp(self):
@@ -113,6 +119,75 @@ class TestCollective(unittest.TestCase):
         self.assertEqual(out['fact_check']['reason'],'missing_evidence_fields')
         self.assertEqual(out['fact_check']['missing_evidence_fields'],
                          ['population'])
+        self.assertFalse(out['verified_facts'])
+
+
+    def _run_rfc9110(self, value='Not Found', snapshot=RFC9110_SNAPSHOT,
+                     source_url=RFC9110_SOURCE_URL,
+                     document_version=RFC9110_VERSION,
+                     section=RFC9110_SECTION):
+        candidate=json.dumps({'facts':{RFC9110_FIELD:value}},sort_keys=True)
+        def synthetic(role,payload):
+            self.calls.append((role,payload))
+            return candidate if role=='director' else 'revisión sintética'
+        source={'snapshot':snapshot,'source_url':source_url,
+                'document_version':document_version,'section':section}
+        return self.build(['ingeniero'],synthetic).run(
+            'a','ia360','validar RFC 9110 fuente primaria',
+            primary_source=source)
+
+    def test_c20_rfc9110_primary_source_extracts_and_confirms(self):
+        out=self._run_rfc9110()
+        check=out['fact_check']
+        self.assertEqual(out['status'],'ok')
+        self.assertTrue(out['verified_facts'])
+        self.assertEqual(check['status'],'confirmed')
+        self.assertEqual(check['source']['extracted_value'],'Not Found')
+        self.assertEqual(check['source']['field'],'http_status_404_phrase')
+        self.assertEqual(check['source']['snapshot_sha256'],
+                         RFC9110_SNAPSHOT_SHA256)
+        self.assertTrue(check['source']['integrity_verified'])
+
+    def test_c20_rfc9110_rejects_generated_value_not_in_source(self):
+        out=self._run_rfc9110(value='Found')
+        self.assertEqual(out['status'],'incomplete')
+        self.assertFalse(out['verified_facts'])
+        self.assertEqual(out['fact_check']['status'],'discrepancy')
+        self.assertEqual(out['fact_check']['discrepancies'][0]['field'],
+                         RFC9110_FIELD)
+
+    def test_c20_rfc9110_abstains_on_altered_snapshot(self):
+        altered=RFC9110_SNAPSHOT.replace(b'Not Found',b'Not F0und')
+        out=self._run_rfc9110(snapshot=altered)
+        self.assertEqual(out['status'],'incomplete')
+        self.assertFalse(out['verified_facts'])
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],
+                         'source_snapshot_hash_mismatch')
+
+    def test_c20_rfc9110_abstains_on_wrong_source_url(self):
+        out=self._run_rfc9110(
+            source_url='https://example.org/rfc9110.txt')
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'source_url_mismatch')
+        self.assertFalse(out['verified_facts'])
+
+    def test_c20_rfc9110_abstains_on_wrong_document_version(self):
+        out=self._run_rfc9110(document_version='RFC 9110 — June 2023')
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'source_version_mismatch')
+        self.assertFalse(out['verified_facts'])
+
+    def test_c20_rfc9110_abstains_when_evidence_is_absent(self):
+        out=self._run_rfc9110(snapshot=None)
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'no_evidence')
+        self.assertFalse(out['verified_facts'])
+
+    def test_c20_rfc9110_abstains_on_wrong_section(self):
+        out=self._run_rfc9110(section='15.5.4')
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'source_section_mismatch')
         self.assertFalse(out['verified_facts'])
 
 if __name__=='__main__': unittest.main()

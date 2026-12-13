@@ -1,0 +1,18 @@
+name: SJM360 C20 primary source provenance validation
+on:
+  push:
+    branches:
+      - lab/sc360-c20-primary-source-20261213
+permissions:
+  contents: read
+jobs:
+  c20-primary-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run offline pinned-source C20 tests
+        working-directory: supercerebro360
+        run: python3 -m unittest -v test_collective
