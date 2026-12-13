@@ -71,6 +71,11 @@ def make_server(worker, planner, console, token, port=0, *, missions=None, missi
         routes['chat-memory'] = {'question','conversation','use_memory','retain'}
         routes['chat-forget'] = {'conversation','confirm'}
         ia360_page = IA360_MEMORY_PAGE
+        if getattr(chat_memory, 'encrypted', False):
+            ia360_page = IA360_MEMORY_PAGE.replace(
+                'WORK guarda en SQLite privada pero sin cifrado.',
+                'WORK guarda en SQLite cifrada con SQLCipher en este laboratorio; la clave temporal permanece en el servidor.'
+            )
     routes['diagnostic'] = {'check_id'}
     routes['data-report'] = {'csv'}
     routes['document'] = {'title', 'body'}

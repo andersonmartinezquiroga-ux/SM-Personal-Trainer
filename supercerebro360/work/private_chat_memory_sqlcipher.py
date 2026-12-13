@@ -22,6 +22,7 @@ _LOG = logging.getLogger(__name__)
 
 class SQLCipherPrivateChatMemory(PrivateChatMemory):
     """Drop-in lab subclass of PrivateChatMemory, with SQLCipher-encrypted pages."""
+    encrypted = True
 
     def __init__(self, root, owner_key):
         # The parent validates a 32-byte key and derives the opaque owner namespace.
