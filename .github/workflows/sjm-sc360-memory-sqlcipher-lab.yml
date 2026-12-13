@@ -1,12 +1,8 @@
 name: SC360 - encrypted SQLite memory lab
 on:
   push:
-    paths:
-      - 'supercerebro360/work/work_panel.py'
-      - 'supercerebro360/work/private_chat_memory_sqlcipher.py'
-      - 'supercerebro360/work/acceptance_ia360_memory_ui_sqlcipher.py'
-      - 'supercerebro360/work/acceptance_ia360_memory_ui_sqlcipher.mjs'
-      - '.github/workflows/sjm-sc360-memory-sqlcipher-lab.yml'
+    branches:
+      - lab/sc360-final-acceptance-matrix-20261213-acceptance
 jobs:
   encrypted-memory-acceptance:
     if: github.ref == 'refs/heads/lab/sc360-memory-sqlcipher-20261212'
@@ -49,7 +45,6 @@ jobs:
           python3 -m py_compile work_panel.py acceptance_ia360_sqlcipher_gateway.py
           python3 acceptance_ia360_sqlcipher_gateway.py
   ia360-ui-sqlcipher-integration:
-    if: github.ref == 'refs/heads/lab/sc360-final-acceptance-matrix-20261213-acceptance'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
