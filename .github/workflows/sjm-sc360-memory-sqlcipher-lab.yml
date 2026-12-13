@@ -1,10 +1,9 @@
 name: SC360 - encrypted SQLite memory lab
 on:
   push:
-    branches:
-      - lab/sc360-memory-sqlcipher-20261212
 jobs:
   encrypted-memory-acceptance:
+    if: github.ref == 'refs/heads/lab/sc360-memory-sqlcipher-20261212'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
