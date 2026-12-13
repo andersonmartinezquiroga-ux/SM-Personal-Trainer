@@ -136,7 +136,7 @@ class DeterministicFactOracle:
         if not match:
             return {**base, 'status': 'abstain', 'reason': 'source_field_not_found'}
 
-        # The fact value is parsed only from the authenticated snapshot bytes.
+        # The fact value is parsed only from the hash-pinned snapshot bytes.
         extracted = match.group('phrase')
         result = self.verify(candidate_text, {RFC9110_FIELD: extracted})
         result['source'] = {
