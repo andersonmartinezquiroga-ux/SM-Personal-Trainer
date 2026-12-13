@@ -1,6 +1,6 @@
-name: SC360 WORK 056 - three explicit Qwen 4B sessions, outage and recovery
+name: SC360 WORK 056 Qwen stability
 
-on:
+"on":
   push:
     branches:
       - lab/sc360-056-three-session-qwen-stability-20261212
@@ -83,7 +83,7 @@ jobs:
             --model qwen3:4b \
             --report "$RUNNER_TEMP/sc360-qwen-stability/acceptance.json"
 
-      - name: Synthetic unit guards — not counted as real model sessions
+      - name: Synthetic unit guards (not counted as real model sessions)
         working-directory: supercerebro360/work
         run: PYTHONPATH=.. python3 -m unittest -v test_local_chat
 
