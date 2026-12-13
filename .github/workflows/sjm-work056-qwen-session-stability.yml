@@ -18,6 +18,7 @@ jobs:
       OLLAMA_NO_CLOUD: "1"
       CUDA_VISIBLE_DEVICES: "-1"
       EXPECTED_BASE: ae76c6923e41e935011a7430d191149ebcf1ed4c
+      EXPECTED_RUNTIME: 6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2
     steps:
       - name: Checkout isolated lab branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -42,3 +43,15 @@ jobs:
           git diff --check "$EXPECTED_BASE" HEAD
           printf 'work056_base=%s\nhead=%s\n' "$EXPECTED_BASE" "$(git rev-parse HEAD)"
           printf '%s\n' "$actual"
+
+      - name: Install hash-pinned official Ollama runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 \
+            https://ollama.com/download/ollama-linux-amd64.tar.zst \
+            -o "$RUNNER_TEMP/ollama.tar.zst"
+          printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
