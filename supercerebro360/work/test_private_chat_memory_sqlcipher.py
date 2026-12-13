@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 
 from sqlcipher3 import dbapi2 as sqlcipher
 from private_chat_memory import PrivateChatMemory
@@ -72,7 +73,26 @@ class SQLCipherDiskAcceptance(unittest.TestCase):
             self.assertNotIn(needle, path.read_bytes(), "synthetic phrase found in a disk artifact")
 
     def snapshot(self):
-        return {str(p.relative_to(self.base)): p.read_bytes() for p in self.files()}
+        # Audit logs may append generic failure codes; compare only database/temp artifacts.
+        return {str(p.relative_to(self.base)): p.read_bytes()
+                for p in self.files() if p.suffix != ".log"}
+
+    @contextmanager
+    def capture_native_stderr(self, filename):
+        # SQLCipher's C layer can emit generic HMAC/key-rejection diagnostics to fd 2.
+        # Capture them as a file so the synthetic phrase/key can be scanned, not streamed.
+        path = self.base / filename
+        sys.stderr.flush()
+        saved = os.dup(2)
+        fd = os.open(path, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600)
+        os.dup2(fd, 2)
+        os.close(fd)
+        try:
+            yield path
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, 2)
+            os.close(saved)
 
     def test_wal_temp_files_logs_and_restart_recovery(self):
         self.assertIsInstance(self.memory, PrivateChatMemory)
@@ -152,9 +172,12 @@ print("RECOVERY_OK")
         self.assertNotIn(self.marker.encode(), self.memory.path.read_bytes())
 
         wrong = SQLCipherPrivateChatMemory(self.root, bytes(reversed(KEY)))
-        with self.assertRaises(Exception) as rejected:
-            wrong.read(THREAD)
+        with self.capture_native_stderr("wrong-key-native.log") as native_log:
+            with self.assertRaises(Exception) as rejected:
+                wrong.read(THREAD)
         self.assertNotIn(self.marker, str(rejected.exception))
+        self.assertNotIn(self.marker.encode(), native_log.read_bytes())
+        self.assertNotIn(KEY.hex().encode(), native_log.read_bytes())
         after_wrong_key = self.snapshot()
         for relative_path, content in before.items():
             self.assertEqual(after_wrong_key.get(relative_path), content)
@@ -200,8 +223,11 @@ print("RECOVERY_OK")
     def test_wrong_key_failure_does_not_log_prompt_or_key(self):
         self.memory.remember(THREAD, self.question, self.answer, consent=True)
         wrong = SQLCipherPrivateChatMemory(self.root, bytes(reversed(KEY)))
-        with self.assertRaises(Exception):
-            wrong.read(THREAD)
+        with self.capture_native_stderr("wrong-key-native.log") as native_log:
+            with self.assertRaises(Exception):
+                wrong.read(THREAD)
+        self.assertNotIn(self.marker.encode(), native_log.read_bytes())
+        self.assertNotIn(KEY.hex().encode(), native_log.read_bytes())
         self.handler.flush()
         log_bytes = self.log_path.read_bytes()
         self.assertNotIn(self.marker.encode(), log_bytes)
