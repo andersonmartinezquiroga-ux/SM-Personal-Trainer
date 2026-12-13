@@ -8,6 +8,8 @@ on:
       - .github/workflows/sjm-work056-ia360-memory-ui-sqlite.yml
       - supercerebro360/work/acceptance_ia360_memory_ui_sqlite.py
       - supercerebro360/work/acceptance_ia360_memory_ui_sqlite.mjs
+      - supercerebro360/work/acceptance_ia360_qwen_unavailable.py
+      - supercerebro360/work/acceptance_ia360_qwen_unavailable.mjs
       - supercerebro360/work/private_chat_memory.py
       - supercerebro360/work/local_chat.py
       - supercerebro360/work/ia360_memory_page.py
@@ -36,11 +38,18 @@ jobs:
           set -euo pipefail
           python3 -m py_compile acceptance_ia360_memory_ui_sqlite.py
           node --check acceptance_ia360_memory_ui_sqlite.mjs
+          python3 -m py_compile acceptance_ia360_qwen_unavailable.py
+          node --check acceptance_ia360_qwen_unavailable.mjs
       - name: Actual IA360 UI -> loopback HTTP -> SQLite -> process restart (fixture model)
         working-directory: supercerebro360/work
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 acceptance_ia360_memory_ui_sqlite.py
+      - name: Actual IA360 UI reports absent Qwen without inventing an answer
+        working-directory: supercerebro360/work
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 acceptance_ia360_qwen_unavailable.py
       - name: Actual IA360 UI -> SQLite -> process restart with real local Qwen
         working-directory: supercerebro360/work
         env:
