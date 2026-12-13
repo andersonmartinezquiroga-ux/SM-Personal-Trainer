@@ -131,7 +131,7 @@ class DeterministicFactOracle:
         except UnicodeDecodeError:
             return {**base, 'status': 'abstain', 'reason': 'source_snapshot_encoding_invalid'}
         match = re.fullmatch(
-            r'15\\.5\\.5\\.[ \\t]+404[ \\t]+(?P<phrase>[A-Za-z]+(?: [A-Za-z]+)*)\\n',
+            r'15\.5\.5\.[ \t]+404[ \t]+(?P<phrase>[A-Za-z]+(?: [A-Za-z]+)*)\n',
             source_text)
         if not match:
             return {**base, 'status': 'abstain', 'reason': 'source_field_not_found'}
