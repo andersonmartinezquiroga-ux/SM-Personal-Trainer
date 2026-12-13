@@ -1,6 +1,6 @@
 """Isolated coordination and scoped SQLite memory; no network or side effects."""
 from contextlib import closing
-import json, re, sqlite3, uuid
+import hashlib, json, re, sqlite3, uuid
 
 ROLES = ('director','investigador','ingeniero','empresarial','financiero',
          'creativo','comercial','operativo','comunicador','auditor')
@@ -33,11 +33,73 @@ class Memory:
         scored = [(len(terms & set(re.findall(r'\w+',p.casefold()))),p,json.loads(r)) for p,r in rows]
         return [(p,r) for score,p,r in sorted(scored,key=lambda x:x[0],reverse=True)[:3] if score]
 
+_NO_EVIDENCE = object()
+
+
+class DeterministicFactOracle:
+    """Independent, local equality oracle for caller-supplied structured evidence."""
+    name = 'deterministic-json-equality-v1'
+
+    @staticmethod
+    def _canonical(value):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False,
+                          separators=(',', ':'), allow_nan=False)
+
+    @classmethod
+    def _digest(cls, value):
+        return hashlib.sha256(cls._canonical(value).encode('utf-8')).hexdigest()
+
+    def verify(self, candidate_text, evidence):
+        base = {'oracle': self.name, 'verified': False,
+                'checked_fields': [], 'missing_evidence_fields': [],
+                'discrepancies': []}
+        if not isinstance(evidence, dict) or not evidence:
+            return {**base, 'status': 'abstain', 'reason': 'no_evidence'}
+        if not isinstance(candidate_text, str) or not candidate_text.strip():
+            return {**base, 'status': 'abstain', 'reason': 'no_candidate'}
+        try:
+            candidate = json.loads(candidate_text)
+        except (TypeError, ValueError):
+            return {**base, 'status': 'abstain', 'reason': 'candidate_not_json'}
+        claims = candidate.get('facts') if isinstance(candidate, dict) else None
+        if not isinstance(claims, dict) or not claims:
+            return {**base, 'status': 'abstain', 'reason': 'no_structured_facts'}
+
+        missing, checked, discrepancies = [], [], []
+        for field in sorted(claims):
+            if field not in evidence:
+                missing.append(field)
+                continue
+            try:
+                candidate_hash = self._digest(claims[field])
+                evidence_hash = self._digest(evidence[field])
+            except (TypeError, ValueError):
+                return {**base, 'status': 'abstain', 'reason': 'evidence_not_json'}
+            checked.append(field)
+            if candidate_hash != evidence_hash:
+                discrepancies.append({
+                    'field': field,
+                    'candidate_sha256': candidate_hash,
+                    'evidence_sha256': evidence_hash,
+                    'reason': 'value_mismatch',
+                })
+
+        base.update({'checked_fields': checked,
+                     'missing_evidence_fields': missing,
+                     'discrepancies': discrepancies})
+        if discrepancies:
+            return {**base, 'status': 'discrepancy', 'reason': 'oracle_mismatch'}
+        if missing:
+            return {**base, 'status': 'abstain', 'reason': 'missing_evidence_fields'}
+        return {**base, 'status': 'confirmed', 'reason': 'exact_match',
+                'verified': True}
+
 class Collective:
-    def __init__(self, memory, router, invoke, max_calls=5):
+    def __init__(self, memory, router, invoke, max_calls=5, fact_oracle=None):
         if not 2 <= max_calls <= 5: raise ValueError('invalid call budget')
         self.memory, self.router, self.invoke, self.max_calls = memory, router, invoke, max_calls
-    def run(self, owner, app, prompt):
+        self.fact_oracle = fact_oracle or DeterministicFactOracle()
+    def run(self, owner, app, prompt, evidence=_NO_EVIDENCE):
         task = self.memory.begin(owner,app,prompt)
         roles = list(dict.fromkeys(r for r in self.router(prompt) if r in ROLES and r not in ('director','auditor')))[:self.max_calls-2]
         roles = roles or ['comunicador'] if self.max_calls > 2 else []
@@ -59,6 +121,16 @@ class Collective:
         audit = call('auditor',{'task':prompt,'drafts':drafts,'candidate':combined}) if combined else None
         # A model review is not independent factual verification.
         status = 'ok' if combined and audit and not failures else 'incomplete'
-        result = {'task_id':task,'status':status,'text':combined,'review':audit,'trace':trace,'verified_facts':False,'executed_actions':[]}
+        fact_check = None
+        if evidence is not _NO_EVIDENCE:
+            fact_check = self.fact_oracle.verify(combined, evidence)
+            if fact_check['status'] != 'confirmed':
+                status = 'incomplete'
+        result = {'task_id':task,'status':status,'text':combined,'review':audit,
+                  'trace':trace,
+                  'verified_facts':bool(fact_check and fact_check['verified']),
+                  'executed_actions':[]}
+        if fact_check is not None:
+            result['fact_check'] = fact_check
         self.memory.finish(owner,app,task,result)
         return result

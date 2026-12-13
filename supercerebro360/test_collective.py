@@ -1,4 +1,4 @@
-import os, tempfile, unittest
+import json, os, sqlite3, tempfile, unittest
 from collective import Memory, Collective, ROLES
 
 class TestCollective(unittest.TestCase):
@@ -52,4 +52,66 @@ class TestCollective(unittest.TestCase):
     def test_empty_audit(self):
         out=self.build(['ingeniero'],lambda r,p:'' if r=='auditor' else 'ok').run('a','ia360','plan')
         self.assertEqual(out['status'],'incomplete')
+
+    def test_c20_deterministic_oracle_confirms_exact_match(self):
+        candidate=json.dumps({'facts':{'population':1000}},sort_keys=True)
+        def synthetic(role,payload):
+            self.calls.append((role,payload))
+            return candidate if role=='director' else 'revisión sintética'
+        out=self.build(['ingeniero'],synthetic).run(
+            'a','ia360','verificar dato sintético',
+            evidence={'population':1000})
+        self.assertEqual(out['fact_check']['status'],'confirmed')
+        self.assertTrue(out['verified_facts'])
+        self.assertEqual(out['status'],'ok')
+
+    def test_c20_discrepancy_is_logged_and_never_confirmed(self):
+        candidate=json.dumps({'facts':{'population':999}},sort_keys=True)
+        def synthetic(role,payload):
+            self.calls.append((role,payload))
+            return candidate if role=='director' else 'revisión sintética'
+        out=self.build(['ingeniero'],synthetic).run(
+            'a','ia360','verificar discrepancia sintética',
+            evidence={'population':1000})
+        check=out['fact_check']
+        self.assertEqual(out['status'],'incomplete')
+        self.assertFalse(out['verified_facts'])
+        self.assertEqual(check['status'],'discrepancy')
+        self.assertEqual(check['discrepancies'][0]['field'],'population')
+        self.assertNotEqual(check['discrepancies'][0]['candidate_sha256'],
+                            check['discrepancies'][0]['evidence_sha256'])
+        with sqlite3.connect(self.path) as db:
+            stored=db.execute('SELECT result FROM tasks WHERE id=?',
+                              (out['task_id'],)).fetchone()
+        persisted=json.loads(stored[0])
+        self.assertEqual(persisted['fact_check']['status'],'discrepancy')
+        self.assertEqual(persisted['fact_check']['discrepancies'][0]['field'],
+                         'population')
+
+    def test_c20_abstains_when_evidence_is_absent(self):
+        candidate=json.dumps({'facts':{'population':1000}},sort_keys=True)
+        def synthetic(role,payload):
+            self.calls.append((role,payload))
+            return candidate if role=='director' else 'revisión sintética'
+        out=self.build(['ingeniero'],synthetic).run(
+            'a','ia360','sin evidencia sintética',evidence=None)
+        self.assertEqual(out['status'],'incomplete')
+        self.assertFalse(out['verified_facts'])
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'no_evidence')
+
+    def test_c20_abstains_when_claim_has_no_evidence_field(self):
+        candidate=json.dumps({'facts':{'population':1000}},sort_keys=True)
+        def synthetic(role,payload):
+            self.calls.append((role,payload))
+            return candidate if role=='director' else 'revisión sintética'
+        out=self.build(['ingeniero'],synthetic).run(
+            'a','ia360','evidencia incompleta sintética',
+            evidence={'city':'Fusagasuga'})
+        self.assertEqual(out['fact_check']['status'],'abstain')
+        self.assertEqual(out['fact_check']['reason'],'missing_evidence_fields')
+        self.assertEqual(out['fact_check']['missing_evidence_fields'],
+                         ['population'])
+        self.assertFalse(out['verified_facts'])
+
 if __name__=='__main__': unittest.main()
