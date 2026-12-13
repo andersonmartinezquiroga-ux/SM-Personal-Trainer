@@ -23,3 +23,22 @@ jobs:
           set -euo pipefail
           python3 -m py_compile private_chat_memory_sqlcipher.py test_private_chat_memory_sqlcipher.py
           python3 test_private_chat_memory_sqlcipher.py
+  ia360-sqlcipher-http-acceptance:
+    if: github.ref == 'refs/heads/lab/sc360-ia360-sqlcipher-gateway-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned SQLCipher Community driver
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: sqlcipher3==0.6.5
+      - name: Run only the real IA360 gateway HTTP integration fixture
+        working-directory: supercerebro360/work
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          python3 -m py_compile work_panel.py acceptance_ia360_sqlcipher_gateway.py
+          python3 acceptance_ia360_sqlcipher_gateway.py
