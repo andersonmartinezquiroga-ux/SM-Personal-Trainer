@@ -95,10 +95,10 @@ class DeterministicFactOracle:
                 'verified': True}
 
 class Collective:
-    def __init__(self, memory, router, invoke, max_calls=5, fact_oracle=None):
+    def __init__(self, memory, router, invoke, max_calls=5):
         if not 2 <= max_calls <= 5: raise ValueError('invalid call budget')
         self.memory, self.router, self.invoke, self.max_calls = memory, router, invoke, max_calls
-        self.fact_oracle = fact_oracle or DeterministicFactOracle()
+        self.fact_oracle = DeterministicFactOracle()
     def run(self, owner, app, prompt, evidence=_NO_EVIDENCE):
         task = self.memory.begin(owner,app,prompt)
         roles = list(dict.fromkeys(r for r in self.router(prompt) if r in ROLES and r not in ('director','auditor')))[:self.max_calls-2]
@@ -121,16 +121,14 @@ class Collective:
         audit = call('auditor',{'task':prompt,'drafts':drafts,'candidate':combined}) if combined else None
         # A model review is not independent factual verification.
         status = 'ok' if combined and audit and not failures else 'incomplete'
-        fact_check = None
-        if evidence is not _NO_EVIDENCE:
-            fact_check = self.fact_oracle.verify(combined, evidence)
-            if fact_check['status'] != 'confirmed':
-                status = 'incomplete'
+        fact_check = self.fact_oracle.verify(
+            combined, None if evidence is _NO_EVIDENCE else evidence)
+        if evidence is not _NO_EVIDENCE and fact_check['status'] != 'confirmed':
+            status = 'incomplete'
         result = {'task_id':task,'status':status,'text':combined,'review':audit,
                   'trace':trace,
                   'verified_facts':bool(fact_check and fact_check['verified']),
                   'executed_actions':[]}
-        if fact_check is not None:
-            result['fact_check'] = fact_check
+        result['fact_check'] = fact_check
         self.memory.finish(owner,app,task,result)
         return result

@@ -19,6 +19,7 @@ class TestCollective(unittest.TestCase):
         self.assertEqual([r for r,_ in self.calls],['ingeniero','investigador','director','auditor'])
         self.assertEqual(len(self.calls[2][1]['drafts']),2)
         self.assertFalse(out['verified_facts'])
+        self.assertEqual(out['fact_check']['status'],'abstain')
     def test_cap(self):
         self.build(ROLES).run('a','ia360','plan')
         self.assertEqual(len(self.calls),5)
