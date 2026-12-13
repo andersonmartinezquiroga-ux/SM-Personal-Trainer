@@ -17,9 +17,28 @@ jobs:
       OLLAMA_HOST: "127.0.0.1:11434"
       OLLAMA_NO_CLOUD: "1"
       CUDA_VISIBLE_DEVICES: "-1"
+      EXPECTED_BASE: ae76c6923e41e935011a7430d191149ebcf1ed4c
     steps:
-      - name: Runner environment smoke
+      - name: Checkout isolated lab branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - name: Verify exact WORK 056 ancestry and source set
+        shell: bash
         run: |
           set -euo pipefail
-          echo "workflow_parser_ok"
-          echo "runner=$RUNNER_OS"
+          test "$(git merge-base HEAD "$EXPECTED_BASE")" = "$EXPECTED_BASE"
+          expected="$(printf '%s\n' \
+            .github/workflows/sjm-work056-qwen-crash-resume.yml \
+            .github/workflows/sjm-work056-qwen-session-stability.yml \
+            supercerebro360/probe_local.py \
+            supercerebro360/work/acceptance_multirole.py \
+            supercerebro360/work/acceptance_qwen_session_stability.py \
+            supercerebro360/work/local_chat.py \
+            supercerebro360/work/test_local_chat.py)"
+          actual="$(git diff --name-only "$EXPECTED_BASE" HEAD)"
+          test "$actual" = "$expected"
+          git diff --check "$EXPECTED_BASE" HEAD
+          printf 'work056_base=%s\nhead=%s\n' "$EXPECTED_BASE" "$(git rev-parse HEAD)"
+          printf '%s\n' "$actual"
