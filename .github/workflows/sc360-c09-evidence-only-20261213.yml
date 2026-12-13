@@ -1,0 +1,17 @@
+name: SC360 C09 evidence-only acceptance
+on:
+  push:
+    branches: [lab/sc360-c09-evidence-only-20261213]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Scoped retrieval and internal service acceptance
+        working-directory: supercerebro360
+        run: python3 -m unittest -v test_retrieval test_service test_document_evidence

@@ -16,6 +16,28 @@ class LabService:
         self.verified_free = frozenset(verified_free)
         self.max_attempts = max_attempts
 
+    def document_evidence(self, owner, app, question):
+        """Read-only C09 route: return scoped excerpts, never execute document text.
+
+        A lexical hit is not a verified answer. This route has no generator,
+        provider dispatch, memory write, tool calls or implicit external fallback.
+        The caller must supply an authenticated owner; not a public endpoint.
+        """
+        if (not isinstance(owner, str) or not owner.strip() or
+                app not in ('ia360', 'kairos360') or
+                not isinstance(question, str) or not question.strip() or
+                len(question) > 1500):
+            raise ValueError('invalid evidence request')
+        hits = self.documents.retrieve(owner, app, question, limit=3)
+        evidence = [{'source': r['source'], 'part': r['part'],
+                     'excerpt': r['text'][:500], 'score': r['score'],
+                     'truncated': len(r['text']) > 500}
+                    for r in hits]
+        return {'status': 'evidence_only' if evidence else 'abstain',
+                'reason': 'lexical_matches_not_fact_verified' if evidence else 'no_matching_evidence',
+                'evidence': evidence, 'verified_answer': None,
+                'untrusted': True, 'attempts': 0, 'external_allowed': False}
+
     def run(self, owner, app, question, *, allow_external=False, private=True):
         if not owner or app not in ('ia360','kairos360') or not question.strip() or len(question)>1500:
             raise ValueError('invalid request')
