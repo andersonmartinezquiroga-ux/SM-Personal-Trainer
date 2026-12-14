@@ -52,3 +52,20 @@ await check('Operations uses only public GitHub GET without credentials and reje
 await check('arbitrary command denied',async()=>{const t=make();await assert.rejects(t.c.perform('pay'));assert.equal(t.calls.length,0);});
 await check('double tap',async()=>{const t=make({delay:true});const p=t.c.perform('brain',{});assert.equal((await t.c.perform('brain',{})).state,'busy');t.release();await p;assert.equal(t.calls.length,1);});
 console.log('CLOUD_CONTROLS_PASS cases='+cases.length+' synthetic_transport=1 real_submissions=0');
+
+const coverageCalls=[];
+const coverage=await createCloudControls({now,rpc:async(name,body)=>{
+  coverageCalls.push([name,body]);
+  if(name==='sjm_c360_mobile_read_v1')return {data:{fecha:'lab',radares:Array.from({length:18},(_,i)=>({id:i+1,estado:i<6?'existing_regional':'registered_pending_integration'}))}};
+  const base={id:1,state:'sources_checked',completedAt:'2026-12-14T03:59:00Z'};
+  if(name==='sjm_radar19_panel_v1') return {data:{...base,radar:19}};
+  if(body.p_slot==='AFR-07')return {data:{...base,slot:body.p_slot,state:'partial'}};
+  return {data:{...base,slot:body.p_slot}};
+}}).perform('coverage');
+assert.equal(coverage.configured_total,42);
+assert.equal(coverage.expansion.fullyChecked,23);
+assert.equal(coverage.expansion.partiallyChecked,1);
+assert.equal(coverage.original.pendingIntegration,12);
+assert.equal(coverage.all_agents_verified,false);
+assert.ok(coverageCalls.slice(1).every(([,x])=>x.p_action==='status'&&x.p_request===null));
+console.log('RADAR_COVERAGE_PASS: scoped reads, no searches');
