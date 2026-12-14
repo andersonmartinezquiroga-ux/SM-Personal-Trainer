@@ -17,12 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 736e8d31730bd4ba201c0e94b28b54658948b6d0
+          ref: 375fa280ae771b6574421daf61c9d99c6ebce9fd
           persist-credentials: false
       - name: Verify joint candidate and preserve source blobs
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "736e8d31730bd4ba201c0e94b28b54658948b6d0"
+          test "$(git rev-parse HEAD)" = "375fa280ae771b6574421daf61c9d99c6ebce9fd"
           test "$(git hash-object supercerebro360/work/integral_lab.py)" = "4df47784626ee539f4c3a49cb54e9a75af1583b9"
           test "$(git hash-object supercerebro360/work/acceptance_integral_lab.py)" = "44f05aec69892b6ec734c0a5772737c79aadb122"
           python3 -m py_compile supercerebro360/work/acceptance_joint_task_060.py
