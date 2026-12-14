@@ -52,6 +52,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
  try{
   const r=await controls.perform(action,{base:BASE,accessToken:token,publicKey:PUBLIC_KEY});
   if(action==='control'){showPilot(r);return;}
+  if(action==='operations'){show('Operaciones: '+r.verified+' de '+r.total+' comprobantes verificados. No se activaron auxiliares.',r.evidence);return;}
   show(r.state==='blocked'?'Activación bloqueada: '+r.reason:r.state==='diagnostic_only'?'Diagnóstico; no se activó el motor.':r.state==='partial'?'Activación parcial: algunos sistemas no tienen ejecutor verificado.':'Resultado de la solicitud; revise estado y comprobantes.',r);
  }catch{show('No se pudo verificar la solicitud. No la repita sin consultar su estado.');}finally{setBusy(false);}
 }));
