@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test policy.test.mjs research.test.mjs"
+    "test": "node --test policy.test.mjs research.test.mjs && node --test cloud-panel.test.mjs && node --check cloud/panel.mjs && node cloud/test_brain_readiness.mjs && node cloud/test_cloud_controls.mjs"
   },
   "engines": {
     "node": ">=20"

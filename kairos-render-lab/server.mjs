@@ -1,4 +1,5 @@
 import http from "node:http";
+import {serveCloudPanel} from "./cloud-panel.mjs";
 import {authorizePulse,coordinatePulse} from "./pulse.mjs";
 import {normalizeCommand} from "./policy.mjs";
 import {publicKnowledge} from "./research.mjs";
@@ -16,6 +17,7 @@ function safeBasePath(url){
 }
 const server=http.createServer(async(req,res)=>{
  const path=safeBasePath(req.url||"/");
+ if(path==="/cloud"||path.startsWith("/cloud/")){await serveCloudPanel(req,res,path);return;}
  // Independently hosted public research read fallback for the existing KAIRÓS laboratory.
  // Never accepts arbitrary target URLs, personal context or execution requests.
  if(path==="/public-knowledge"&&(req.method==="GET"||req.method==="OPTIONS")){
