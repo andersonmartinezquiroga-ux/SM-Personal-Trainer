@@ -17,12 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 375fa280ae771b6574421daf61c9d99c6ebce9fd
+          ref: 2926a2812d0f5edbd7766c5e73ec9a1540423174
           persist-credentials: false
       - name: Verify joint candidate and preserve source blobs
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "375fa280ae771b6574421daf61c9d99c6ebce9fd"
+          test "$(git rev-parse HEAD)" = "2926a2812d0f5edbd7766c5e73ec9a1540423174"
           test "$(git hash-object supercerebro360/work/integral_lab.py)" = "4df47784626ee539f4c3a49cb54e9a75af1583b9"
           test "$(git hash-object supercerebro360/work/acceptance_integral_lab.py)" = "44f05aec69892b6ec734c0a5772737c79aadb122"
           python3 -m py_compile supercerebro360/work/acceptance_joint_task_060.py
@@ -45,4 +45,4 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           for i in {1..30}; do ollama list >/dev/null 2>&1 && break; sleep 1; done
           timeout 300 ollama pull qwen3:4b >"$RUNNER_TEMP/pull.log" 2>&1
-          timeout 180 python3 acceptance_joint_task_060.py
+          timeout 180 python3 acceptance_joint_task_060.py || { rc=$?; echo "LAB runtime diagnostic (synthetic only)"; tail -n 60 "$RUNNER_TEMP/ollama.log"; exit "$rc"; }
