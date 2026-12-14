@@ -49,7 +49,7 @@ BEGIN
      IF EXISTS(SELECT 1 FROM pg_temp.command_jobs WHERE pg_catalog.left(request_key,pg_catalog.length(prefix))=prefix) THEN
        RETURN pg_catalog.jsonb_build_object('state','pilot_already_used','scope','internal_plan_only');
      END IF;
-     SELECT pausa INTO paused FROM pg_temp.mando18_modo ORDER BY id DESC LIMIT 1;
+     SELECT coalesce((SELECT pausa FROM pg_temp.mando18_modo ORDER BY id DESC LIMIT 1),false) INTO paused;
      IF paused IS DISTINCT FROM false OR
        (pg_temp.classify_authorization('sjm_internal','organize_tasks','*')->>'level') IS DISTINCT FROM 'automatic' THEN
        RETURN pg_catalog.jsonb_build_object('state','policy_blocked','scope','internal_plan_only');
@@ -94,7 +94,9 @@ BEGIN
  UPDATE pg_temp.sessions SET not_after=now()+interval '1 hour' WHERE id=s;
  BEGIN PERFORM pg_temp.sjm_operations_plan_pilot_v1('submit',k); RAISE EXCEPTION 'arbitrary command accepted'; EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
  IF pg_temp.sjm_operations_plan_pilot_v1('receipt',k)->>'state'<>'not_found' THEN RAISE EXCEPTION 'missing receipt'; END IF;
- IF pg_temp.sjm_operations_plan_pilot_v1('request',k)->>'state'<>'policy_blocked' THEN RAISE EXCEPTION 'missing pause state'; END IF;
+ UPDATE pg_temp.fixture_context SET policy='express';
+ IF pg_temp.sjm_operations_plan_pilot_v1('request',k)->>'state'<>'policy_blocked' THEN RAISE EXCEPTION 'empty pause registry must not bypass policy'; END IF;
+ UPDATE pg_temp.fixture_context SET policy='automatic';
  INSERT INTO pg_temp.mando18_modo VALUES(1,true);
  IF pg_temp.sjm_operations_plan_pilot_v1('request',k)->>'state'<>'policy_blocked' THEN RAISE EXCEPTION 'pause ignored'; END IF;
  UPDATE pg_temp.mando18_modo SET pausa=false;
@@ -104,6 +106,7 @@ BEGIN
  INSERT INTO pg_temp.command_jobs(request_key,instruction,action_code,status) VALUES('fixture-other','organizar tareas','organize_tasks','running');
  IF pg_temp.sjm_operations_plan_pilot_v1('request',k)->>'state'<>'existing_order' THEN RAISE EXCEPTION 'existing ignored'; END IF;
  UPDATE pg_temp.command_jobs SET status='cancelled' WHERE request_key='fixture-other';
+ DELETE FROM pg_temp.mando18_modo; -- same state as current live registry; default is unpaused
  r:=pg_temp.sjm_operations_plan_pilot_v1('request',k); prior:=(r->>'command_id')::bigint;
  IF r->>'state'<>'queued' OR prior IS NULL THEN RAISE EXCEPTION 'queue failed'; END IF;
  IF (pg_temp.sjm_operations_plan_pilot_v1('request',k)->>'command_id')::bigint<>prior THEN RAISE EXCEPTION 'same key duplicate'; END IF;
