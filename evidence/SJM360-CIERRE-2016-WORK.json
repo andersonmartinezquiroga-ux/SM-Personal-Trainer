@@ -1,0 +1,110 @@
+{
+  "para": "Control",
+  "candidata": "lab/sc360-cierre-hoy-browser-sqlcipher-20261213",
+  "revision": "88990fca33c53d25253b98f4663a979ac87b07c1",
+  "workflow_commit": "610c760bd53adbcafddc09d057edf477d3db58f6",
+  "job": "https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/49191093299/job/151326184396",
+  "directorio": "supercerebro360/work",
+  "comando": "python3 acceptance_qwen_session_stability.py --model qwen3:4b --report \"$RUNNER_TEMP/report.json\"",
+  "sha256_archivo_original": "6b7f6ae88ecace7e44bca90cc10387f0d7c472d6e6f207f735d6f7e0837d7cdb",
+  "bloqueo": null,
+  "informe_del_log": {
+    "status": "passed",
+    "model": "qwen3:4b",
+    "expected_model_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "runtime": "official Ollama on ephemeral GitHub Actions ubuntu-24.04 CPU runner",
+    "runtime_scope": "loopback only; no cloud inference; no user device",
+    "ollama_no_cloud": true,
+    "cpu_only": true,
+    "simulated": false,
+    "sessions": [
+      {
+        "session_id": "SJM-QWEN-SESSION-01",
+        "selected_model": "qwen3:4b",
+        "request_model": "qwen3:4b",
+        "response_model": "qwen3:4b",
+        "answer": "102",
+        "expected_answer": "102",
+        "elapsed_ms": 5624,
+        "transport": "127.0.0.1:11434",
+        "passed": true
+      },
+      {
+        "session_id": "SJM-QWEN-SESSION-02",
+        "selected_model": "qwen3:4b",
+        "request_model": "qwen3:4b",
+        "response_model": "qwen3:4b",
+        "answer": "72",
+        "expected_answer": "72",
+        "elapsed_ms": 1745,
+        "transport": "127.0.0.1:11434",
+        "passed": true
+      },
+      {
+        "session_id": "SJM-QWEN-SESSION-03",
+        "selected_model": "qwen3:4b",
+        "request_model": "qwen3:4b",
+        "response_model": "qwen3:4b",
+        "answer": "84",
+        "expected_answer": "84",
+        "elapsed_ms": 1754,
+        "transport": "127.0.0.1:11434",
+        "passed": true
+      }
+    ],
+    "outage": {
+      "server_process_stopped": true,
+      "diagnostic": {
+        "state": "runtime_unavailable",
+        "model": "qwen3:4b",
+        "inference_verified": false,
+        "manual_tools_available_without_model": true
+      },
+      "chat_error": "runtime_unavailable",
+      "calls_while_down": [
+        "/api/tags"
+      ],
+      "fallback_attempted": false,
+      "passed": true
+    },
+    "recovery": {
+      "server_restarted": true,
+      "diagnostic": {
+        "state": "model_listed",
+        "model": "qwen3:4b",
+        "inference_verified": false,
+        "manual_tools_available_without_model": true
+      },
+      "model_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+      "same_model_digest": true,
+      "session": {
+        "session_id": "SJM-QWEN-RECOVERY-01",
+        "selected_model": "qwen3:4b",
+        "request_model": "qwen3:4b",
+        "response_model": "qwen3:4b",
+        "answer": "RECUPERADO",
+        "expected_answer": "RECUPERADO",
+        "elapsed_ms": 5646,
+        "transport": "127.0.0.1:11434",
+        "passed": true
+      },
+      "fallback_attempted": false,
+      "passed": true
+    },
+    "fallback_attempted": false,
+    "personal_data_used": false,
+    "production_touched": false,
+    "deployment_performed": false,
+    "ollama_version": "ollama version is 0.40.22",
+    "model_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "initial_readiness": {
+      "state": "model_listed",
+      "model": "qwen3:4b",
+      "inference_verified": false,
+      "manual_tools_available_without_model": true
+    },
+    "consecutive_sessions_passed": true,
+    "overall_passed": true,
+    "report_sha256": "caf0f773766e401b8d37c2fc3142c03b0755f252bb4a1958a5ff786ee28ec6ee"
+  }
+}
