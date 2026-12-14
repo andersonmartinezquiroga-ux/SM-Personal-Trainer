@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ollama-runtime"
-          curl -fsSL --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          curl -fsSL --connect-timeout 20 --max-time 180 --retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 240 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
           printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
           tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
           echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
