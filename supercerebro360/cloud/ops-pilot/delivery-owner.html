@@ -1,0 +1,41 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Operaciones · Laboratorio</title>
+<style>
+body{margin:0;background:#081c35;color:#eff6ff;font:1.15rem/1.5 system-ui}
+main{max-width:30rem;margin:10vh auto;padding:1.2rem}
+h1{font-size:1.8rem;margin:.35em 0}small{color:#90d6ff;letter-spacing:.07em}
+output{display:block;min-height:6em;border-left:4px solid #77d4ff;padding:1rem;background:#143151}
+button{display:block;width:100%;font:inherit;font-weight:bold;margin:1rem 0;padding:.85rem;border:0;
+border-radius:.75rem;background:#9de1ff;color:#08233c}button:disabled{background:#abc0d3;color:#2a4259}
+</style><main><small>SJM 360 · LABORATORIO</small><h1>Una orden de texto</h1>
+<p>Ejecutor local WORK01</p><output role="status" aria-live="polite">Consultando…</output>
+<button disabled>Iniciar prueba local</button></main>
+<script>
+const button=document.querySelector('button'),out=document.querySelector('output');
+const labels=new Map(Object.entries({
+ ready:'Listo para una orden local.',
+ denied:'Acceso denegado.',
+ queued:'En cola. Aún sin ejecución confirmada.',
+ running:'WORK01 está preparando el documento.',
+ verified:'Documento terminado e integridad verificada.',
+ disabled:'Ingreso deshabilitado.',
+ readback_required:'Estado sin confirmar. Solo se consultará la orden existente.'
+}));
+function show(s){
+ out.textContent=labels.get(s)??labels.get('readback_required');
+ button.disabled=s!=='ready';
+}
+async function refresh(){
+ try{show(await window.ownerLab('read'));}catch{show('readback_required');}
+}
+button.onclick=async()=>{
+ button.disabled=true;
+ try{
+   const s=await window.ownerLab('click');show(s);
+   if(s==='queued')await refresh();
+ }catch{show('readback_required');}
+};
+refresh();
+</script></html>
