@@ -1,0 +1,3 @@
+SJM360 - Lista de comprobacion antes del cierre
+
+Motor: Verificación de rendimiento en entornos locales. Memoria cifrada: Confirmar seguridad de datos almacenados. Recuperación: Evaluar eficiencia en escenarios de fallo. Costo cero: Asegurar ausencia de gastos operativos. Android: Comprobar compatibilidad con sistemas móviles.
