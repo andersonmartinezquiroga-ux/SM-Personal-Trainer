@@ -1,0 +1,229 @@
+{
+  "deployment": "dpl_2XBs7P6fVCdLGMyzkWCViXvzQiFr",
+  "project": "sjm-ia-360-privado",
+  "verified_count": 59,
+  "source_count": 55,
+  "source_files": [
+    {
+      "path": "abrir.html",
+      "uid": "3e14eb53c9fd3b6e33188192e52bba9233a246d2"
+    },
+    {
+      "path": "entrar.html",
+      "uid": "3e14eb53c9fd3b6e33188192e52bba9233a246d2"
+    },
+    {
+      "path": "api/brain.js",
+      "uid": "487270068d193114f3f6eff630851ad305247efa"
+    },
+    {
+      "path": "api/chat.js",
+      "uid": "83ac63f60c60614a69c2e61359169b5a3216d2d0"
+    },
+    {
+      "path": "api/research.js",
+      "uid": "bc8d6bd8a6443cc028ef6655a9e6857bfe0aad33"
+    },
+    {
+      "path": "api/status.js",
+      "uid": "d931dbffd740185671335d1dfd56582a68839246"
+    },
+    {
+      "path": "cerebro.html",
+      "uid": "66203432f5ff0bb6736e3935dc844cb630e156f4"
+    },
+    {
+      "path": "herramientas.html",
+      "uid": "f68c0be532f29e8e9bd3e153231be92ec42e039c"
+    },
+    {
+      "path": "ia360-adjust.css",
+      "uid": "6394622c8e2e07a5498a821bbaf4c85f7ede92d2"
+    },
+    {
+      "path": "ia360-app.js",
+      "uid": "e0ae9e972707780bc643892b1744fcb580c855c6"
+    },
+    {
+      "path": "ia360-clean-composer.css",
+      "uid": "7cd3fa478f1df1a612e8662f76b07db88950fbc2"
+    },
+    {
+      "path": "ia360-clean-composer.js",
+      "uid": "6820e8121ec8760d62895b2cbb875e9b4f180fee"
+    },
+    {
+      "path": "ia360-controls.css",
+      "uid": "5e712435f38f07bfe105a730165764c954922bf2"
+    },
+    {
+      "path": "ia360-create-image.css",
+      "uid": "32018d57500f681f9ebc9e1ad59bcbdc8fdf749a"
+    },
+    {
+      "path": "ia360-create-image.js",
+      "uid": "f8f0b75c4e31f96f96b0ff0b3c7af10b092a7f3d"
+    },
+    {
+      "path": "ia360-failover.js",
+      "uid": "b244716a28d4fc05b94fef5b1d1b00b950d1d4f5"
+    },
+    {
+      "path": "ia360-gif-maker.css",
+      "uid": "a5a2ec326d68be298cf7e14a17e8872d69458f55"
+    },
+    {
+      "path": "ia360-gif-maker.js",
+      "uid": "3ead964d52f7d6cc4ab890bd95347c9b2e2352cb"
+    },
+    {
+      "path": "ia360-image-search.css",
+      "uid": "967fe6cfa4a2d166bd7244e097ffabaa8f6a2b42"
+    },
+    {
+      "path": "ia360-image-search.js",
+      "uid": "874bae14c56c7abe8d4404282e83e0060809bccc"
+    },
+    {
+      "path": "ia360-logo.svg",
+      "uid": "139ed203ca6dbf6e5608658c922708d3549ab8bf"
+    },
+    {
+      "path": "ia360-mobile-parity.css",
+      "uid": "2fe2a76dc034c2aecd56138c7fb67c196b04aeac"
+    },
+    {
+      "path": "ia360-mobile-parity.js",
+      "uid": "6587722fd59a5e2c523870c7c4bcacb9f5a82771"
+    },
+    {
+      "path": "ia360-offline-search.css",
+      "uid": "8b853b95a57292a312d2c67efa76b55c01449310"
+    },
+    {
+      "path": "ia360-offline-search.js",
+      "uid": "165777df0c863df41fc9af480799b23e2a5ee8a9"
+    },
+    {
+      "path": "ia360-photo-analysis.css",
+      "uid": "98a9a2096952b8a2be0e744c5d0706eaea8bd2de"
+    },
+    {
+      "path": "ia360-photo-analysis.js",
+      "uid": "6900bc7852e77f6d4a81a10912aa7513704468c7"
+    },
+    {
+      "path": "ia360-photo-gif.css",
+      "uid": "b54a15020dac23c1196710729af04b98bfdc4899"
+    },
+    {
+      "path": "ia360-photo-gif.js",
+      "uid": "2f447568abe7e0808ca5de6c32516e35f2de42e1"
+    },
+    {
+      "path": "ia360-preferences.css",
+      "uid": "a341fb1d2e17e9113de1a89d79ea0528fe239516"
+    },
+    {
+      "path": "ia360-preferences.js",
+      "uid": "048c315214cc9c6cdb71e9e3a53ab7295ecfdb70"
+    },
+    {
+      "path": "ia360-premium.css",
+      "uid": "6c252fc9a6ae6ebbd6656dace6b9a34291c5e5f5"
+    },
+    {
+      "path": "ia360-premium.js",
+      "uid": "0b53e8e9fb8ff523aead7d46bcb6c963b1a15858"
+    },
+    {
+      "path": "ia360-provider-center.css",
+      "uid": "6578257d6735ef53b8547c1b345533d93310cbb5"
+    },
+    {
+      "path": "ia360-provider-center.js",
+      "uid": "f9fd2ffe2e5a777e7a5d85ff37fdc2806f72c20c"
+    },
+    {
+      "path": "ia360-recovery-v2.css",
+      "uid": "3ce7739c88716f162a5ab48544baedf825f14360"
+    },
+    {
+      "path": "ia360-recovery-v2.js",
+      "uid": "61f3131cae992bd5a824873d90ec291f5f58d16d"
+    },
+    {
+      "path": "ia360-recovery.css",
+      "uid": "67a3c4e0293f28b3e334f0f587286f60b20768f3"
+    },
+    {
+      "path": "ia360-recovery.js",
+      "uid": "6c5f64a2e066fbc3ce252c345bc10bd1eec4e35f"
+    },
+    {
+      "path": "ia360-shell.js",
+      "uid": "40c14cdbd7859ccc21f83a6076949610f7f7de6f"
+    },
+    {
+      "path": "ia360-sidebar-chatgpt.css",
+      "uid": "cefceabba5adad925a16ea80a4c6bb6a64fc101d"
+    },
+    {
+      "path": "ia360-sidebar-chatgpt.js",
+      "uid": "51c846279decba1ae24363d033cc09a78843e8b9"
+    },
+    {
+      "path": "ia360-sidebar-tune.css",
+      "uid": "5f0af42c7f3dd38b5e027f01951cff8371433734"
+    },
+    {
+      "path": "ia360-sidebar-tune.js",
+      "uid": "4460626e352cd67aab659e2d2e7989d3810c4b4c"
+    },
+    {
+      "path": "ia360-system-check.css",
+      "uid": "d206a2c08893f6d9cfffd07574d980a3dcc874e0"
+    },
+    {
+      "path": "ia360-system-check.js",
+      "uid": "81f5b62b723660dd77b30f2cc895fc200da0c445"
+    },
+    {
+      "path": "ia360-voice-continuous.css",
+      "uid": "e653a6b9f1d2ddd39da48d398b5eb46e1b56db96"
+    },
+    {
+      "path": "ia360-voice-continuous.js",
+      "uid": "00020a364271f270140c1ccf656f093001c05c2a"
+    },
+    {
+      "path": "index.html",
+      "uid": "ce302e7271f244d99bc0b76909b5542e5b042950"
+    },
+    {
+      "path": "mando.html",
+      "uid": "3c277a971e7f49fc7760752770128ae16d697315"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "uid": "cd56225301793b46063916fb0af671d7ec82bfd2"
+    },
+    {
+      "path": "motor-ia360.js",
+      "uid": "6d8ecdba9c0385289f1fa7a10b5e29208f1e9692"
+    },
+    {
+      "path": "panel-anterior.html",
+      "uid": "b41ea204a1b7224547a2f3a1cd1ef2fc7dea4530"
+    },
+    {
+      "path": "service-worker.js",
+      "uid": "24172899044013b5bf0b9d1b4f9b1ae2e633741b"
+    },
+    {
+      "path": "vercel.json",
+      "uid": "0aa9c0e71922071f9c9ceb2abe4013d43e94c227"
+    }
+  ],
+  "note": "Identificadores de origen verificados en Vercel, no copia de bytes. No reconstruir ni publicar hasta comprobar integridad. Vercel devuelve contenido truncado para index.html e ia360-app.js; proyecto no vinculado a Git. Conservar despliegue actual."
+}
