@@ -1,0 +1,26 @@
+name: SC360 WORK059 coordinator crash recovery
+on:
+  push:
+    branches: [lab/sc360-work059-coordinator-recovery]
+    paths: [.github/workflows/sc360-work059-coordinator.yml]
+permissions:
+  contents: read
+jobs:
+  coordinator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 584abd4a11fb436a471c3ace9d656bef42e7284e
+          persist-credentials: false
+      - name: Verify exact candidate and compile test
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "584abd4a11fb436a471c3ace9d656bef42e7284e"
+          python3 -m py_compile supercerebro360/work/acceptance_coordinator_recovery_059.py
+      - name: Kill real coordinator and restore queue without duplicated completed jobs
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. timeout 100 python3 acceptance_coordinator_recovery_059.py
