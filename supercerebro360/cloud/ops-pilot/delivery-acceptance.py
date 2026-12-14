@@ -2,6 +2,7 @@
 import hashlib
 import json
 import secrets
+import select
 import sqlite3
 import subprocess
 import tempfile
@@ -24,22 +25,19 @@ class Lab:
         self.server=subprocess.Popen(['node','delivery-lab.mjs',folder,*args],cwd=HERE,
               text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         self.send(self.key)
-        self.next_running=False
     def send(self,s):
         self.server.stdin.write(s+'\n')
         self.server.stdin.flush()
     def receive(self):
+        if not select.select([self.server.stdout],[],[],8)[0]:
+            self.server.kill()
+            raise TimeoutError('local readback deadline')
         msg=json.loads(self.server.stdout.readline())
         assert list(msg)==['state'] and msg['state'] in LABELS
         return msg['state']
     def call(self,op,key=None):
-        if self.next_running:
-            assert op=='read'
-            self.next_running=False
-            return self.receive()
         self.send(json.dumps(dict(key=key or self.key,op=op)))
         state=self.receive()
-        self.next_running=op=='click' and state=='queued'
         return state
     def row(self):
         with sqlite3.connect(self.folder/'queue.db') as db:
@@ -142,6 +140,18 @@ def run(browser):
         assert not (Path(tmp)/'deliverables').exists()
         lab.close()
         print('PASS reservation rollback preserves queued row, restart never dispatches it')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        lab=Lab(tmp)
+        assert lab.call('rollback')=='disabled'
+        lab.close()
+        lab=Lab(tmp)
+        page=surface(browser,lab)
+        visible(page,'disabled')
+        assert lab.call('click')=='disabled'
+        page.context.close()
+        lab.close()
+        print('PASS disabled on reopen')
 
 if __name__=='__main__':
     if not __debug__: raise RuntimeError('assertions required')
