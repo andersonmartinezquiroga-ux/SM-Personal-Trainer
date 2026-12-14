@@ -79,3 +79,8 @@
 
 - Control tested private claim statement `a9b948aa17782d808872535aa464f1906029cb33` after the owner hold gate. Only the exact bounded pending pilot is eligible. Wrong request, old/future request, different action and already-started rows were rejected. Rollback admitted a later legitimate claim; after commit the same or a different attempt cannot claim again. It also leaves the main command scheduler's public states untouched. Private attempt references are not requested from or returned to a browser.
 - This is a lab-only reservation, not dispatch. After an ambiguous send, read back the existing turn, never send again merely because of timeout. The missing link remains a trusted authorized provider readback and terminal-result write for one native turn before a panel control can be enabled. No production orders, grants, profiles or schedules were touched.
+
+### Native turn and terminal-artifact correlation (lab)
+
+- Control's private SQL candidate `236c61d7c953e7dc4d10da87cc3b2569c2ee3cec` binds one digest of the exact native turn to an already reserved attempt. A trusted reader can then reconcile that same attempt with one artifact digest. Wrong or changed turn, wrong attempt, out-of-order or future evidence, missing digest, and a second terminal result were rejected in isolated PostgreSQL. Neither state changes the publicly visible queue status nor claims that a panel order ran.
+- This candidate deliberately cannot authenticate its inputs. Its private caller still requires a genuinely authorized panel-originated order and trusted native admission and result evidence. Do not wire it to browser JSON, fill unknown fields by inference, or stage it in production solely on the lab result. No live writes, dispatch or deployment.
