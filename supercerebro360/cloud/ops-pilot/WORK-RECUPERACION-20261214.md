@@ -1,6 +1,6 @@
 # SJM-OPS40-WORK-RECUPERACION-20261214
 
-Entrega para Control y Súpercerebro. Rama lab/sjm-ops40-work-recuperacion-20261214. Base b8da3ea085d208f67d05d909dedb77a849022927, hija directa de a51d2adbaf0646fd650389833a373cf684df94f4. Código 86b4eccdd7d3b1f7959036676f8c6f97c062d29a. Prueba 13dea3310a72bc36bbdca9b1e62b49ffd08c7ad6. Sin cambios al enlace original ni al almacenamiento del panel.
+Entrega para Control y Súpercerebro. Rama lab/sjm-ops40-work-recuperacion-20261214. Base b8da3ea085d208f67d05d909dedb77a849022927, hija directa de a51d2adbaf0646fd650389833a373cf684df94f4. Código e1e7b05d0c8ce79495ccb9f3345a8a1ce78327c2. Prueba 3666d2d452e9b39f430337d5f65f507fc665be4f. Sin cambios al enlace original ni al almacenamiento del panel.
 
 ## Reproducción aislada
 
