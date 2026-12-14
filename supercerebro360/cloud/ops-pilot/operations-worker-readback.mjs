@@ -20,7 +20,7 @@ export function normalizeWorkerReadback(binding, native, runtime, observedAt) {
       t.startedAt < binding.dispatchedAt || runtime.startedAt < t.startedAt ||
       runtime.startedAt > observedAt)
     return result('unverified_execution');
-  const state = t.status === 'in_progress' ? 'running' : t.status;
+  const state = ['in_progress','inProgress'].includes(t.status) ? 'running' : t.status;
   if (!['running','completed','failed'].includes(state) || runtime.state !== state)
     return result('unverified_execution');
   if (state === 'running' && (runtime.finishedAt != null || t.completedAt != null))

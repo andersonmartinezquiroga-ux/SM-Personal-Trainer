@@ -36,3 +36,9 @@ test('one blocked worker in a 40-slot batch never reports all started',()=>{
   assert.equal(checkBatch(batch,readAll()).started,39);
   assert.equal(checkBatch(batch,readAll()).allStarted,false);
 });
+
+test('native inProgress metadata still requires a verifiable start timestamp',()=>{
+  const active=({native,runtime})=>{Object.assign(native.latestTurn,{status:'inProgress',completedAt:null});Object.assign(runtime,{state:'running',finishedAt:null});};
+  assert.equal(sample(active).receipt.state,'running');
+  assert.equal(sample(f=>{active(f);delete f.native.latestTurn.startedAt;}).receipt,null);
+});
