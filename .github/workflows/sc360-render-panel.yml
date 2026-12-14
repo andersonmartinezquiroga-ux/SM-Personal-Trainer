@@ -1,0 +1,24 @@
+name: SJM360 Render mobile panel acceptance
+on:
+  push:
+    branches: [lab/sc360-render-panel-candidate]
+    paths: [.github/workflows/sc360-render-panel.yml]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d1a214bb8bf27c4ab25b614f44865b956a0a130d
+          persist-credentials: false
+      - name: Test exact candidate, existing service regressions and cloud route
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d1a214bb8bf27c4ab25b614f44865b956a0a130d"
+          cd kairos-render-lab
+          npm test
+          node --check server.mjs
+          echo CLOUD_RENDER_PANEL_ACCEPTANCE_PASS
