@@ -146,3 +146,7 @@ node --test sc-final-pilot-acceptance.test.mjs work-panel-crosscheck.test.mjs wo
 ```
 
 Result: **15 passed, 0 failed**. The integrated reader and gate kept retained orders, mismatched turns, altered bytes, missing authorization or provenance, and timed-out readback from becoming an accepted result. These tests used synthetic evidence and stubs, not a live database read or private send. No worker, published panel, device or production was touched. The real pilot remains blocked before `authorizeOne`: the hosted panel still has not supplied a verified owner-originated order.
+
+### Owner-origin validation added in Control lab
+
+Candidate `061f1a60838de1c19df838a4604ec41f6811bc74` on `lab/sjm-ops40-control-owner-ingress-20261214` adds a server-side grant checker before the existing pilot. It requires the authenticated owner session, origin/audience/panel match, explicit retained click, same session and exact fixed worker, free scope, expiry and no earlier attempt. Run `node --test control-owner-ingress.test.mjs`: 7 passed, including two tests through the existing pilot entry with synthetic adapters (zero sends). The published panel still has no trusted session/retained-order adapter wired to Control. This branch neither supplies real authority nor publishes, writes to a database, or dispatches.
