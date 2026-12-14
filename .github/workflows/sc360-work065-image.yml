@@ -1,0 +1,36 @@
+name: SC360 WORK065 local image generation
+on:
+  push:
+    branches: [lab/sc360-work065-image]
+    paths: [.github/workflows/sc360-work065-image.yml]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 54a8d8d7396a7795bf9ecedaaa516a348d79cee8
+          persist-credentials: false
+      - name: Download pinned public weights and CPU libraries
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "54a8d8d7396a7795bf9ecedaaa516a348d79cee8"
+          python3 -m venv "$RUNNER_TEMP/image-venv"
+          "$RUNNER_TEMP/image-venv/bin/pip" install --disable-pip-version-check torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/image-venv/bin/pip" install --disable-pip-version-check diffusers==0.32.2 transformers==4.49.0 accelerate==1.4.0 huggingface-hub==0.29.3 pillow==11.1.0
+          "$RUNNER_TEMP/image-venv/bin/python" -c 'import os; from huggingface_hub import snapshot_download; snapshot_download("segmind/tiny-sd",revision="eb96475fb310d86c982b40a56952cbb7d3e77800",local_dir=os.environ["RUNNER_TEMP"]+"/tiny-sd",allow_patterns=["model_index.json","scheduler/*","text_encoder/*","tokenizer/*","unet/*","vae/*"])'
+          find "$RUNNER_TEMP/tiny-sd" -type f -name '*.bin' -exec sha256sum {} +
+      - name: Generate PNG offline with fixed safe templates
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sudo -u "$(id -un)" env HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TORCH_FORCE_WEIGHTS_ONLY_LOAD=1 SC360_IMAGE_MODEL="$RUNNER_TEMP/tiny-sd" SC360_IMAGE_OUTPUT="$RUNNER_TEMP/image-output" timeout 300 "$RUNNER_TEMP/image-venv/bin/python" acceptance_image_065.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WORK065-generated-image
+          path: ${{ runner.temp }}/image-output/
+          retention-days: 7
+          if-no-files-found: error
