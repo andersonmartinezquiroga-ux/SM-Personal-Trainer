@@ -74,3 +74,8 @@
 
 - Control exercised a private candidate based on the existing owner/session diagnostic wrapper, using an isolated PostgreSQL fixture and a fixed Operations pilot request. It rejected the wrong account or session, allowed a single held request, read back the same ID, rejected a second request, left the existing diagnostic behavior intact, and rejected a falsely completed row.
 - The existing worker selects queued and awaiting_external orders. The candidate intentionally leaves its row held and returns execution_verified=false; it does not supply a native dispatch or result producer. No production row, grants, schedules, deployments or new tasks were changed. Retain this as a compatibility preflight, not a panel activation.
+
+### Single dispatch reservation preflight
+
+- Control tested private claim statement `a9b948aa17782d808872535aa464f1906029cb33` after the owner hold gate. Only the exact bounded pending pilot is eligible. Wrong request, old/future request, different action and already-started rows were rejected. Rollback admitted a later legitimate claim; after commit the same or a different attempt cannot claim again. It also leaves the main command scheduler's public states untouched. Private attempt references are not requested from or returned to a browser.
+- This is a lab-only reservation, not dispatch. After an ambiguous send, read back the existing turn, never send again merely because of timeout. The missing link remains a trusted authorized provider readback and terminal-result write for one native turn before a panel control can be enabled. No production orders, grants, profiles or schedules were touched.
