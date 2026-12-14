@@ -61,8 +61,18 @@ class SjmRadarPanel extends HTMLElement {
       if(!items.length){node('p','Sin registros disponibles',d);return;}
       const list=node('ul',undefined,d); for(const item of items){if(item&&typeof item==='object')node('li',format(item),list);}
     };
-    rows(details('dir','Radares del directorio'),directory,x=>val(x.id)+' · '+val(x.scope)+' · '+val(x.state));
-    rows(details('extra','Radares adicionales'),extra,x=>val(x.slot)+' · '+val(x.region)+' · '+val(x.category)+' · '+(x.enabled===true?'Habilitado':x.enabled===false?'Deshabilitado':'Sin dato')+' · Último resultado: '+val(x.state)+' · '+val(x.finished_at));
+    const supervision=details('supervision','Supervisión operativa');
+    const sup=s.supervision;
+    if(!sup || typeof sup!=='object'){
+      node('p','Sin datos de supervisión confirmados.',supervision);
+    } else {
+      node('p','Trabajos sin finalizar: '+val(sup.unfinished_jobs),supervision);
+      node('p',sup.individual_radar_heartbeat_verified===true?'Señales individuales verificadas en el servidor.':'Actividad individual no verificada: no confundir registros ni trabajos históricos con radares en ejecución.',supervision);
+      rows(supervision,Array.isArray(sup.component_heartbeats)?sup.component_heartbeats:[],x=>val(x.component)+' · Última señal: '+val(x.last_seen)+' · Antigüedad al corte: '+val(x.age_seconds)+' segundos');
+      node('p','Última señal de auxiliares: '+val(sup.factory_last_tick),supervision);
+    }
+    rows(details('dir','Radares del directorio'),directory,x=>val(x.id)+' · '+val(x.scope)+' · Estado registrado: '+val(x.state)+' · Actividad en vivo no certificada');
+    rows(details('extra','Radares adicionales'),extra,x=>val(x.slot)+' · '+val(x.region)+' · '+val(x.category)+' · '+(x.enabled===true?'Habilitado':x.enabled===false?'Deshabilitado':'Sin dato')+' · Último resultado: '+val(x.state)+' · Inicio: '+val(x.created_at)+' · Fin: '+val(x.finished_at)+' · Actividad en vivo no certificada');
     const aux=details('aux','Auxiliares y estaciones');node('p','Registros de worker: '+val(s.factory?.worker_records),aux);node('p','Último pulso: '+val(s.factory?.last_tick),aux);
     const jobs=details('jobs','Historial de trabajos');node('p','Trabajos totales: '+val(s.jobs?.total),jobs);node('p','Último finalizado: '+val(s.jobs?.last_finished),jobs);
   }
