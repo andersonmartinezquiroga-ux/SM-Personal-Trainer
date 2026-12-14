@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inspectOperations} from './operations_evidence.mjs';
 import {createCloudControls,SLOTS} from './cloud_controls.mjs';
 const now=()=>Date.parse('2026-12-14T04:00:00Z');
 const owner={fecha:'2026-12-14T04:00:00Z',radares:[]};
@@ -15,7 +16,7 @@ const make=({deny=false,paused=false,dispatch='dispatched',old='stale',delay=fal
   if(args.p_action==='buscar')return {data:{id:2,state:'queued',paused:false}};
   throw new Error('Unexpected RPC');
  };
- return {calls,release:()=>release(),c:createCloudControls({rpc,now,makeId:()=>String(++serial),brain:async()=>({state:'configured_cost_unverified',inference_verified:false})})};
+ return {calls,release:()=>release(),c:createCloudControls({rpc,now,makeId:()=>String(++serial),brain:async()=>({state:'configured_cost_unverified',inference_verified:false}),operations:async()=>({state:'audit_only',verified:3,total:3,autonomy_verified:false})})};
 };
 const cases=[];
 async function check(label,fn){await fn();cases.push(label);}
@@ -28,7 +29,26 @@ await check('in flight',async()=>{const t=make({old:'working'});await t.c.perfor
 await check('pause',async()=>{const t=make({paused:true});await t.c.perform('radar');assert.equal(t.calls.filter(x=>x.args.p_action==='buscar').length,0);});
 await check('Activate all blocks every route, with no partial effects',async()=>{const t=make();const r=await t.c.perform('all');assert.equal(r.state,'blocked');assert.deepEqual(t.calls,[]);});
 await check('brain diagnostic only',async()=>{const t=make();const r=await t.c.perform('brain',{});assert.equal(r.state,'diagnostic_only');assert.equal(r.details.inference_verified,false);});
-await check('operations blocked',async()=>{const t=make();assert.equal((await t.c.perform('operations')).state,'blocked');assert.equal(t.calls.length,0);});
+await check('Operations inspection requires owner and does not write',async()=>{const t=make();const r=await t.c.perform('operations');assert.equal(r.state,'audit_only');assert.equal(r.autonomy_verified,false);assert.deepEqual(t.calls.map(x=>x.name),['sjm_c360_mobile_read_v1']);const d=make({deny:true});await assert.rejects(d.c.perform('operations'));assert.equal(d.calls.length,1);});
+await check('Operations uses only public GitHub GET without credentials and rejects false receipts',async()=>{
+ const jobs={
+  151399452976:[49213808515,'Inference and receipt once in the cloud'],
+  151356691529:[49200495652,'Run real inference, encrypted recall and document execution'],
+  151299599309:[49182847865,'Run only the new reload acceptance'],
+ };
+ const dest='https://api.github.com/repos/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/jobs/';
+ let calls=0;
+ const run=await inspectOperations({request:async(url,o)=>{
+   assert.ok(url.startsWith(dest));assert.equal(o.method,'GET');assert.equal(o.credentials,'omit');
+   assert.equal(o.redirect,'error');assert.equal(Object.keys(o.headers).join(','),'Accept');assert.equal(o.body,undefined);calls++;
+   const id=Number(url.slice(dest.length));const [run_id,step]=jobs[id];
+   if(id===151299599309)return new Response(null,{status:429});
+   return Response.json({id,run_id,status:'completed',conclusion:'success',
+      html_url:'https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/'+run_id+'/job/'+id,
+      steps:[{name:step,status:'completed',conclusion:id===151399452976?'success':'skipped'}]});
+ }});
+ assert.equal(calls,3);assert.equal(run.verified,1);assert.equal(run.total,3);assert.equal(run.autonomy_verified,false);
+});
 await check('arbitrary command denied',async()=>{const t=make();await assert.rejects(t.c.perform('pay'));assert.equal(t.calls.length,0);});
 await check('double tap',async()=>{const t=make({delay:true});const p=t.c.perform('brain',{});assert.equal((await t.c.perform('brain',{})).state,'busy');t.release();await p;assert.equal(t.calls.length,1);});
 console.log('CLOUD_CONTROLS_PASS cases='+cases.length+' synthetic_transport=1 real_submissions=0');
