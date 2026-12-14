@@ -1,0 +1,33 @@
+name: SC360 WORK063 Whisper local Spanish
+on:
+  push:
+    branches: [lab/sc360-work063-whisper]
+    paths: [.github/workflows/sc360-work063-whisper.yml]
+permissions:
+  contents: read
+jobs:
+  whisper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 245d360da0fd3c02c5ec766fcfb166c34d0eddb8
+          persist-credentials: false
+      - name: Prepare public CPU runtime and pinned weights
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "245d360da0fd3c02c5ec766fcfb166c34d0eddb8"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg
+          git clone --depth 1 --branch v1.7.5 https://github.com/ggml-org/whisper.cpp.git "$RUNNER_TEMP/whisper"
+          git -C "$RUNNER_TEMP/whisper" rev-parse HEAD
+          cmake -S "$RUNNER_TEMP/whisper" -B "$RUNNER_TEMP/whisper/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DBUILD_SHARED_LIBS=OFF
+          cmake --build "$RUNNER_TEMP/whisper/build" --target whisper-cli -j2
+          curl -fL --retry 2 --max-time 150 https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-tiny.bin -o "$RUNNER_TEMP/ggml-tiny.bin"
+          echo "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  $RUNNER_TEMP/ggml-tiny.bin" | sha256sum -c -
+      - name: Real Spanish transcription in isolated network namespace
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sudo -u "$(id -un)" env WHISPER_CLI="$RUNNER_TEMP/whisper/build/bin/whisper-cli" WHISPER_MODEL="$RUNNER_TEMP/ggml-tiny.bin" timeout 240 python3 acceptance_whisper_063.py
