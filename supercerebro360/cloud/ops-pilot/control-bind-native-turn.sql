@@ -13,7 +13,7 @@ WHERE j.id=$1::bigint AND j.request_key=$2::text
  AND j.action_code='ops40_native_pilot_hold' AND j.target_scope='internal_owner_pilot'
  AND j.authorization_level='supervised'
  AND j.result->>'handoff_contract'='ops40_native_pilot_v1'
- AND j.result->>'dispatch_state'='claimed_once'
+ AND j.result->>'dispatch_state' IN ('claimed_once','native_admission_unknown')
  AND j.result->>'dispatch_attempt'=($3::uuid)::text
  AND $4::text ~ '^[0-9a-f]{64}$'
  AND $5::timestamptz BETWEEN date_trunc('second',(j.result->>'claimed_at')::timestamptz) AND clock_timestamp()
