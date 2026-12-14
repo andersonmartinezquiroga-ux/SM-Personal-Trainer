@@ -1,0 +1,38 @@
+name: SC360 WORK 2016 Qwen real
+on:
+  push:
+    branches: ['lab/sc360-work-2016-qwen-88990fc']
+    paths: ['.github/workflows/sc360-work-2016-qwen.yml']
+permissions:
+  contents: read
+jobs:
+  qwen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OLLAMA_HOST: "127.0.0.1:11434"
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 88990fca33c53d25253b98f4663a979ac87b07c1
+          persist-credentials: false
+      - name: Verify candidate and install local runtime
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "88990fca33c53d25253b98f4663a979ac87b07c1"
+          sha256sum supercerebro360/work/acceptance_qwen_session_stability.py
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl -fsSL --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          sha256sum "$RUNNER_TEMP/ollama.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
+      - name: Three sessions outage and recovery
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models" PYTHONPATH="$PWD/.."
+          python3 acceptance_qwen_session_stability.py --model qwen3:4b --report "$RUNNER_TEMP/report.json"
+          sha256sum "$RUNNER_TEMP/report.json"
