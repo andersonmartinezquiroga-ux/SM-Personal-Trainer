@@ -1,0 +1,52 @@
+name: SC360 exact candidate Qwen real acceptance
+on:
+  push:
+    branches: [lab/sc360-qwen-exact-88990fc-20261213]
+    paths: [.github/workflows/sc360-qwen-exact-88990fc.yml]
+permissions:
+  contents: read
+jobs:
+  qwen-exact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OLLAMA_HOST: "127.0.0.1:11434"
+      OLLAMA_NO_CLOUD: "1"
+      CUDA_VISIBLE_DEVICES: "-1"
+      EXPECTED_BASE: 88990fca33c53d25253b98f4663a979ac87b07c1
+      EXPECTED_RUNTIME: 6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 88990fca33c53d25253b98f4663a979ac87b07c1
+          persist-credentials: false
+      - name: Verify exact candidate, not workflow commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE"
+          printf 'candidate=%s\n' "$(git rev-parse HEAD)"
+          sha256sum supercerebro360/work/acceptance_qwen_session_stability.py supercerebro360/work/local_chat.py supercerebro360/probe_local.py
+      - name: Install hash-pinned official Ollama CPU runtime
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama-runtime"
+          curl --fail --silent --show-error --location --max-time 180 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
+          echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
+      - name: Exact candidate real Qwen sessions and same-model recovery
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          export PYTHONPATH="$GITHUB_WORKSPACE/supercerebro360"
+          python3 acceptance_qwen_session_stability.py --model qwen3:4b --report "$RUNNER_TEMP/sc360-evidence/acceptance.json"
+      - name: Report evidence without artifact storage
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/sc360-evidence/acceptance.json"; then
+            sha256sum "$RUNNER_TEMP/sc360-evidence/acceptance.json"
+            cat "$RUNNER_TEMP/sc360-evidence/acceptance.json"
+          else
+            echo "BLOCKED: acceptance report not generated; inspect preceding step"
+          fi
