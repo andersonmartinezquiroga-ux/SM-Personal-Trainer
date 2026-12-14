@@ -8,7 +8,7 @@ const make=()=>{
  const orderId='a'.repeat(64), requestId='lab-request', batch='lab-batch', threadId='lab-worker',turnId='lab-turn';
  const binding={commandId:71,requestId,batch,slot:1,threadId,turnId,orderId,attemptId:'lab-attempt',dispatchedAt:101,artifactKind:'work_document_text'};
  const ref='deliverables/'+orderId+'/1/documento.txt',receipt='work01-result:'+orderId;
- return {controls:{costCOP:0,paused:false,externalAction:false,massStartEnabled:false,additionalPermissions:false,pilotCap:1},
+ return {evidenceClass:'synthetic',controls:{costCOP:0,paused:false,externalAction:false,massStartEnabled:false,additionalPermissions:false,pilotCap:1},
  order:{commandId:71,requestId,batch,slot:1,worker:threadId,id:orderId,origin:'owner_panel',ownerApproved:true,scope:'bounded_worker_pilot',receivedAt:100,state:'completed'},
  binding,admission:{...binding,state:'accepted',source:'authoritative_native_admission',receiptId:'lab-admission',acceptedAt:102},
  panel:{...binding,state:'completed',receipt,resultRef:ref,resultDigest:digest},
@@ -24,9 +24,12 @@ test('final lab gate accepts structure but cannot accept live even with a mock a
  assert.equal(r.massStartEnabled,false);assert.equal(r.dispatchAllowed,false);
 });
 test('live acceptance cannot occur without an authorized attester',async()=>{
- const r=await acceptOnePilot(make(),{mode:'live'});
+ const synthetic=await acceptOnePilot(make(),{mode:'live',attestLive:()=>true});
+ assert.equal(synthetic.reason,'live_evidence_required');assert.equal(synthetic.liveAccepted,false);
+ const x=make();x.evidenceClass='live_panel_candidate';
+ const r=await acceptOnePilot(x,{mode:'live'});
  assert.equal(r.reason,'authorized_live_attester_missing');assert.equal(r.liveAccepted,false);
- assert.equal((await acceptOnePilot(make(),{mode:'live',attestLive:()=>false})).liveAccepted,false);
+ assert.equal((await acceptOnePilot(x,{mode:'live',attestLive:()=>false})).liveAccepted,false);
 });
 test('combined gate refuses unsafe or incomplete evidence without dispatch',async()=>{
  for(const [change,reason] of [
