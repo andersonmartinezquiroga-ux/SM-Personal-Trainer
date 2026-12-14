@@ -1,0 +1,7 @@
+# WORK060 — primera tarea conjunta real aprobada
+
+Candidato probado 2926a2812d0f5edbd7766c5e73ec9a1540423174. Reconstruido desde 2a14201ecc74d20a1d84eafcd83e4ac48c74e79f con ambos blobs de fe3c7790caa804ed21e12cc324d7c2ea38f41bce verificados. No se dispone del objeto local fe89e7b130c4f18bb4e1bb3cec718dc5f691ea64; no afirmar identidad con él.
+
+CI 49200495652 job 151356691529 SUCCESS. Log inspeccionado: Qwen3:4b digest 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7, memory_recall=true, encrypted=true, duplicate=false. Documento de 332 bytes, SHA256 be796d3f8c14428e4da54734203cf7e96efce71de6b2822072a57a1ec4c02756, preservado desde el registro exacto del CI en evidence/WORK060-documento.txt, commit 276b98eac8b08e97db366ea20f0433d08ae33abd. La prueba verifica el archivo generado en WORK, su integridad y la idempotencia al volver a abrir la cola. El puente entre respuesta del modelo y orden WORK lo realiza explícitamente el conductor de prueba; no demuestra planificación autónoma ni efectos externos.
+
+Dos ejecuciones anteriores fallaron: 49199855605 por ruta de memoria sin consentimiento; 49200119328 devolvió 503 runtime_unavailable al generar texto. Se corrigió el uso de ruta stateless y se acotó la solicitud. No se relajaron permisos. Sin producción, datos personales, dispositivo físico ni gastos adicionales. Conservar WORK059 como evidencia distinta de caída real del coordinador (49198768295). Pendientes: validación independiente MCP, integración de ramas pendientes, instalación autorizada y Android físico.
