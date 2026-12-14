@@ -1,0 +1,5 @@
+# Control owner ingress (lab only)
+
+This adds the missing decision boundary before the existing runPrivatePilot. The private host, not the browser, supplies its pinned policy, a fresh clock, the authenticated platform owner session and the exact row from the existing queue. The row must be tied to the same session, panel, explicitly confirmed click, and one registered worker with no prior attempt. The caller must still use the existing atomic reservation and recheck authority before dispatch. A grant is not a dispatch or receipt.
+
+Run `node --test control-owner-ingress.test.mjs`. Seven cases passed with the existing pilot entry and stub transports. No external connection, real credential, database write, worker activation or deployment occurred. Missing/invalid credentials stop before reservation and an existing reservation cannot cause a second send. Session and retained-row adapters must be wired to trusted server-side sources before any real use. The module does not claim that those sources are already available on the published panel.
