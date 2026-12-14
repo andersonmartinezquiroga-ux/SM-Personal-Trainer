@@ -1,0 +1,23 @@
+name: SC360 WORK061 independent status client
+on:
+  push:
+    branches: [lab/sc360-work061-mcp-client]
+    paths: [.github/workflows/sc360-work061-mcp.yml]
+permissions:
+  contents: read
+jobs:
+  independent-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 88ff3ca310e877e7ecd8cc877d18fefcad23e3cc
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: test "$(git rev-parse HEAD)" = "88ff3ca310e877e7ecd8cc877d18fefcad23e3cc"
+      - name: Verify separate client process and scoped status access
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. timeout 90 python3 acceptance_mcp_client_061.py
