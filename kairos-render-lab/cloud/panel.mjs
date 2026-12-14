@@ -5,7 +5,7 @@ const show=(message,details=null)=>{$('status').textContent=message;$('result').
 let token=null,expires=0,controls=null,busy=false;
 function active(){return !!token&&Date.now()<expires;}
 function reset(){token=null;expires=0;controls=null;$('commands').hidden=true;$('login').hidden=false;$('password').value='';}
-function setBusy(value){busy=value;document.querySelectorAll('button').forEach(x=>x.disabled=value);}
+function setBusy(value){busy=value;document.querySelectorAll('button').forEach(x=>x.disabled=value||x.hasAttribute('data-unavailable'));}
 async function request(path,body,authenticated=true){
  if(authenticated&&!active())throw new Error('Sesión vencida o no iniciada.');
  const r=await fetch(BASE+path,{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json',apikey:PUBLIC_KEY,...(authenticated?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
