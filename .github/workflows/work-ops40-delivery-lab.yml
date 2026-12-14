@@ -1,0 +1,26 @@
+name: WORK one local delivery proof
+on:
+  push:
+    branches: ['lab/sjm-ops40-work-entrega-20261214']
+    paths: ['.github/workflows/work-ops40-delivery-lab.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 6d7fb71b628bb064e2a468c245d899bdba37cbcd
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "6d7fb71b628bb064e2a468c245d899bdba37cbcd"
+          python3 -m pip install --disable-pip-version-check playwright==1.55.0
+          python3 -m playwright install chromium
+          timeout 60 python3 -B supercerebro360/cloud/ops-pilot/delivery-acceptance.py
