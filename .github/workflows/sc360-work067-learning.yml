@@ -1,0 +1,28 @@
+name: SC360 WORK067 supervised learning
+on:
+  push:
+    branches: [lab/sc360-work067-learning]
+    paths: [.github/workflows/sc360-work067-learning.yml]
+permissions:
+  contents: read
+jobs:
+  learning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 63217443e4c7bd8bcc47c72da7d280a897beb627
+          persist-credentials: false
+      - name: Train and evaluate offline synthetic classifier
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "63217443e4c7bd8bcc47c72da7d280a897beb627"
+          sudo unshare --net -- sudo -u "$(id -un)" env SC360_LEARNING_OUTPUT="$RUNNER_TEMP/learning-output" timeout 60 python3 acceptance_learning_067.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WORK067-model-evidence
+          path: ${{ runner.temp }}/learning-output/
+          retention-days: 7
+          if-no-files-found: error
