@@ -1,0 +1,18 @@
+name: WORK058 isolated PostgreSQL restart
+on:
+  push:
+    branches: ['lab/sjm360-work058-cloud-20261214']
+    paths: ['.github/workflows/sjm-work058-epoch.yml']
+permissions:
+  contents: read
+jobs:
+  epoch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 72f5868a3d7584bc4368b44ecd66c23db6cea4e4
+          persist-credentials: false
+      - working-directory: supercerebro360/cloud
+        run: bash epoch_floor058_test.sh
