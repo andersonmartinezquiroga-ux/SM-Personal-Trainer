@@ -78,12 +78,12 @@ def exercise(root):
     first=second=None
     try:
         first=launch(root,True)
-        until(lambda: (root/'claim-held').exists() and w.status(done)['status']=='complete')
+        until(lambda: (root/'claim-held').exists() and (root/'claim-held').read_text()==pending and w.status(done)['status']=='complete')
         assert (root/'claim-held').read_text()==pending
         assert w.status(pending)['status']=='running'
         prior=w.status(done)
         old_hash=digest(root,prior)
-        queued=w.submit_calculator('product',priority=1)
+        queued=w.submit_calculator('multiply',priority=1)
         assert w.status(queued)['status']=='queued'
         assert w.status(pending)['attempts']==1
         stop_group(first,True)
