@@ -13,14 +13,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 6d7fb71b628bb064e2a468c245d899bdba37cbcd
+          ref: 56db32515983f2fde41d03879c65aa80623b9be7
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: |
           set -euo pipefail
           git rev-parse HEAD
-          test "$(git rev-parse HEAD)" = "6d7fb71b628bb064e2a468c245d899bdba37cbcd"
+          test "$(git rev-parse HEAD)" = "56db32515983f2fde41d03879c65aa80623b9be7"
           python3 -m pip install --disable-pip-version-check playwright==1.55.0
           python3 -m playwright install chromium
-          timeout 60 python3 -B supercerebro360/cloud/ops-pilot/delivery-acceptance.py
+          timeout 60 python3 -u -B supercerebro360/cloud/ops-pilot/delivery-acceptance.py
