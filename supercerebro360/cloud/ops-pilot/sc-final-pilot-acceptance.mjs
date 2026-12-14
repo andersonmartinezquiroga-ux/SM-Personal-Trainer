@@ -19,6 +19,7 @@ const pending=r=>view('pending',r);
 // The lab mode can never report live acceptance, even with a positive injected attester.
 export async function acceptOnePilot(e,{mode='lab',attestLive}={}){
   if(!['lab','live'].includes(mode)||!e||typeof e!=='object')return stop('invalid_input');
+  if(mode==='live'&&e.evidenceClass!=='live_panel_candidate')return stop('live_evidence_required');
   const {order,binding,admission,panel,native,runtime,artifact,observedAt,ownerView,controls}=e;
   if(!controls||controls.costCOP!==0||controls.paused!==false||
      controls.externalAction!==false||controls.massStartEnabled!==false||
@@ -28,6 +29,8 @@ export async function acceptOnePilot(e,{mode='lab',attestLive}={}){
      order.scope!=='bounded_worker_pilot'||!id(order.requestId)||
      !Number.isSafeInteger(order.commandId)||order.commandId<=0||!epoch(order.receivedAt))
     return stop('owner_panel_order_required');
+  if(admission?.state==='native_admission_unknown')return stop('uncertain_send_no_retry');
+  if(admission?.state==='blocked_quota')return stop('quota_no_retry');
   if(order.state==='queued'||order.state==='held')return pending('queue_is_not_execution');
   if(!binding||!same(binding,order,['commandId','requestId','batch','slot'])||
      binding.orderId!==order.id||binding.threadId!==order.worker||
