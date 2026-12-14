@@ -136,3 +136,13 @@ Samuel now directs closure exclusively through the current Súpercerebro chat an
 - Verified the exact latest published Operativo Site (v4, source `d1f4cb9f89fadada4029890c16267a40a8b29549`): its deployment succeeded with `has_mcp=false`, and the owner's Site has no linked automations. This only describes the deployed entry point; it does not negate the native private send grant for Control.
 - The supported Sites identity boundary is the authenticated visitor on a hosted server request, with a separate check that the visitor is the permitted owner and actively requested a single pilot. A service-access token admits a service to the Site but supplies neither visitor identity nor app consent; local sign-in simulation does not identify the real owner, and native-connector preview allows reads only. Adding Site MCP would expose Site tools to a caller after publication; it does not on its own let a Site click start a private Control turn. The platform automation connector schema offers no Sites button event. Do not route through a third-party webhook in place of a trusted owner action.
 - Next usable route requires an existing authorized private host with a verified owner action and one explicitly retained order, independently readable by Control, before the existing native tool can be called. No qualifying hosted lab source or applicable connector was found in the checked surfaces. No test send, publish, new credential, permission, cost, or schedule change was made. The technical implementation remains with Súpercerebro; this check is not a new assignment.
+
+### Combined acceptance checked by Control, December 14 19:16 UTC
+
+Tested the combined Súpercerebro revision `ddcd710dc897f6c0c718180e1a28afc7edb57b59` rather than attributing the separate earlier CI results to it. Retrieved 13 files pinned to the revision, checked each Git blob digest, and ran in an isolated directory with Node 24.24.0:
+
+```sh
+node --test sc-final-pilot-acceptance.test.mjs work-panel-crosscheck.test.mjs work-control-read.test.mjs work-turn-reader.test.mjs
+```
+
+Result: **15 passed, 0 failed**. The integrated reader and gate kept retained orders, mismatched turns, altered bytes, missing authorization or provenance, and timed-out readback from becoming an accepted result. These tests used synthetic evidence and stubs, not a live database read or private send. No worker, published panel, device or production was touched. The real pilot remains blocked before `authorizeOne`: the hosted panel still has not supplied a verified owner-originated order.
