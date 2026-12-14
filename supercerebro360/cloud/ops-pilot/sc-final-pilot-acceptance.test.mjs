@@ -51,3 +51,20 @@ test('final gate exposes only decision, never evidence and never authorizes mass
  assert.equal(r.rollback,'preserve_attempt_read_only');
  assert.equal(JSON.stringify(r).includes(x.binding.turnId),false);
 });
+
+
+test('contradictory terminal snapshots cannot reach live attestation',async()=>{
+ for(const change of [
+   x=>x.order.state='failed',x=>x.order.state='running',x=>x.order.state=undefined,
+   x=>x.panel.attemptId='other',x=>x.runtime.attemptId='other',x=>x.admission.orderId='other',
+   x=>x.artifact.observedAt=x.observedAt+1,x=>x.artifact.mediaType='text/html',
+   x=>x.runtime.mediaType='text/html',x=>x.native.latestTurn.receivedAt=101,
+   x=>x.panel.artifactKind='work01_html',x=>x.runtime.commandId=72
+ ]){
+   const e=make();change(e);e.evidenceClass='live_panel_candidate';
+   let calls=0;
+   const result=await acceptOnePilot(e,{mode:'live',attestLive:()=>{calls++;return true;}});
+   assert.equal(calls,0);assert.equal(result.liveAccepted,false);
+   assert.equal(result.dispatchAllowed,false);assert.equal(result.massStartEnabled,false);
+ }
+});
