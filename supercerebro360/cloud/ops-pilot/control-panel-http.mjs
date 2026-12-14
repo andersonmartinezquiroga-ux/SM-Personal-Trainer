@@ -28,6 +28,17 @@ async function bodyOf(request) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } finally {reader.releaseLock();}
 }
+// Timeout only the read-only origin checks here. The existing pilot owns
+// timeouts and durable ambiguity handling for reservation and dispatch.
+async function preflight(action,ms) {
+  const controller=new AbortController();
+  let timer;
+  try {
+    return await Promise.race([new Promise((_,reject)=>{
+      timer=setTimeout(()=>{controller.abort();reject(Error('preflight_timeout'));},ms);
+    }),Promise.resolve().then(()=>action(controller.signal))]);
+  } finally {clearTimeout(timer);}
+}
 export function makePrivatePanelHandler(policy,host) {
   return async request=>{
     try {
@@ -37,15 +48,17 @@ export function makePrivatePanelHandler(policy,host) {
       if(origin!==policy.origin)return reply(403,'no_autorizada');
       const body=await bodyOf(request);
       if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,'solicitud_invalida');
+      const ms=host.preflightTimeoutMs??3000;
+      if(!Number.isInteger(ms)||ms<1||ms>10000)return reply(503,'por_confirmar');
       let originalSessionId;
       const grant=await verifyOwnerPanelOrder({method:request.method,origin,body},
         {...policy,nowMs:Date.now()},{
           readOwnerSession:async()=>{
-            const session=await host.readTrustedOwnerSession(request);
+            const session=await preflight(signal=>host.readTrustedOwnerSession(request,signal),ms);
             originalSessionId=session?.sessionId;
             return session;
           },
-          readHeld:(key,session)=>host.readHeld(key,session)
+          readHeld:(key,session)=>preflight(signal=>host.readHeld(key,session,signal),ms)
         });
       if(!grant.grant)return reply(403,'no_autorizada');
       const status=await runPrivatePilot({
@@ -53,7 +66,7 @@ export function makePrivatePanelHandler(policy,host) {
         authorizeOne:()=>grant.grant,
         // Recheck the trusted session and scope after reservation and before send.
         confirmReservation:async(ticket,signal)=>{
-          const s=await host.readTrustedOwnerSession(request);
+          const s=await preflight(inner=>host.readTrustedOwnerSession(request,inner),ms);
           if(signal.aborted||!s||s.kind!=='owner_session'||s.authenticated!==true||
              s.subject!==policy.owner||s.panel!==policy.panel||s.audience!==policy.audience||
              s.sessionId!==originalSessionId||
