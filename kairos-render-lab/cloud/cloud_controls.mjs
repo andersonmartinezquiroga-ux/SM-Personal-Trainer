@@ -1,9 +1,10 @@
 // Owner-only client contract for the alternate CLOUD control panel.
 // The caller must supply the existing authenticated Supabase RPC client.
 // No credentials, service-role access, new users, payment or arbitrary RPC names.
+import {inspectOperations} from './operations_evidence.mjs';
 import {inspectBrain} from './brain_readiness.mjs';
 export const SLOTS=Object.freeze(['AFR-02','AFR-03','AFR-04','AFR-05','AFR-06','AFR-07','APAC-02','APAC-03','APAC-04','APAC-05','APAC-06','APAC-07','EUR-04','EUR-07','LAT-05','LAT-06','MENA-02','MENA-03','MENA-05','MENA-06','NAM-03','NAM-05','NAM-06']);
-export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.randomUUID(),now=()=>Date.now()}){
+export function createCloudControls({rpc,brain=inspectBrain,operations=inspectOperations,makeId=()=>crypto.randomUUID(),now=()=>Date.now()}){
  let busy=false;
  const pilotKey='91e6f6a2-7d11-4b23-8c0b-494f8bb18035';
  async function pilot(p_action){
@@ -42,7 +43,6 @@ export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.ra
  async function perform(action,credentials){
    if(!['control','radar','brain','operations','all'].includes(action))throw new Error('Acción no permitida');
    // Do not reuse the legacy SIGA: it can also run discovery and follow-up.
-   if(action==='operations')return {state:'blocked',reason:'Falta la activación independiente de Operaciones.'};
    if(action==='all')return {state:'blocked',reason:'Los cuatro sistemas necesitan ejecutores y comprobantes independientes.'};
    if(busy)return {state:'busy'};
    busy=true;
@@ -50,6 +50,7 @@ export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.ra
      await owner();
      if(action==='control')return await pilot('request');
      if(action==='radar')return await radar();
+     if(action==='operations')return await operations();
      return {state:'diagnostic_only',details:await brain(credentials)};
    }finally{busy=false;}
  }
