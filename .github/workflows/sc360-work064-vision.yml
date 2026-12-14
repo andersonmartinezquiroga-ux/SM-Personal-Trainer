@@ -1,0 +1,30 @@
+name: SC360 WORK064 local vision
+on:
+  push:
+    branches: [lab/sc360-work064-vision]
+    paths: [.github/workflows/sc360-work064-vision.yml]
+permissions:
+  contents: read
+jobs:
+  vision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8f098eed0b17276271d5ab9925e61fc7094da00a
+          persist-credentials: false
+      - name: Prepare pinned CPU model and test data
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "8f098eed0b17276271d5ab9925e61fc7094da00a"
+          python3 -m venv "$RUNNER_TEMP/vision-venv"
+          "$RUNNER_TEMP/vision-venv/bin/pip" install --disable-pip-version-check torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/vision-venv/bin/pip" install --disable-pip-version-check scikit-image==0.25.2
+          curl -fL --retry 2 --max-time 150 https://download.pytorch.org/models/resnet18-f37072fd.pth -o "$RUNNER_TEMP/resnet18.pth"
+          echo "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec  $RUNNER_TEMP/resnet18.pth" | sha256sum -c -
+      - name: Offline object recognition and input restrictions
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sudo -u "$(id -un)" env VISION_WEIGHTS="$RUNNER_TEMP/resnet18.pth" timeout 180 "$RUNNER_TEMP/vision-venv/bin/python" acceptance_vision_064.py
