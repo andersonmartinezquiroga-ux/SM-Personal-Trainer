@@ -31,8 +31,8 @@ def main():
             status,body=post(port,token,request,"/api/chat-memory")
             assert status==200 and body["model"]==MODEL and body["answer"].strip().rstrip(".")==code
             request=dict(question="Redacta una lista breve y practica en espanol para comprobar antes de aceptar un sistema de IA local: motor real, memoria cifrada, recuperacion de tareas, permisos y costo cero, prueba fisica Android. No afirmes que ninguna prueba se haya realizado. Cinco puntos, sin datos personales.",conversation=thread,use_memory=False,retain=False)
-            status,body=post(port,token,request,"/api/chat-memory")
-            assert status==200 and body["model"]==MODEL
+            status,body=post(port,token,{"question":request["question"]},"/api/chat")
+            assert status==200 and body["model"]==MODEL, (status,body.get("error"))
         model_text=body["answer"].strip()
         assert 80<=len(model_text)<=3000 and code not in model_text
         db=(root/".sc360-private-chat-sqlcipher"/"memory.sqlite").read_bytes()
