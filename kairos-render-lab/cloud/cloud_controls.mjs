@@ -5,6 +5,18 @@ import {inspectBrain} from './brain_readiness.mjs';
 export const SLOTS=Object.freeze(['AFR-02','AFR-03','AFR-04','AFR-05','AFR-06','AFR-07','APAC-02','APAC-03','APAC-04','APAC-05','APAC-06','APAC-07','EUR-04','EUR-07','LAT-05','LAT-06','MENA-02','MENA-03','MENA-05','MENA-06','NAM-03','NAM-05','NAM-06']);
 export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.randomUUID(),now=()=>Date.now()}){
  let busy=false;
+ const pilotKey='91e6f6a2-7d11-4b23-8c0b-494f8bb18035';
+ async function pilot(p_action){
+   const r=await invoke('sjm_control_diagnostic_pilot_v1',{p_action,p_key:pilotKey});
+   if(['not_found','pilot_already_used'].includes(r.state))return {state:r.state,scope:'internal_diagnostic_only'};
+   if(r.request_key!==pilotKey||r.scope!=='internal_diagnostic_only'||
+      !Number.isSafeInteger(r.command_id)||r.command_id<=0||
+      !['queued','running','completed','unconfirmed','failed','blocked','cancelled','needs_authorization'].includes(r.state))
+     throw new Error('Comprobante fuera de alcance');
+   if(r.state==='completed'&&r.receipt_verified!==true)throw new Error('Comprobante sin verificar');
+   return {state:r.state,command_id:r.command_id,scope:r.scope,receipt_verified:r.state==='completed'&&r.receipt_verified===true};
+ }
+ async function controlReceipt(){await owner();return pilot('receipt');}
  async function invoke(name,args={}){
    const r=await rpc(name,args);
    if(!r||r.error||!r.data||typeof r.data!=='object')throw new Error('Respuesta no autorizada o no verificable');
@@ -30,16 +42,16 @@ export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.ra
  async function perform(action,credentials){
    if(!['control','radar','brain','operations','all'].includes(action))throw new Error('Acción no permitida');
    // Do not reuse the legacy SIGA: it can also run discovery and follow-up.
-   if(action==='control')return {state:'blocked',reason:'Falta un ejecutor independiente de Control con comprobante.'};
    if(action==='operations')return {state:'blocked',reason:'Falta la activación independiente de Operaciones.'};
    if(action==='all')return {state:'blocked',reason:'Los cuatro sistemas necesitan ejecutores y comprobantes independientes.'};
    if(busy)return {state:'busy'};
    busy=true;
    try{
      await owner();
+     if(action==='control')return await pilot('request');
      if(action==='radar')return await radar();
      return {state:'diagnostic_only',details:await brain(credentials)};
    }finally{busy=false;}
  }
- return Object.freeze({perform});
+ return Object.freeze({perform,controlReceipt});
 }
