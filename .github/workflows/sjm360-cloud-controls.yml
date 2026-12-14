@@ -1,0 +1,22 @@
+name: SJM360 Cloud five-action contract
+on:
+  push:
+    branches: [lab/sjm360-cloud-integration-v1]
+    paths: [.github/workflows/sjm360-cloud-controls.yml]
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d042a431fed06cfc60df3e0c2009b3bc4ccc3b76
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d042a431fed06cfc60df3e0c2009b3bc4ccc3b76"
+          node supercerebro360/cloud/test_brain_readiness.mjs
+          node supercerebro360/cloud/test_cloud_controls.mjs
