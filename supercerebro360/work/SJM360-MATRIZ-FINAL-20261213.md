@@ -16,7 +16,7 @@
 - WORK: misión sintética de cuatro etapas, cuatro artefactos con SHA-256 y recuperación; WORK 057 registra WORK01_PARALLEL_RESULT con cuatro trabajos completados (roles 01, 02, 04 y 06). El carácter simultáneo también consta en la referencia 86bb4dc reproducida por Control; sigue siendo una prueba sintética.
 - Memoria: UI IA 360 sobre SQLite real y recuperación tras reinicio en 49044479422; gateway SQLCipher por HTTP directo en 49066480529; integración de la UI JavaScript real con SQLCipher, reinicio, aislamiento por hilo y borrado, aprobada en **49074918955**.
 - La nueva comprobación de integración que faltaba es **la UI JavaScript real de IA 360 conectada al adaptador SQLCipher**. Se añadió como prueba aislada en la rama de ejecución, sin repetir WORK 057, Qwen ni las pruebas SQLCipher ya aprobadas. **CI 49074918955**, commit 37750f13c4567478121342fc47ad7b9ea59909eb, job 150956591240: PASS.
-- Inventario actualizado con C11 y C14 parciales: **24/24 componentes inventariados: 19 PARCIALES, 1 PROTOTIPO PROBADO (C07), 4 NO IMPLEMENTADOS; 0/24 completamente aceptados para producción**.
+- Inventario actualizado con C11, C14 y C15 parciales: **24/24 componentes inventariados: 20 PARCIALES, 1 PROTOTIPO PROBADO (C07), 3 NO IMPLEMENTADOS; 0/24 completamente aceptados para producción**.
 
 ## 2. Evidencia consolidada y límites
 
@@ -40,7 +40,7 @@
 
 **Total: 258.** El job WORK también registró WORK01_ACCEPTANCE_RESULT con cuatro pasos verificados, etapa recuperada y hashes de cuatro artefactos; WORK01_PARALLEL_RESULT registró cuatro trabajos completados (roles 01, 02, 04 y 06). Son resultados sintéticos de aceptación.
 
-**Distribución del inventario:** 19 PARCIALES, 1 PROTOTIPO PROBADO (C07), 4 NO IMPLEMENTADOS; 0/24 completos para producción.
+**Distribución del inventario:** 20 PARCIALES, 1 PROTOTIPO PROBADO (C07), 3 NO IMPLEMENTADOS; 0/24 completos para producción.
 
 **Distinción de recepción:** RELEVO-057.md conserva 8/10 recibos de chat recibidos por Control; 01 y 07 seguían sin recibirse. Eso no contradice el 10/10 de respuestas del ensayo Qwen: son criterios diferentes.
 
@@ -79,7 +79,7 @@ Los criterios de aceptación de cada fila reproducen el texto de “Evidencia re
 | **C12 APIs** | contrato versionado, autenticación por aplicación, límites de cuerpo/tiempo, 401/403/413 y fallos controlados, pruebas de aislamiento, documentación y sin exposición pública accidental. | **PARCIAL** | RELEVO-050.md §C12; gateway.py, test_gateway.py, work_panel.py, test_work_panel.py; SQLCipher HTTP CI 49066480529 y UI→SQLCipher CI 49074918955. | C07, C22, C23; sigue siendo loopback, no API multiusuario/pública. |
 | **C13 Voz** | micrófono nunca inicia sin acción/consentimiento, transcripción revisable antes de enviar, botón detener efectivo, voz local identificada y pruebas físicas en equipo objetivo. | **PARCIAL** | RELEVO-050.md §C13; mobile-voice.mjs; test-mobile-voice.mjs; CI 49046421606. | C05, C22; falta prueba física Motorola y verificación del proveedor de dictado web. |
 | **C14 Whisper** | modelo/versión Whisper identificado, inferencia local o proveedor gratuito validado, WER medido en corpus español consentido, audio no retenido y comportamiento sin red documentado. | **PARCIAL** | whisper_local.py; CI 49202718763, job 151363780459: modelo Whisper tiny multilingüe real, tres clips sintéticos, WER 44,44%, inferencia sin red, consentimiento y rechazo de audio/pesos inválidos. | C05, C13; precisión insuficiente para uso profesional, corpus humano consentido, integración IA360 y micrófono físico pendientes. |
-| **C15 Visión** | entrada de imagen consentida, modelo y ejecución identificados, conjunto de evaluación, resultados verificables, límites de tamaño/tipo y tratamiento privado de imágenes. | **NO IMPLEMENTADO** | RELEVO-050.md §C15; revisión del árbol de código descrita en el inventario. | C05, C12, C22; no hay pipeline/modelo de visión. |
+| **C15 Visión** | entrada de imagen consentida, modelo y ejecución identificados, conjunto de evaluación, resultados verificables, límites de tamaño/tipo y tratamiento privado de imágenes. | **PARCIAL** | vision_local.py; CI 49203479443, job 151366193788, clasificación CPU real 2/2 top-3 y restricciones de entrada. | C05, C12, C22; falta evaluación amplia, análisis visual general e integración IA360/cámara. |
 | **C16 Generación de imágenes** | modelo/proveedor y licencia identificados, generación reproducible, coste cero verificado, filtros de entrada/salida y archivos finales con tipo, tamaño y hash. | **NO IMPLEMENTADO** | RELEVO-050.md §C16; revisión del árbol de código descrita en el inventario. | C01, C02, C03, C04, C05, C12, C23; no hay generador integrado al núcleo. |
 | **C17 Vídeo y multimedia** | flujo de importación/procesamiento/exportación, formatos y códecs declarados, sincronía audio/vídeo, límites de recursos, calidad medida y coste cero. | **NO IMPLEMENTADO** | RELEVO-050.md §C17; mobile-voice.mjs cubre voz, no vídeo. | C13, C15, C16, C23; falta pipeline audiovisual. |
 | **C18 Automatización** | flujo recibir→planificar→aprobar→ejecutar→verificar→entregar→registrar en una misión multi-etapa; cada entregable con hash; rechazar herramientas no autorizadas; reiniciar desde último paso confirmado sin duplicar. | **PARCIAL** | RELEVO-050.md §C18; work01.py, mission_planner.py, missions.py, mission_service.py, execution_lock.py; CI 49044748622; WORK 057 CI 49046421606 con WORK01_ACCEPTANCE_RESULT y WORK01_PARALLEL_RESULT; referencia 86bb4dc según Control. | C06, C07, C12, C21, C22, C23; aceptación sintética; no servicio permanente ni efectos externos exactamente una vez. |
@@ -99,7 +99,7 @@ Los criterios de aceptación de cada fila reproducen el texto de “Evidencia re
 5. **Kairós real:** faltan macro/teléfono y acuse físico. Solo se acepta la regresión loopback.
 6. **Móvil:** el job Android/ADB de RELEVO-057.md falló; no se afirma instalación APK ni prueba Motorola.
 7. **Permanencia:** no se ha demostrado montaje real de systemd, proceso permanente ni continuidad del servicio.
-8. **Componentes opcionales:** C15–C17 y C19 siguen sin implementación verificable; no se ocultan ni se declaran aprobados.
+8. **Componentes opcionales:** C16–C17 y C19 siguen sin implementación verificable; no se ocultan ni se declaran aprobados.
 9. **Proveedores/costo:** Groq, Cloudflare y GPT-OSS no tienen aquí prueba real de uso gratuito y facturación cero.
 10. **Validación independiente:** C20 ya contrasta un campo de RFC 9110 §15.5.5 con snapshot oficial fijado y prueba offline; sigue parcial hasta generalizar procedencia verificable a más fuentes/campos y separar autenticidad viva de integridad offline.
 
@@ -145,8 +145,12 @@ Candidato integrado d1add2a1971b4e050fa38c12282b56dfda348be1. CI 49202432478, jo
 | WORK061 | CI 49202234537, cinco procesos cliente, dos aplicaciones, rechazo de dos tokens cruzados y estado vivo | Contrato JSON-RPC limitado, no SDK MCP ni 40 auxiliares |
 | WORK062 | CI 49202432478, integración del coordinador y cliente de estado con preservación documental | No servicio permanente ni producción |
 
-C05, C08, C11, C12, C18, C21 y C22: evidencia nueva parcial, sin cierre de producción. Inventario: 19 parciales, 1 prototipo probado, 4 sin implementación verificable (C15, C16, C17, C19); 0/24 con todos los criterios de producción acreditados. No es porcentaje de desarrollo. C09 local, claves de Operaciones y Android físico siguen pendientes de integración/entrega verificable. Mantener $0 COP, sin cambios a producción ni Radar.
+C05, C08, C11, C12, C18, C21 y C22: evidencia nueva parcial, sin cierre de producción. Inventario: 20 parciales, 1 prototipo probado, 3 sin implementación verificable (C16, C17, C19); 0/24 con todos los criterios de producción acreditados. No es porcentaje de desarrollo. C09 local, claves de Operaciones y Android físico siguen pendientes de integración/entrega verificable. Mantener $0 COP, sin cambios a producción ni Radar.
 
 
 ## WORK063 — voz local
 CI 49202718763, job 151363780459, candidato 245d360da0fd3c02c5ec766fcfb166c34d0eddb8: SUCCESS. Tres frases sintéticas españolas, 18 palabras, 8 errores, WER 44,44%. Dos frases exactas, tercera con errores significativos. Umbral exploratorio <=50%, no aptitud profesional. Inferencia Whisper tiny multilingüe sin red; consentimiento denegado, audio inválido y pesos incorrectos rechazados. C14 pasa de no implementado a parcial. Falta precisión, corpus humano consentido e integración con IA360 y Motorola. Sin cambios a producción.
+
+
+## WORK064 — visión local
+CI 49203479443, job 151366193788, candidato 8f098eed0b17276271d5ab9925e61fc7094da00a: SUCCESS. ResNet18 ImageNet1K V1 real, CPU sin red, 2/2 imágenes públicas con categoría esperada entre las tres principales; latencias 0,040 y 0,035 s; rechazo de falta de consentimiento, archivo inválido, exceso de píxeles y pesos incorrectos; repetibilidad comprobada. C15 pasa a PARCIAL: clasificación de objetos limitada; no implica análisis visual general, pose, diagnóstico ni integración de cámara/IA360. C16, C17, C19 todavía sin implementación verificable. No se acredita cierre de producción. Sin servicios pagos.
