@@ -1,0 +1,17 @@
+name: SC OPS40 final gate (synthetic only)
+on:
+  push:
+    branches: [lab/sjm-ops40-sc-aceptacion-20261214]
+    paths: [.github/workflows/sc-ops40-final-acceptance.yml]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: New final gate only; no runtime or dispatch
+        run: node --test supercerebro360/cloud/ops-pilot/sc-final-pilot-acceptance.test.mjs
