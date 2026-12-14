@@ -1,0 +1,36 @@
+name: SC360 WORK066 local multimedia
+on:
+  push:
+    branches: [lab/sc360-work066-video]
+    paths: [.github/workflows/sc360-work066-video.yml]
+permissions:
+  contents: read
+jobs:
+  multimedia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: db31b2c5838fc5e980d346515bb14629dfb5bda8
+          persist-credentials: false
+      - name: Prepare local media runtime
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "db31b2c5838fc5e980d346515bb14629dfb5bda8"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m venv "$RUNNER_TEMP/media-venv"
+          "$RUNNER_TEMP/media-venv/bin/pip" install --disable-pip-version-check pillow==11.1.0
+          ffmpeg -version | head -1
+      - name: Offline multimedia export and decode
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- sudo -u "$(id -un)" env SC360_MEDIA_OUTPUT="$RUNNER_TEMP/media-output" timeout 120 "$RUNNER_TEMP/media-venv/bin/python" acceptance_video_066.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WORK066-generated-clip
+          path: ${{ runner.temp }}/media-output/
+          retention-days: 7
+          if-no-files-found: error
