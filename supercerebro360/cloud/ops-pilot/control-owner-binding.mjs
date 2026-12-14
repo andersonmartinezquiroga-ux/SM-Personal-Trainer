@@ -40,11 +40,12 @@ export function createOwnerBindingReader(db,policy,{isPilotEnabled}={}) {
   // Only for notices. The exact stored expiry is required; missing or malformed
   // database data must never be replaced by a newly calculated five-minute TTL.
   async readEventHeld(requestKey,session,signal) {
-    if(signal?.aborted||session?.kind!=='owner_session'||session?.authenticated!==true||
-       session.subject!==owner||session.panel!==panel||session.audience!==audience||
-       !Number.isSafeInteger(session.expiresAtMs)||session.expiresAtMs<=Date.now()||
+    const {kind,authenticated,subject,panel:sessionPanel,audience:sessionAudience,
+      sessionId,expiresAtMs:sessionExpires}=session??{};
+    if(signal?.aborted||kind!=='owner_session'||authenticated!==true||subject!==owner||
+       sessionPanel!==panel||sessionAudience!==audience||!valid(sessionId)||
+       !Number.isSafeInteger(sessionExpires)||sessionExpires<=Date.now()||
        await isPilotEnabled()!==true||signal?.aborted)return null;
-    const sessionId=session.sessionId, sessionExpires=session.expiresAtMs;
     const row=await rowFor(requestKey,sessionId,null);
     if(!row||signal?.aborted||row.expires_at_ms===null||row.expires_at_ms===undefined)return null;
     const storedExpiry=Math.floor(Number(row.expires_at_ms));
