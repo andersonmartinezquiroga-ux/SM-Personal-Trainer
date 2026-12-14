@@ -56,6 +56,14 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   show(r.state==='blocked'?'Activación bloqueada: '+r.reason:r.state==='diagnostic_only'?'Diagnóstico; no se activó el motor.':r.state==='partial'?'Activación parcial: algunos sistemas no tienen ejecutor verificado.':'Resultado de la solicitud; revise estado y comprobantes.',r);
  }catch{show('No se pudo verificar la solicitud. No la repita sin consultar su estado.');}finally{setBusy(false);}
 }));
+$('coverage').addEventListener('click',async()=>{
+ if(busy||!active()||!controls){reset();show('Inicie sesión de nuevo.');return;}
+ setBusy(true);show('Consultando los comprobantes de Radar. No se inicia ninguna búsqueda…');
+ try{
+   const r=await controls.perform('coverage');
+   show(r.configured_total+' posiciones registradas. '+r.expansion.fullyChecked+' rutas con consulta completa y '+r.expansion.partiallyChecked+' parcial en las últimas 24 horas. Los '+r.original.registered+' radares originales se muestran aparte: su registro no acredita ejecución.', {originales:{regionales:r.original.regional,pendientesDeIntegrar:r.original.pendingIntegration},detalle:r.details});
+ }catch{show('No se pudo verificar la cobertura. No se inició ninguna búsqueda.');}finally{setBusy(false);}
+});
 $('refresh').addEventListener('click',async()=>{
  if(busy||!active()){reset();show('Inicie sesión de nuevo.');return;}setBusy(true);
  try{showPilot(await controls.controlReceipt());}catch{show('Comprobante no disponible.');}finally{setBusy(false);}
