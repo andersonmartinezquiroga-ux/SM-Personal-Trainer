@@ -12,7 +12,7 @@ export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.ra
  }
  async function owner(){const s=await invoke('sjm_c360_mobile_read_v1');if(!s.fecha||!Array.isArray(s.radares))throw new Error('Acceso de propietario no comprobado');return true;}
  async function control(){const r=await invoke('sjm_kairos_owner_siga_v1',{p_command:'SIGA'});if(r.ok!==true)throw new Error('Orden no aceptada');return {state:r.status||'unknown',dispatch:r.dispatch_result?.status||null,received:!!r.transport_ack_at,submission_verified:r.new_submission_verified===true,agent_execution_verified:r.specialized_execution_verified===true};}
- function reusable(r){const s=r.state||r.status;return ['queued','working','waiting'].includes(s)||(r.completedAt&&Number.isFinite(Date.parse(r.completedAt))&&now()-Date.parse(r.completedAt)<86400000);}
+ function reusable(r){const s=r.state||r.status;return ['queued','working','waiting'].includes(s)||(r.completedAt&&Number.isFinite(Date.parse(r.completedAt))&&now()-Date.parse(r.completedAt)>=0&&now()-Date.parse(r.completedAt)<86400000);}
  async function radar(){
    const results=[];
    for(const slot of ['RADAR-19',...SLOTS]){
@@ -41,7 +41,7 @@ export function createCloudControls({rpc,brain=inspectBrain,makeId=()=>crypto.ra
      const result={state:'partial',control:null,radar:null,brain:{state:'blocked',reason:'Motor de ejecución permanente no verificado.'},operations:{state:'blocked',reason:'Activación independiente no verificada.'},all_four_verified:false};
      try{result.control=await control();}catch{result.control={state:'unverified'};}
      // A failed or paused Control call is not permission to start other work.
-     if(!result.control||!['signal_requested','already_signaled'].includes(result.control.state))return result;
+     if(!result.control||!['signal_requested','already_signaled'].includes(result.control.state)||['dispatch_failed','credential_blocked'].includes(result.control.dispatch))return result;
      result.radar=await radar();
      return result;
    }finally{busy=false;}
