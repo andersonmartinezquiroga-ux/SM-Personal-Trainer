@@ -65,6 +65,7 @@ export async function runDiagnosticOnce({dir,taskId=TASK_ID,attemptId=ATTEMPT_ID
   try{await access(artifactPath(root,taskId));return blocked('result_exists_reconcile');}catch(e){if(e.code!=='ENOENT')return blocked('result_path_unreadable');}
   const reserved=await transactJournal(root,{taskId,eventId:'reserve-'+attemptId,expectedVersion:state.version,type:'reserve',attemptId});
   if(!reserved.ok)return blocked('reserve_'+reserved.reason);
+  if(reserved.replayed!==false||reserved.state?.status!=='reserved'||reserved.state.attemptId!==attemptId||reserved.state.version!==state.version+1)return blocked('reservation_replayed_no_retry');
   // The only diagnostic: read and fingerprint the already-present lab journal module.
   // Once reserved, any error is reconciled; this function never retries the read.
   let source;try{source=await readFile(join(root,TARGET));}catch{return blocked('diagnostic_source_unavailable_no_retry');}
@@ -91,6 +92,7 @@ export async function reopenDiagnosticResult({dir,taskId=TASK_ID}){
   const root=resolve(dir);const journal=await readJournal(root,taskId);if(!journal.ok)return blocked(journal.reason);
   const state=journal.state;if(state?.status!=='completed'||!state.attemptId||!state.proof)return blocked('result_not_completed');
   let artifact;try{artifact=JSON.parse(await readFile(artifactPath(root,taskId),'utf8'));}catch{return blocked('result_unavailable_or_corrupt');}
+  if(!artifact||typeof artifact!=='object'||Array.isArray(artifact))return blocked('result_unavailable_or_corrupt');
   const {fingerprint,...payload}=artifact;
   if(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)||sha256(JSON.stringify(payload))!==fingerprint)return blocked('result_fingerprint_mismatch');
   if(payload.schema!=='sjm.kairos.diagnostic-result.v1'||payload.taskId!==taskId||payload.attemptId!==state.attemptId||payload.resultId!==resultIdFor(taskId,state.attemptId)||payload.diagnostic!=='source-integrity-read-only'||payload.target!==TARGET||payload.outcome!=='passed'||typeof payload.runtimeNode!=='string'||!/^\d+\.\d+\.\d+(?:[-+].*)?$/.test(payload.runtimeNode)||state.proof!==fingerprint)return blocked('result_journal_mismatch');
