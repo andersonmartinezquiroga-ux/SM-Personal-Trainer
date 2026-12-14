@@ -1,0 +1,17 @@
+name: SC360 C23 atomic quota laboratory
+on:
+  push:
+    branches: [lab/sc360-1903-c23-quota-atomic]
+permissions:
+  contents: read
+jobs:
+  quota:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Quota regression and concurrent acceptance
+        working-directory: supercerebro360
+        run: python3 -m unittest -v test_providers test_quota_atomic

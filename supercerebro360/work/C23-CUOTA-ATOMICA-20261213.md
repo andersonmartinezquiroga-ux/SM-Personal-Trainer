@@ -1,0 +1,5 @@
+# SJM360-20261213-1903-COORD — C23
+Base exacta publicada: bb009ae2e32cc9c4f4892187924c0bac046999bc. Se incorpora a matriz C09 lo reportado por CONTROL sobre d7c2d53656806800ae0656ed7a890320f2ab9570, sin acceso a su objeto ni reproducción. No se repite C09.
+C23: se conserva el mecanismo Quota BEGIN IMMEDIATE y se valida tipo entero positivo del límite y etiqueta de proveedor antes de reserva. Se prueba el límite con 12 hilos y conexiones SQLite independientes, persistencia al reabrir, separación por proveedor, rechazo de parámetros inválidos y cuota compartida de dos modelos incluso tras fallo de transporte. Transporte exclusivamente sintético; la etiqueta groq no autoriza proveedor ni acredita plan gratuito. No se mide CPU/RAM/tokens ni se valida facturación; C23/C24 siguen parciales. CI pendiente al crear commit.
+Comando: cd supercerebro360 && python3 -m unittest -v test_providers test_quota_atomic
+Sin producción, main, permisos, despliegues, teléfono, Radar, Qwen, C09 ni datos reales. $0 COP adicional.

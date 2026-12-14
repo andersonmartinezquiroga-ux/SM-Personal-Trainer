@@ -22,6 +22,10 @@ class Quota:
         with closing(sqlite3.connect(path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS usage (day TEXT, provider TEXT, n INTEGER, PRIMARY KEY(day,provider))')
     def reserve(self,provider,limit):
+        if not isinstance(provider,str) or not provider.strip() or len(provider)>128:
+            raise ValueError('invalid quota provider')
+        if type(limit) is not int or limit<1:
+            raise ValueError('invalid daily quota')
         day=datetime.now(timezone.utc).date().isoformat()
         with closing(sqlite3.connect(self.path,timeout=5)) as db, db:
             db.execute('BEGIN IMMEDIATE')
