@@ -5,3 +5,9 @@
 - Operaciones: do not publish the generic organize-tasks candidate as an activation route. It can queue browser research and does not start the 40 workers. Any genuine route needs one authenticated runtime receipt per worker for the same batch. Lab acceptance: de599539c0a0aaa0c42c8d7f6749cdd450a90662.
 - Súpercerebro: preserve the existing real Qwen experiment and confirm a persistent, zero-cost runtime before claiming availability. Public CI is not a production endpoint. Do not add paid providers, external permissions, dependencies on the owner's device, or unapproved external processing.
 - The combined control remains disabled until all four routes verify independent execution. Test only the changed route and retain a rollback for every production change. Do not modify deployment schedules as part of this handoff.
+
+## Follow-up, 06:05 UTC
+
+- The alternate panel now offers a separate read-only Control status check. Its deployed assets were verified; this check does not start a job and does not connect the original button. Do not repeat the capped diagnostic.
+- Radar source receipts now require a matching current run. The production rollout preserved the historical receipts and existing permissions. The isolated regression passed; no later automatic source receipt was present at this check. Leave the independent scheduled verification in place; do not force or repeat a source request.
+- Operaciones still needs authenticated execution receipts for the expected workers; task definitions and history do not prove a fleet run. No new permanent model runtime or combined activation is verified.
