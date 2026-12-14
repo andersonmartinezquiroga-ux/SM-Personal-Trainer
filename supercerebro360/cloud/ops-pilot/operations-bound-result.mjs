@@ -30,11 +30,19 @@ export function verifyBoundWorkerResult({order,binding,readback,artifact}={}) {
      r.finishedAt<r.startedAt||r.finishedAt>readback.observedAt)
     return blocked("runtime_receipt_unverified");
   // Independent authorized artifact reader must hash the actual stored bytes.
-  if(!artifact||artifact.resultRef!==r.resultRef||artifact.orderId!==order.id||
+  // Match singleWorkerLink's server-side allowlist and first attempt only.
+  // Legacy readers omit mediaType. A supplied type must be the canonical MIME.
+  const html=binding.artifactKind===undefined||binding.artifactKind==="work01_html";
+  const name=html?"index.html":binding.artifactKind==="work_document_text"?"documento.txt":null;
+  const media=html?"text/html":"text/plain";
+  if(!artifact||!sha(order.id)||!name||r.resultRef!=="deliverables/"+order.id+"/1/"+name||
+     (artifact.mediaType!==undefined&&artifact.mediaType!==media)||
+     (r.mediaType!==undefined&&r.mediaType!==media)||
+     artifact.resultRef!==r.resultRef||artifact.orderId!==order.id||
      artifact.turnId!==binding.turnId||artifact.worker!==binding.threadId||
      !sha(artifact.sha256)||artifact.sha256!==r.resultDigest||
      !time(artifact.observedAt)||artifact.observedAt<r.finishedAt||
-     !Number.isSafeInteger(artifact.bytes)||artifact.bytes<=0)
+     !Number.isSafeInteger(artifact.bytes)||artifact.bytes<=0||artifact.bytes>1000000)
     return blocked("artifact_readback_unverified");
   return {verified:true,scope:"one_worker_result_only",orderId:order.id,
      requestId:order.requestId,slot:order.slot,batch:order.batch,
@@ -42,3 +50,4 @@ export function verifyBoundWorkerResult({order,binding,readback,artifact}={}) {
      sha256:artifact.sha256,bytes:artifact.bytes,
      panelVerified:false,massStartEnabled:false};
 }
+
