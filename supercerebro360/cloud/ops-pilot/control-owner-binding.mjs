@@ -37,6 +37,28 @@ export function createOwnerBindingReader(db,policy,{isPilotEnabled}={}) {
      intent:row.intent,commandId:row.commandId,requestedAtMs:row.requestedAtMs,
      explicitClick:true,costCOP:0,externalAction:false,paused:false,hasPriorAttempt:false};
   },
+  // Only for notices. The exact stored expiry is required; missing or malformed
+  // database data must never be replaced by a newly calculated five-minute TTL.
+  async readEventHeld(requestKey,session,signal) {
+    if(signal?.aborted||session?.kind!=='owner_session'||session?.authenticated!==true||
+       session.subject!==owner||session.panel!==panel||session.audience!==audience||
+       !Number.isSafeInteger(session.expiresAtMs)||session.expiresAtMs<=Date.now()||
+       await isPilotEnabled()!==true||signal?.aborted)return null;
+    const sessionId=session.sessionId, sessionExpires=session.expiresAtMs;
+    const row=await rowFor(requestKey,sessionId,null);
+    if(!row||signal?.aborted||row.expires_at_ms===null||row.expires_at_ms===undefined)return null;
+    const storedExpiry=Math.floor(Number(row.expires_at_ms));
+    const now=Date.now();
+    if(!Number.isSafeInteger(storedExpiry)||storedExpiry<=now||
+       storedExpiry>row.requestedAtMs+300000||row.requestedAtMs>now||
+       now-row.requestedAtMs>=300000||sessionExpires<=now||
+       await isPilotEnabled()!==true||signal?.aborted)return null;
+    const expiresAtMs=Math.min(storedExpiry,sessionExpires);
+    if(expiresAtMs<=Date.now())return null;
+    return Object.freeze({requestKey,owner,panel,targetSlot:target.slot,status:row.status,
+      intent:row.intent,commandId:row.commandId,requestedAtMs:row.requestedAtMs,expiresAtMs,
+      explicitClick:true,costCOP:0,externalAction:false,paused:false,hasPriorAttempt:false});
+  },
   async confirmReservation(ticket,session,signal) {
     if(signal?.aborted||ticket?.threadId!==target.threadId||ticket?.slot!==target.slot||
        session?.subject!==owner||session?.panel!==panel||session?.audience!==audience||
