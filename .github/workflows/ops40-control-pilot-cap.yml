@@ -1,0 +1,24 @@
+name: WORK Control single pilot limit
+on:
+  push:
+    branches: ['lab/sjm-ops40-work-limite-global-20261214']
+    paths: ['.github/workflows/ops40-control-pilot-cap.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - working-directory: supercerebro360/cloud/ops-pilot
+        run: |
+          set -euo pipefail
+          npm install --prefix . --ignore-scripts --no-audit --no-fund --no-save pg@8.13.1
+          node --test work-dispatch-review.test.mjs work-pilot-deadline.test.mjs
+          timeout 45 pg_virtualenv node --test work-control-pilot.pg.mjs
