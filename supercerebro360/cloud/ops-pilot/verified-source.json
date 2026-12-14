@@ -1,0 +1,115 @@
+[
+  [
+    {
+      "id": 151356691529,
+      "name": "joint-task",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 49200495652,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify joint candidate and preserve source blobs",
+          "conclusion": "success"
+        },
+        {
+          "name": "Prepare pinned runtime and SQLCipher",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run real inference, encrypted recall and document execution",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": 151299599309,
+      "name": "reload",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 49182847865,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "conclusion": "success"
+        },
+        {
+          "name": "Prepare disposable browser",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run only the new reload acceptance",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": 151387149598,
+      "name": "controls",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 49209971934,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify exact candidate",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+]
