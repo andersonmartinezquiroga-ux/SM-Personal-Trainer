@@ -160,18 +160,14 @@ def install_pwa():
     deadline = time.time() + 45
     while time.time() < deadline:
         xml = dump_ui("android-ui-after-install.xml")
-        if re.search(r"SJM 360 quedó instalada|App installed|Added to Home screen|Añadida a la pantalla de inicio", xml, re.I):
+        # Generic Chrome notifications and unrelated WebAPKs cannot identify SJM.
+        if find_text(xml, [r"^SJM 360 quedó instalada por decisión tuya[.]$"], clickable=False) is not None:
             REPORT["pwa_installation"] = "installed_event_observed"
-            break
-        packages = adb("shell", "pm", "list", "packages", check=False)
-        if re.search(r"org\.chromium\.webapk", packages):
-            REPORT["webapk_package_found"] = True
-            REPORT["pwa_installation"] = "webapk_package_installed"
             break
         time.sleep(3)
     if REPORT["pwa_installation"] == "not_tested":
         REPORT["pwa_installation"] = "install_prompt_opened_but_completion_unverified"
-        REPORT["blocker"] = "Chrome exposed the install action, but no appinstalled event or WebAPK package was observed."
+        REPORT["blocker"] = "Chrome exposed the install action, but no SJM-specific installation event was observed."
 
 def main():
     server = None
@@ -227,3 +223,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
