@@ -1,7 +1,8 @@
 -- Read-only, private server query. Parameter 7 is null before reservation;
 -- afterward it is exactly the attempt reserved by runPrivatePilot.
 SELECT q.id AS command_id, q.request_key, q.intent, q.status,
-       extract(epoch FROM q.requested_at) * 1000 AS requested_at_ms
+       extract(epoch FROM q.requested_at) * 1000 AS requested_at_ms,
+       extract(epoch FROM b.expires_at) * 1000 AS expires_at_ms
 FROM sjm_ops.command_jobs q
 JOIN sjm_ops.ops40_owner_binding_lab b
   ON b.command_id=q.id AND b.request_key=q.request_key
