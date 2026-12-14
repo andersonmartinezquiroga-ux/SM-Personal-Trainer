@@ -58,3 +58,19 @@ if(process.env.WORK01_LOG_STDIN==='1')test('prior CI receipt only, no executor r
   assert.throws(()=>checkPriorCi({...row,orderId:sha('other')}));
   assert.throws(()=>checkPriorCi({...row,sha256:sha('other')}));
 });
+
+test('private server binding allows the bounded text deliverable, not arbitrary paths',()=>{
+  const doc={...b,artifactKind:'work_document_text'};
+  const expected='deliverables/'+b.orderId+'/1/documento.txt';
+  const row=sample('completed');
+  row.panel.resultRef=expected;
+  row.runtime.resultRef=expected;
+  assert.equal(singleWorkerLink(doc)(row).resultVerified,true);
+  assert.equal(singleWorkerLink(b)(row).state,'unverified');
+  row.artifact=Buffer.from('wrong bytes');
+  assert.equal(singleWorkerLink(doc)(row).state,'unverified');
+  assert.throws(()=>singleWorkerLink({...b,artifactKind:'../../secret'}));
+  const substituted=sample('completed');
+  substituted.panel.resultRef=substituted.runtime.resultRef='deliverables/'+b.orderId+'/1/../documento.txt';
+  assert.equal(singleWorkerLink(doc)(substituted).state,'unverified');
+});

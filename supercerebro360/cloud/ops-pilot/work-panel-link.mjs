@@ -21,6 +21,11 @@ export function singleWorkerLink(binding) {
      ![binding.threadId,binding.turnId,binding.batch].every(t=>typeof t==='string'&&t.trim()===t&&t.length>0&&t.length<=512)||
      !Number.isSafeInteger(binding.dispatchedAt)||binding.dispatchedAt<0)
     throw Error('missing_single_binding');
+  // Optional allowlisted artifact kind comes from the owner's immutable server binding.
+  // Maintain the previous HTML default; do not accept a path from the panel or runtime.
+  const resultName=binding.artifactKind===undefined||binding.artifactKind==='work01_html'?'index.html':
+    binding.artifactKind==='work_document_text'?'documento.txt':null;
+  if(!resultName)throw Error('invalid_artifact_kind');
   const b=Object.freeze({...binding});
   let last=null;
   return function read({panel,native,runtime,observedAt,artifact}={}){
@@ -49,7 +54,7 @@ export function singleWorkerLink(binding) {
       if(runtime.orderId!==b.orderId||runtime.slot!==b.slot||runtime.receipt!==proof||
          panel.receipt!==proof||runtime.attempts!==1)return unknown();
       if(final){
-        const ref='deliverables/'+b.orderId+'/1/index.html';
+        const ref='deliverables/'+b.orderId+'/1/'+resultName;
         if(!Buffer.isBuffer(artifact)||!artifact.length||artifact.length>1000000||
            runtime.resultRef!==ref||panel.resultRef!==ref||
            runtime.resultDigest!==hash(artifact)||panel.resultDigest!==runtime.resultDigest||
