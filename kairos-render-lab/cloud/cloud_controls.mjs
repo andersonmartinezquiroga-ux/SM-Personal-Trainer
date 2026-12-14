@@ -25,19 +25,41 @@ export function createCloudControls({rpc,brain=inspectBrain,operations=inspectOp
    return r.data;
  }
  async function owner(){const s=await invoke('sjm_c360_mobile_read_v1');if(!s.fecha||!Array.isArray(s.radares))throw new Error('Acceso de propietario no comprobado');return s;}
- function reusable(r){const s=r.state||r.status;return ['queued','working','waiting'].includes(s)||(r.completedAt&&Number.isFinite(Date.parse(r.completedAt))&&now()-Date.parse(r.completedAt)>=0&&now()-Date.parse(r.completedAt)<86400000);}
+ const activeStates=new Set(['queued','working','waiting']);
+ const finalStates=new Set(['sources_checked','partial']);
+ function radarReply(r,slot){
+   const pilot=slot==='RADAR-19';
+   const state=pilot?r.status:r.state;
+   const id=pilot?r.orderId:r.id;
+   if(pilot?r.radar!==19:r.slot!==slot)throw new Error('Posición no verificable');
+   if(!pilot&&state==='not_enabled')return {state,id:null,paused:false};
+   if(typeof r.paused!=='boolean'||(!activeStates.has(state)&&!finalStates.has(state)&&state!=='idle'))
+     throw new Error('Estado no verificable');
+   if(state==='idle'?id!==null:(!Number.isSafeInteger(id)||id<=0))
+     throw new Error('Comprobante no verificable');
+   const stamp=finalStates.has(state)&&typeof r.completedAt==='string'?Date.parse(r.completedAt):NaN;
+   if(finalStates.has(state)&&(!Number.isFinite(stamp)||stamp>now()))
+     throw new Error('Fecha del comprobante no verificable');
+   return {state,id,paused:r.paused,stamp};
+ }
  async function radar(){
    const results=[];
    for(const slot of ['RADAR-19',...SLOTS]){
      const pilot=slot==='RADAR-19',name=pilot?'sjm_radar19_panel_v1':'sjm_radar42_slot_v1',args=pilot?{}:{p_slot:slot};
+     let request;
      try{
-       const old=await invoke(name,{...args,p_action:'status',p_request:null});
+       const old=radarReply(await invoke(name,{...args,p_action:'status',p_request:null}),slot);
        if(old.paused||old.state==='not_enabled'){results.push({slot,state:old.paused?'paused':'not_enabled'});continue;}
-       if(reusable(old)){results.push({slot,state:old.state||old.status,id:old.id||old.orderId,reused:true});continue;}
-       const id=makeId();const r=await invoke(name,{...args,p_action:'buscar',p_request:id});
-       const state=r.state||r.status;
-       results.push({slot,state:r.paused?'paused':state,id:r.id||r.orderId,request:id,accepted:!r.paused&&!!(r.id||r.orderId)&&['queued','working'].includes(state)});
-     }catch{results.push({slot,state:'unverified'});}
+       if(activeStates.has(old.state)||(finalStates.has(old.state)&&now()-old.stamp<86400000)){
+         results.push({slot,state:old.state,id:old.id,reused:true});continue;
+       }
+       request=makeId();
+       const r=radarReply(await invoke(name,{...args,p_action:'buscar',p_request:request}),slot);
+       results.push({slot,state:r.paused?'paused':r.state,id:r.id,request,accepted:!r.paused&&activeStates.has(r.state)});
+     }catch{
+       // A write may have happened even when its response was lost. Never retry here.
+       results.push({slot,state:'unverified',...(request?{request,needs_readback:true}:{})});
+     }
    }
    return {state:'batch_report',results,all_agents_verified:false,external_submissions_verified:false};
  }
