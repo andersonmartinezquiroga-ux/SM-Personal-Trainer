@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {enqueueLabAudit,initializeLabQueue,runLabAudit} from './run_ops_once.mjs';
+const verifiedSource=JSON.parse(fs.readFileSync(new URL('./verified-source.json',import.meta.url),'utf8'));
+const dir=mkdtempSync(join(tmpdir(),'sjm-ops-lab-')), file=join(dir,'ops.sqlite');
+const requestId='ops-ci-a132dab102b104ac';
+let a=new DatabaseSync(file), verificationReads=0;
+try{
+ initializeLabQueue(a);
+ const readVerifiedSource=()=>{verificationReads++;return verifiedSource;};
+ assert.deepEqual(runLabAudit(a,{requestId,readVerifiedSource}),{state:'not_found'});
+ enqueueLabAudit(a,requestId);
+ assert.throws(()=>runLabAudit(a,{requestId,readVerifiedSource:()=>[]}),/Incomplete evidence/);
+ assert.equal(a.prepare('select state from operations_pilot').get().state,'queued');
+ const first=runLabAudit(a,{requestId,readVerifiedSource});
+ assert.equal(first.reused,false);
+ assert.equal(first.receipt.results.length,3);
+ a.close();
+ a=new DatabaseSync(file);
+ enqueueLabAudit(a,requestId);
+ const again=runLabAudit(a,{requestId,readVerifiedSource:()=>{throw Error('Ran twice');}});
+ assert.equal(again.reused,true);
+ assert.equal(again.receipt.digest,first.receipt.digest);
+ assert.equal(a.prepare('select count(*) n from operations_pilot').get().n,1);
+ assert.equal(verificationReads,1);
+ console.log(JSON.stringify({state:'completed',scope:first.receipt.scope,requestId,checks:first.receipt.results.length,digest:first.receipt.digest,writes:1,resumeReused:true}));
+}finally{a.close();rmSync(dir,{recursive:true,force:true});}
