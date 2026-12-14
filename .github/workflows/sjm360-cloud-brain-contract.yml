@@ -1,0 +1,21 @@
+name: SJM360 Cloud brain adapter contract
+on:
+  push:
+    branches: [lab/sjm360-cloud-integration-v1]
+    paths: [.github/workflows/sjm360-cloud-brain-contract.yml]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d849e0a0b48e0c33b0e5b32ae1a1a967c0488124
+          persist-credentials: false
+      - name: Test exact adapter candidate without live provider calls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d849e0a0b48e0c33b0e5b32ae1a1a967c0488124"
+          node supercerebro360/cloud/test_brain_readiness.mjs
