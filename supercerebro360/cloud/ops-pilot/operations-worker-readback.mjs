@@ -145,6 +145,11 @@ export function summarizeWorkerBatch(batch, outcomes) {
 
   const seen = new Set();
   const startedReceipts = [];
+  const turns = new Set(), results = new Set(), ids = new Set();
+  function unique(set,value,kind){
+    if(set.has(value))throw new TypeError('ambiguous_'+kind);
+    set.add(value);
+  }
   let received = 0;
   let blockedQuota = 0;
 
@@ -160,13 +165,16 @@ export function summarizeWorkerBatch(batch, outcomes) {
         item.observedAt > batch.observedAt)
       continue;
 
+    unique(turns,item.turnId,'turn');
     if (item.state === 'received') {
       const r = item.receipt;
       if (r?.source === 'authorized_native_readback' && r.state === 'received' &&
           r.worker === item.worker && r.slot === item.slot && r.turnId === item.turnId &&
           r.batch === batch.id && textId(r.receipt) && epoch(r.receivedAt) &&
-          r.receivedAt >= item.dispatchedAt && r.receivedAt <= item.observedAt)
+          r.receivedAt >= item.dispatchedAt && r.receivedAt <= item.observedAt) {
+        unique(ids,r.receipt,'receipt');
         received++;
+      }
       continue;
     }
 
@@ -185,8 +193,21 @@ export function summarizeWorkerBatch(batch, outcomes) {
       const r = item.receipt;
       if (r?.source === 'authorized_worker_runtime' && r.state === item.state &&
           r.worker === item.worker && r.slot === item.slot && r.turnId === item.turnId &&
-          r.batch === batch.id && textId(r.receipt))
+          r.batch === batch.id && textId(r.receipt)) {
+        // The global observation window cannot validate an individual turn.
+        if (!epoch(r.startedAt) || r.startedAt < item.dispatchedAt ||
+            r.startedAt > item.observedAt) continue;
+        if (item.state === 'running') {
+          if (r.finishedAt != null || r.resultRef != null || r.resultDigest != null) continue;
+        } else {
+          if (!epoch(r.finishedAt) || r.finishedAt < r.startedAt ||
+              r.finishedAt > item.observedAt || !textId(r.resultRef) ||
+              !digest(r.resultDigest)) continue;
+          unique(results,r.resultRef,'result');
+        }
+        unique(ids,r.receipt,'receipt');
         startedReceipts.push(r);
+      }
     }
   }
 
@@ -207,3 +228,4 @@ export function summarizeWorkerBatch(batch, outcomes) {
     massStartEnabled: false
   };
 }
+
