@@ -11,3 +11,8 @@
 - The alternate panel now offers a separate read-only Control status check. Its deployed assets were verified; this check does not start a job and does not connect the original button. Do not repeat the capped diagnostic.
 - Radar source receipts now require a matching current run. The production rollout preserved the historical receipts and existing permissions. The isolated regression passed; no later automatic source receipt was present at this check. Leave the independent scheduled verification in place; do not force or repeat a source request.
 - Operaciones still needs authenticated execution receipts for the expected workers; task definitions and history do not prove a fleet run. No new permanent model runtime or combined activation is verified.
+
+## Alternate panel, verified rollout 07:37 UTC
+
+- The deployed Radar action now checks that a status or receipt belongs to the requested route before trusting it. An unverified reply after a request is marked for readback, not counted as accepted or retried automatically. All five panel actions were preserved and combined activation stays disabled.
+- Production reference `531fb95cd016ad0cf17aeb5f89257ad48feb1d8a`; the served asset matched the tested file byte-for-byte. Seven new isolated checks passed. No actual source request or new activation was sent during deployment. The prior live version remains the rollback target.
