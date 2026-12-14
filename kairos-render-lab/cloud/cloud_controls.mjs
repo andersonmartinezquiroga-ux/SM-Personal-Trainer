@@ -42,7 +42,7 @@ export function createCloudControls({rpc,brain=inspectBrain,operations=inspectOp
    return {state:'batch_report',results,all_agents_verified:false,external_submissions_verified:false};
  }
  async function perform(action,credentials){
-   if(!['control','radar','brain','operations','all','coverage'].includes(action))throw new Error('Acción no permitida');
+   if(!['control','radar','brain','operations','all','coverage','control_state'].includes(action))throw new Error('Acción no permitida');
    // Do not reuse the legacy SIGA: it can also run discovery and follow-up.
    if(action==='all')return {state:'blocked',reason:'Los cuatro sistemas necesitan ejecutores y comprobantes independientes.'};
    if(busy)return {state:'busy'};
@@ -50,6 +50,15 @@ export function createCloudControls({rpc,brain=inspectBrain,operations=inspectOp
    try{
      const authorized=await owner();
      if(action==='coverage')return await radarCoverage({rows:authorized.radares,slots:SLOTS,invoke,now:now()});
+     if(action==='control_state'){
+       const r=await invoke('sjm_control_diagnostic_pilot_v1',{p_action:'snapshot',p_key:null});
+       const states=['ok','stale','review','unknown'];
+       const t=Date.parse(r.checked_at),last=r.last_orchestration_at;
+       if(r.scope!=='read_only_status_snapshot'||r.activation_verified!==false||!states.includes(r.last_orchestration_status)||
+          !Number.isFinite(t)||Math.abs(now()-t)>120000||Object.hasOwn(r,'command_id')||
+          (last!==null&&!Number.isFinite(Date.parse(last)))) throw new Error('Estado no verificable');
+       return {state:'read_only_snapshot',checked_at:r.checked_at,last_orchestration_at:last,last_orchestration_status:r.last_orchestration_status};
+     }
      if(action==='control')return await pilot('request');
      if(action==='radar')return await radar();
      if(action==='operations')return await operations();
