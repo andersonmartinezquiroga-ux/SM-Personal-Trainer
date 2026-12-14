@@ -1,0 +1,33 @@
+name: SC360 auxiliary 09 - real browser reload
+on:
+  push:
+    branches: [lab/sc360-20261213-1903-09-browser-reload]
+    paths:
+      - supercerebro360/work/acceptance_browser_reload_09.*
+      - .github/workflows/sc360-20261213-09-browser-reload.yml
+permissions:
+  contents: read
+concurrency:
+  group: sc360-20261213-09-browser-reload
+  cancel-in-progress: true
+jobs:
+  reload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare disposable browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install chromium
+      - name: Run only the new reload acceptance
+        working-directory: supercerebro360/work
+        run: |
+          node --check acceptance_browser_reload_09.cjs
+          python3 -m py_compile acceptance_browser_reload_09.py
+          python3 acceptance_browser_reload_09.py
