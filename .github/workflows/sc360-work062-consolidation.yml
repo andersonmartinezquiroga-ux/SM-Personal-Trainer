@@ -1,0 +1,29 @@
+name: SC360 WORK062 consolidated recovery
+on:
+  push:
+    branches: [lab/sc360-work062-consolidation]
+    paths: [.github/workflows/sc360-work062-consolidation.yml]
+permissions:
+  contents: read
+jobs:
+  consolidation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d1add2a1971b4e050fa38c12282b56dfda348be1
+          persist-credentials: false
+      - name: Verify candidate and preserved deliveries
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d1add2a1971b4e050fa38c12282b56dfda348be1"
+          test "$(git hash-object supercerebro360/work/integral_lab.py)" = "4df47784626ee539f4c3a49cb54e9a75af1583b9"
+          test "$(git hash-object supercerebro360/work/acceptance_coordinator_recovery_059.py)" = "c557994ac92234c7e2ad4ec43f698378fda35b2e"
+          test "$(git hash-object supercerebro360/work/browser058.py)" = "76fb3863b6886f7ed941298fc4adf749b4db6d05"
+          test "$(git hash-object supercerebro360/work/acceptance_fleet_lab.py)" = "c69038d5a43dc132b2e5946419a04d16647406e4"
+      - name: Check integrated recovery and live status
+        working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.. timeout 90 python3 acceptance_consolidated_062.py
