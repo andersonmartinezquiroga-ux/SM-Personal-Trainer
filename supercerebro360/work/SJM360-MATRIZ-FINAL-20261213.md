@@ -16,7 +16,7 @@
 - WORK: misión sintética de cuatro etapas, cuatro artefactos con SHA-256 y recuperación; WORK 057 registra WORK01_PARALLEL_RESULT con cuatro trabajos completados (roles 01, 02, 04 y 06). El carácter simultáneo también consta en la referencia 86bb4dc reproducida por Control; sigue siendo una prueba sintética.
 - Memoria: UI IA 360 sobre SQLite real y recuperación tras reinicio en 49044479422; gateway SQLCipher por HTTP directo en 49066480529; integración de la UI JavaScript real con SQLCipher, reinicio, aislamiento por hilo y borrado, aprobada en **49074918955**.
 - La nueva comprobación de integración que faltaba es **la UI JavaScript real de IA 360 conectada al adaptador SQLCipher**. Se añadió como prueba aislada en la rama de ejecución, sin repetir WORK 057, Qwen ni las pruebas SQLCipher ya aprobadas. **CI 49074918955**, commit 37750f13c4567478121342fc47ad7b9ea59909eb, job 150956591240: PASS.
-- El inventario conserva el resultado original: **24/24 componentes inventariados: 17 PARCIALES, 1 PROTOTIPO PROBADO (C07), 6 NO IMPLEMENTADOS; 0/24 completamente aceptados para producción**.
+- Inventario actualizado con C11 parcial: **24/24 componentes inventariados: 18 PARCIALES, 1 PROTOTIPO PROBADO (C07), 5 NO IMPLEMENTADOS; 0/24 completamente aceptados para producción**.
 
 ## 2. Evidencia consolidada y límites
 
@@ -40,7 +40,7 @@
 
 **Total: 258.** El job WORK también registró WORK01_ACCEPTANCE_RESULT con cuatro pasos verificados, etapa recuperada y hashes de cuatro artefactos; WORK01_PARALLEL_RESULT registró cuatro trabajos completados (roles 01, 02, 04 y 06). Son resultados sintéticos de aceptación.
 
-**Distribución del inventario:** 17 PARCIALES, 1 PROTOTIPO PROBADO (C07), 6 NO IMPLEMENTADOS; 0/24 completos para producción.
+**Distribución del inventario:** 18 PARCIALES, 1 PROTOTIPO PROBADO (C07), 5 NO IMPLEMENTADOS; 0/24 completos para producción.
 
 **Distinción de recepción:** RELEVO-057.md conserva 8/10 recibos de chat recibidos por Control; 01 y 07 seguían sin recibirse. Eso no contradice el 10/10 de respuestas del ensayo Qwen: son criterios diferentes.
 
@@ -53,7 +53,7 @@
 | 03 Inventario | **PASS documental 24/24**. IDs, dependencias, estados, responsables, evidencias, criterios y planes validados. | RELEVO-050.md; validate_component_inventory_050.py; CI 49046421606. | La validación documental no implementa ni acepta los 24 componentes. |
 | 04 Memoria | **PARCIAL** — PASS del slice UI/SQLCipher: consentimiento, aislamiento entre dos IDs de conversación, reinicio y borrado. | CI 49044479422; CI 49066480529; CI 49074918955. | No se probó expiración ni aislamiento dueño/aplicación Supabase; faltan almacén persistente de claves y migración. |
 | 05 WORK | **PARCIAL** — misión sintética con cuatro etapas, hashes, recuperación y cuatro trabajos reportados completados. | CI 49044748622; job WORK 057 150864816223; WORK01_ACCEPTANCE_RESULT y WORK01_PARALLEL_RESULT; referencia 86bb4dc según Control. | No demuestra servicio permanente, cuatro ejecutores autónomos, herramientas OS/navegador ni efectos externos exactamente una vez. |
-| 06 Herramientas | **PARCIAL**: herramientas locales acotadas y rechazos negativos probados. | work_tools.py, test_work_tools.py, test_specialists.py; CI 49046421606. | MCP no implementado; no hay shell/navegador general ni catálogo de herramientas externas aceptado. |
+| 06 Herramientas | **PARCIAL**: herramientas locales acotadas y rechazos negativos probados. | work_tools.py, test_work_tools.py, test_specialists.py; CI 49046421606. | MCP/JSON-RPC de lectura en loopback probado (CI 49202234537 y 49202432478); falta interoperabilidad con SDK y Operativo real, herramientas externas y auditoría integral. |
 | 07 IA 360 | **PARCIAL** — PASS de integración del slice UI→HTTP→SQLCipher con fixture sintético. | CI 49044479422; CI 49066480529; CI 49074918955; CI 49190237476, job 151323401211, commit f6f109677596235a121c5c426718fcc0e80d0c89: PASS Chromium headless real → HTTP loopback → SQLCipher, dos recargas, consentimiento y clave de sesión limpios, contexto solo con permiso, una fila, ningún fallback plano, cero solicitudes externas, fixture sintético sin Qwen ni dispositivo físico.; CI 49191103556 / job 151326221261, commit 8b3660a9f594e213f7e654b24224c72303721ac1: PASS contrato SC40 sobre núcleo integrado; catálogo sintético vacío, HTTP real 503 model_not_installed, UI JavaScript real con DOM simulado, respuesta vacía, cero inferencias o acceso a memoria. | No acepta por sí solo identidad/token completo, Qwen en el equipo objetivo, Supabase ni gestión real de claves. |
 | 08 Kairós | **PARCIAL** — PASS de regresión loopback (18 pruebas), no de acuse real tras control del titular. | CI 49046421606; test_kairos_receipt_lab, test_kairos_receipt_loopback, test_kairos_macro_response_fixture, test_kairos_raw_wire_acceptance. | Sin macro real, Motorola ni servicio persistente. |
 | 09 Móvil | **PARCIAL**: pruebas JS de voz y accesibilidad aprobadas. | CI 49046421606; mobile-voice.mjs; test-mobile-voice.mjs; RELEVO-057.md. | El job Android/ADB falló; no hay aceptación física Motorola ni APK instalado y verificado. |
@@ -61,7 +61,7 @@
 
 ## 4. Matriz obligatoria C01–C24
 
-Los criterios de aceptación de cada fila reproducen el texto de “Evidencia requerida para aceptar” en SC360-CLOSURE-MATRIX-A03-A10.md y se cotejan con RELEVO-050.md. Los estados base se conservan. La evidencia nueva mejora slices concretos, pero no convierte un componente parcial en completo.
+Los criterios de aceptación de cada fila reproducen el texto de “Evidencia requerida para aceptar” en SC360-CLOSURE-MATRIX-A03-A10.md y se cotejan con RELEVO-050.md. Los estados base se conservan salvo C11, actualizado a PARCIAL por evidencia nueva. La evidencia nueva mejora slices concretos, pero no convierte un componente parcial en completo.
 
 | ID / componente | Criterio obligatorio de aceptación | Veredicto | Fuente exacta y evidencia | Dependencias / bloqueo |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ Los criterios de aceptación de cada fila reproducen el texto de “Evidencia re
 | **C08 Memoria Supabase** | persistencia Supabase demostrada después de reinicio, aislamiento entre propietario y aplicación, políticas de acceso revisadas, exportación/restauración, retención y borrado probados con datos sintéticos; cifrado o protección documentada para respaldos. | **PARCIAL** | RELEVO-050.md §C08; private_chat_memory.py; acceptance_ia360_memory_ui_sqlite.py; SQLCipher HTTP CI 49066480529; UI→SQLCipher CI 49074918955. | C22; Supabase no conectado a memoria conversacional; clave permanente, expiración y migración pendientes. |
 | **C09 RAG** | ingesta con metadatos, fragmentos reproducibles, citas fuente/fragmento, recuperación pertinente y abstención cuando no hay evidencia; documentos tratados como datos, nunca como instrucciones. | **PARCIAL — integración local reportada por CONTROL; pendiente verificación independiente del objeto exacto.** | RELEVO-050.md §C09; retrieval.py; test_retrieval.py; service.py; relevo SJM360-20261213-1903-COORD: candidato local `lab/sc360-c09-bounded-ui-20261213`, `d7c2d53656806800ae0656ed7a890320f2ab9570`, nueve pruebas reportadas (consulta documental y SQLCipher en el mismo servidor HTTP, aislamiento de dos conversaciones, reinicio y ningún contenido documental al modelo). Modelo sintético; objeto no publicado, no se adjudica CI ni se suma al conteo comprobado. | C08, C10; recuperación léxica local, falta inspeccionar el objeto exacto, aceptación integral de esta revisión con Qwen real y ampliar corpus/pruebas de inyección documental. |
 | **C10 Búsqueda semántica** | embeddings identificados y reproducibles, evaluación de al menos 30 consultas etiquetadas, recall@3 mínimo 0,85, latencia medida y separación por propietario/app. | **PARCIAL** | RELEVO-050.md §C10; retrieval.py; test_retrieval.py. | C08; similitud léxica por contadores, sin embeddings/índice vectorial verificado. |
-| **C11 MCP** | al menos un servidor MCP de solo lectura en entorno aislado, esquema validado, lista permitida de herramientas, autenticación segura, registros sin secretos y rechazo de llamadas no autorizadas. | **NO IMPLEMENTADO** | RELEVO-050.md §C11; revisión del árbol de código descrita en el inventario. | C12, C22; falta implementación y prueba aislada. |
+| **C11 MCP** | al menos un servidor MCP de solo lectura en entorno aislado, esquema validado, lista permitida de herramientas, autenticación segura, registros sin secretos y rechazo de llamadas no autorizadas. | **PARCIAL** | integral_lab.py, operativo_status_client.py; CI 49202234537 (cliente independiente, aislamiento y rechazo); CI 49202432478 (estado durante recuperación). | C12, C22; contrato JSON-RPC acotado, falta interoperabilidad SDK MCP y Operativo real, auditoría integral. |
 | **C12 APIs** | contrato versionado, autenticación por aplicación, límites de cuerpo/tiempo, 401/403/413 y fallos controlados, pruebas de aislamiento, documentación y sin exposición pública accidental. | **PARCIAL** | RELEVO-050.md §C12; gateway.py, test_gateway.py, work_panel.py, test_work_panel.py; SQLCipher HTTP CI 49066480529 y UI→SQLCipher CI 49074918955. | C07, C22, C23; sigue siendo loopback, no API multiusuario/pública. |
 | **C13 Voz** | micrófono nunca inicia sin acción/consentimiento, transcripción revisable antes de enviar, botón detener efectivo, voz local identificada y pruebas físicas en equipo objetivo. | **PARCIAL** | RELEVO-050.md §C13; mobile-voice.mjs; test-mobile-voice.mjs; CI 49046421606. | C05, C22; falta prueba física Motorola y verificación del proveedor de dictado web. |
 | **C14 Whisper** | modelo/versión Whisper identificado, inferencia local o proveedor gratuito validado, WER medido en corpus español consentido, audio no retenido y comportamiento sin red documentado. | **NO IMPLEMENTADO** | RELEVO-050.md §C14; mobile-voice.mjs usa SpeechRecognition del navegador. | C05, C13; Whisper no está integrado. |
@@ -99,7 +99,7 @@ Los criterios de aceptación de cada fila reproducen el texto de “Evidencia re
 5. **Kairós real:** faltan macro/teléfono y acuse físico. Solo se acepta la regresión loopback.
 6. **Móvil:** el job Android/ADB de RELEVO-057.md falló; no se afirma instalación APK ni prueba Motorola.
 7. **Permanencia:** no se ha demostrado montaje real de systemd, proceso permanente ni continuidad del servicio.
-8. **Componentes opcionales:** C11, C14–C17 y C19 siguen sin implementación verificable; no se ocultan ni se declaran aprobados.
+8. **Componentes opcionales:** C14–C17 y C19 siguen sin implementación verificable; no se ocultan ni se declaran aprobados.
 9. **Proveedores/costo:** Groq, Cloudflare y GPT-OSS no tienen aquí prueba real de uso gratuito y facturación cero.
 10. **Validación independiente:** C20 ya contrasta un campo de RFC 9110 §15.5.5 con snapshot oficial fijado y prueba offline; sigue parcial hasta generalizar procedencia verificable a más fuentes/campos y separar autenticidad viva de integridad offline.
 
@@ -130,3 +130,19 @@ Evidencia previa auxiliar 09: CI 49182847865, Chromium y SQLite sin cifrar; no c
 ### SJM360-CIERRE-2016-COORD — integración controlada
 CI 49191103556 / job 151326221261, commit 8b3660a9f594e213f7e654b24224c72303721ac1: PASS contrato SC40 sobre núcleo integrado; catálogo sintético vacío, HTTP real 503 model_not_installed, UI JavaScript real con DOM simulado, respuesta vacía, cero inferencias o acceso a memoria.
 Se importaron dos conductores de la entrega aprobada SC40 (`13c196069d034d6739ca87de0435cdc522841f8f`, CI 49146608648) sin sustituir local_chat.py ni work_panel.py de la base. Comparación de árboles Git registrada en RELEVO-CIERRE-2016-COORD.md: los 179 blobs no .md del ensayo Chromium/SQLCipher y los 177 de C23 coinciden con 88990fc. WORK057 tiene cinco divergencias de código; sus 258 pruebas no se atribuyen al HEAD actual. C20: el blob de collective.py actualizado (solo comentario respecto dd54ec0) también pasó CI 49083389946 (21/21). C09 extractivo CI 49179501014, 21/21, conserva el límite de prueba aislada; d7c2d536 no publicado. Android 6542b6a sin run verificado, no integrado. Aceptación global PARCIAL; Qwen real y continuidad asignados a WORK; faltan entregas verificables de OPERATIVO. Sin repetir Chromium/SQLCipher, sin inferencia real, $0 COP adicional.
+
+
+## Actualización WORK 062 — consolidación y evidencia nueva
+
+Candidato integrado d1add2a1971b4e050fa38c12282b56dfda348be1. CI 49202432478, job 151362864411, SUCCESS. Se comprobaron blobs originales de WORK 058–059 y una prueba nueva cruzada: caída del coordinador, transición observada por el cliente de estado independiente, documento preservado, intento recuperado y cero trabajos duplicados. No se atribuyen a este HEAD las pruebas históricas no ejecutadas aquí.
+
+| Entrega | Evidencia verificada | Alcance pendiente |
+|---|---|---|
+| Qwen exacto | CI 49191811318, tres sesiones y recuperación del mismo digest | Equipo objetivo y permanencia |
+| WORK058 | CI 49193567069, Chromium 360x800, HTTP, SQLCipher y Qwen real con recuperación | No dispositivo físico |
+| WORK059 | CI 49198768295, SIGKILL, nuevo coordinador y cinco registros preservados | No reinicio físico ni efectos externos |
+| WORK060 | CI 49200495652, Qwen real, memoria cifrada y documento de 332 bytes verificado; ver RELEVO-060-JOINT.md | Conductor explícito entre modelo y WORK, no autonomía integral |
+| WORK061 | CI 49202234537, cinco procesos cliente, dos aplicaciones, rechazo de dos tokens cruzados y estado vivo | Contrato JSON-RPC limitado, no SDK MCP ni 40 auxiliares |
+| WORK062 | CI 49202432478, integración del coordinador y cliente de estado con preservación documental | No servicio permanente ni producción |
+
+C05, C08, C11, C12, C18, C21 y C22: evidencia nueva parcial, sin cierre de producción. Inventario: 18 parciales, 1 prototipo probado, 5 sin implementación verificable (C14, C15, C16, C17, C19); 0/24 con todos los criterios de producción acreditados. No es porcentaje de desarrollo. C09 local, claves de Operaciones y Android físico siguen pendientes de integración/entrega verificable. Mantener $0 COP, sin cambios a producción ni Radar.
