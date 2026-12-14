@@ -11,7 +11,8 @@ test('cloud panel HTTP contract: no credentials, strict routes and five controls
  const page=await fetch(url+'/cloud/');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
  assert.equal(page.headers.get('cache-control'),'no-store');
  const body=await page.text();assert.equal((body.match(/data-action=/g)||[]).length,5);assert.match(body,/id="commands" hidden/);
- for(const action of ['all','control','operations']) assert.match(body,new RegExp('data-action="'+action+'" data-unavailable disabled'));
+ for(const action of ['all','operations']) assert.match(body,new RegExp('data-action="'+action+'" data-unavailable disabled'));
+ assert.match(body,/data-action="control">PROBAR CONTROL/);
  assert.match(body,/type="password"/);assert.doesNotMatch(body,/service_role|sb_secret_/);
  for(const file of ['panel.css','panel.mjs','public_config.mjs','cloud_controls.mjs','brain_readiness.mjs']){const r=await fetch(url+'/cloud/'+file);assert.equal(r.status,200);assert.doesNotMatch(await r.text(),/sb_secret_[A-Za-z0-9_-]+/);}
  const ctrl=await (await fetch(url+'/cloud/cloud_controls.mjs')).text();assert.doesNotMatch(ctrl,/sjm_kairos_owner_siga_v1/);
