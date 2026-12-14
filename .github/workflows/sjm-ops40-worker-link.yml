@@ -1,0 +1,28 @@
+name: SJM OPS40 worker-order-result acceptance
+on:
+  push:
+    branches: [lab/sjm360-cloud-control-separate]
+    paths:
+      - .github/workflows/sjm-ops40-worker-link.yml
+      - supercerebro360/cloud/ops-pilot/operations-worker-readback.mjs
+      - supercerebro360/cloud/ops-pilot/operations-worker-order-result.e2e.test.mjs
+permissions:
+  contents: read
+jobs:
+  worker-order-result:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify the new worker-order-result path only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          node --version
+          node --test supercerebro360/cloud/ops-pilot/operations-worker-order-result.e2e.test.mjs
