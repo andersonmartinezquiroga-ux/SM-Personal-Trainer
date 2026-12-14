@@ -51,6 +51,10 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
  const action=b.dataset.action;setBusy(true);show('Comprobando autorización y solicitud…');
  try{
   const r=await controls.perform(action,{base:BASE,accessToken:token,publicKey:PUBLIC_KEY});
+  if(action==='control_state'){
+   const label={ok:'Último ciclo correcto.',stale:'Último ciclo sin evidencia reciente.',review:'Último ciclo por revisar.',unknown:'Último ciclo sin estado confirmado.'}[r.last_orchestration_status];
+   show('Control: '+label+' Consulta directa; no se creó ninguna orden.',{consulta:r.checked_at,ultimoCiclo:r.last_orchestration_at});return;
+  }
   if(action==='control'){showPilot(r);return;}
   if(action==='operations'){show('Operaciones: '+r.verified+' de '+r.total+' comprobantes verificados. No se activaron auxiliares.',r.evidence);return;}
   show(r.state==='blocked'?'Activación bloqueada: '+r.reason:r.state==='diagnostic_only'?'Diagnóstico; no se activó el motor.':r.state==='partial'?'Activación parcial: algunos sistemas no tienen ejecutor verificado.':'Resultado de la solicitud; revise estado y comprobantes.',r);
