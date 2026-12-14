@@ -30,6 +30,12 @@ if(secret.length!==32)throw Error('lab key');
 const stopFile=join(root,'admission-disabled');
 let authorized=false,child,exit,events,readerFault=false;
 const stopped=()=>existsSync(stopFile);
+// Durable local witness outside SQLite. Loss of the queue cannot authorize a replay.
+const witness=join(root,'single-attempt.json');
+function matches(t){
+ const w=JSON.parse(readFileSync(witness,'utf8'));
+ return w.id===t.id&&w.key===pilotKey&&w.job===t.job&&w.attempt===t.attempt;
+}
 const gate=()=>({enabled:!stopped(),paused:false,costCOP:0,ownerApproved:authorized,externalAction:false});
 const admission=onePilot({db,worker:'WORK01-local',verifiedOwner:()=>({
  authenticated:authorized,sessionActive:authorized,emailConfirmed:true,
@@ -49,6 +55,10 @@ function reserve(id){
     AND result IS NULL AND evidence IS NULL AND started_at IS NULL AND finished_at IS NULL`)
     .run(result,id,pilotKey).changes;
    if(process.argv.includes('--abort-reservation'))throw Error('lab rollback');
+   if(hit===1){
+     if(stopped())throw Error('admission disabled');
+     writeFileSync(witness,JSON.stringify(ticket),{flag:'wx',mode:0o600,flush:true});
+   }
    db.exec('COMMIT');
    return hit===1?ticket:null;
  }catch(error){db.exec('ROLLBACK');throw error;}
@@ -64,11 +74,17 @@ function hold(t){
 function status(){
  if(readerFault)throw Error('reader unavailable');
  const ref=read();
+ if(ref.state==='not_found'&&existsSync(witness))return unknown;
  if(ref.state==='not_found')return stopped()?'disabled':'ready';
  const row=query(ref.commandId);
- if(!row.result)return row.status==='queued'?'queued':unknown;
+ if(!row.result)return !existsSync(witness)&&row.status==='queued'&&!row.evidence&&
+   row.started_at===null&&row.finished_at===null?'queued':unknown;
  const {dispatch_state:s,dispatch_attempt:a,job:h}=JSON.parse(row.result);
- if(typeof a!=='string'||!a||job(row.id,a)!==h)return unknown;
+ if(typeof a!=='string'||!a||job(row.id,a)!==h||!matches({id:row.id,attempt:a,job:h}))return unknown;
+ const now=Math.floor(Date.now()/1000);
+ if(!Number.isSafeInteger(row.requested_at)||row.requested_at<0||row.requested_at>now||
+    (row.started_at!=null&&(row.started_at<row.requested_at||row.started_at>now))||
+    (row.finished_at!=null&&row.finished_at>now))return unknown;
  if(s==='local_running'&&row.started_at!=null&&row.finished_at==null&&row.status==='queued')
    return child?.exitCode===null&&child.signalCode===null?'running':unknown;
  if(s!=='local_result'||row.status!=='completed'||row.started_at==null||
@@ -88,8 +104,10 @@ async function start(t){
  child.stdin.write(JSON.stringify(t)+'\n');
  const ack=JSON.parse((await events.next()).value??'{}');
  if(ack.started!==true||ack.attempt!==t.attempt||ack.job!==t.job)return unknown;
- return status();
+ // Do not depend on the transient authorization of a later read.
+ return automatic?'running':status();
 }
+const automatic=process.argv.includes('--automatic');
 let starting=null;
 async function handle(op){
  if(starting){
@@ -100,6 +118,7 @@ async function handle(op){
  if(op==='click'){
    const current=read();
    if(current.state!=='not_found')return status();
+   if(existsSync(witness))return unknown;
    if(stopped())return 'disabled';
    const reply=admission.read({action:'request',requestKey:pilotKey});
    if(reply.state!=='queued'||!Number.isSafeInteger(reply.commandId))return unknown;
@@ -109,10 +128,16 @@ async function handle(op){
    const ack=process.argv.includes('--missing')?{}:{id:t.id,attempt:t.attempt};
    if(ack.id!==t.id||ack.attempt!==t.attempt){hold(t);return unknown;}
    // Exactly one response per request. The next read waits for the worker's claim.
-   starting=start(t).catch(()=>unknown);
+   starting=start(t).then(async state=>{
+     if(!automatic||state!=='running')return state;
+     child.stdin.end('continue\n');
+     if((await exit)[0]!==0)return unknown;
+     child=null;
+     return 'finished';
+   }).catch(()=>unknown);
    return 'queued';
  }
- if(op==='finish'&&child){
+ if(op==='finish'&&!automatic&&child){
    child.stdin.end('continue\n');
    if((await exit)[0]!==0)return unknown;
    child=null;
@@ -126,10 +151,12 @@ for await(const line of lines){
  let state='denied';
  try{
    const msg=JSON.parse(line),given=Buffer.from(msg.key??'','hex');
-   authorized=given.length===secret.length&&timingSafeEqual(secret,given);
+   authorized=typeof msg.key==='string'&&/^[a-f0-9]{64}$/.test(msg.key)&&given.length===secret.length&&timingSafeEqual(secret,given);
    if(authorized)state=await handle(msg.op);
  }catch{state=unknown;}finally{authorized=false;}
  process.stdout.write(JSON.stringify({state})+'\n');
 }
+if(automatic&&starting)await starting;
 if(child)child.stdin.end();
 db.close();
+
