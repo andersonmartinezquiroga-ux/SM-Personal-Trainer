@@ -1,0 +1,28 @@
+name: WORK058 disposable persistence
+on:
+  push:
+    branches: ['lab/sc360-work058-consolidado']
+    paths: ['.github/workflows/sc360-work058-vault.yml']
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 55de02cdd02fc8891fa5b71c8e783a233735d887
+          persist-credentials: false
+      - working-directory: supercerebro360/work
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH" PYTHONPATH="$PWD/.."
+          export PGHOST="$(mktemp -d)"
+          initdb -D "$PGHOST/db" --auth-local=peer --auth-host=reject --no-locale -E UTF8
+          pg_ctl -D "$PGHOST/db" -o "-k $PGHOST -h ''" -l "$PGHOST/db.log" -w start
+          trap 'pg_ctl -D "$PGHOST/db" -m fast stop' EXIT
+          createdb sjm058_lab
+          python3 -m pip install --only-binary=:all: sqlcipher3==0.6.5 'psycopg[binary]==3.2.9' cryptography
+          python3 -m unittest -v vault058_test.Tests.test_cipher
+          python3 persistence058.py
