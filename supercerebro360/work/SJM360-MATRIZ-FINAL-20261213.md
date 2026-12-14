@@ -164,3 +164,42 @@ CI 49204080065, job 151368121754, candidato 54a8d8d7396a7795bf9ecedaaa516a348d79
 WORK066: CI 49204431164 job 151369274274, SUCCESS, MP4 480x270 H.264/AAC, dos segundos por pista, 18434 bytes, SHA256 33009e5085b6efc78c70e270d03704446a737807b1b0083265d024bf4f33c950, decodificación y rechazo de consentimiento/audio inválido. C17 parcial: clip de imagen fija y audio, no generación cinematográfica.
 WORK067: CI 49204571540 job 151369736983, SUCCESS, 15 ejemplos de entrenamiento, 6 validación, 9 prueba, exactitud 1,0 en ambos conjuntos pequeños sintéticos frente a baseline 0,3333, sin duplicados exactos entre particiones; activación con aprobación e integridad, rollback y abstención ante texto desconocido. C19 parcial: clasificador consultivo de tres clases, sin permisos de ejecución, no demuestra generalización ni ajuste del LLM.
 Inventario actualizado: 23 parciales, 1 prototipo probado, 0 sin implementación verificable; 0/24 cumplen todos los criterios de producción. Los conteos previos en registros históricos pertenecen a sus respectivos cortes. No sumar pruebas de distintos commits como una aceptación integrada. Sin cambios a producción.
+
+
+## Actualización SJM-OPS40-SC-ACEPTACION-20261214
+
+**Corte del suplemento:** 14 de diciembre de 2026, Colombia. Base exacta del relevo compartido `1738f9da2817fafc65e19a7c209ec7f58ca70f65`; rama aislada `lab/sjm-ops40-sc-aceptacion-20261214`. Se conserva esta matriz única, incluidos los criterios y recuentos históricos C01–C24.
+
+### Evidencia reutilizada (no repetida)
+
+| Evidencia | Clasificación | Límite |
+|---|---|---|
+| Auxiliar 29: turno directo, 37,599 s, documento y huella, un intento según Control | Ejecución nativa reportada y comprobada por Control en su entorno privado; tarea de laboratorio | No orden originada en el panel real; no se releyeron identificadores privados en esta ronda |
+| Auxiliar 32: terminó revisión de privacidad en 84,935 s, integración `1c5bf39dd9363c61f14f0472cfeab4f3f92e7970` | Turno nativo terminado según Control; prueba del módulo con datos sintéticos | No aceptación de transporte HTTP ni de lanzamiento del panel |
+| Auxiliar 31: riesgo de envío nativo incierto; relevo `1738f9d` | Revisión de fuente y lectura diagnóstica de historial real de un turno anterior, sin nuevo envío | Sin clave nativa de idempotencia recuperable documentada; coincidencia de historial no es autenticación ni ejecución del piloto |
+| Control: `0bd726fac1352938a161b51574464e4367b23d96` | PostgreSQL aislado, reserva desconocida persiste tras reabrir, se impide nuevo claim | Comprobante nativo del ensayo sintético; no reinicio/timeout productivo probado |
+| Work: admisión única `16548e0325e04941c9e4c2c3df3037fd2d42faae`, recuperación `815b4fc4fa8e4f8cef66e4722d59cd6f1fd79adc` | Contratos de laboratorio; conservar seis pruebas de admisión y cinco de recuperación de sus cortes | No despacho desde el panel autorizado; no atribuir estos resultados al HEAD actual |
+
+### Puerta final independiente de Súpercerebro
+
+Código `supercerebro360/cloud/ops-pilot/sc-final-pilot-acceptance.mjs` y prueba `sc-final-pilot-acceptance.test.mjs`. CI [49340141496](https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/actions/runs/49340141496), job 151832819389, commit `cb87f1ca4aa53dc6e3449c108f7f050ebbb8722a`, SUCCESS, **4/4 pruebas nuevas**, cero fallos, incluida una batería de diez mutaciones de evidencia. Solo el archivo nuevo fue ejecutado; no se repitió piloto ni suites previas. El gate reutiliza normalizeWorkerReadback, verifyBoundWorkerResult y singleWorkerLink; no implementa admisión, reserva, despacho, acceso privado ni persistencia.
+
+Condiciones obligatorias para la próxima entrega Work (no autorizan activación por sí solas):
+1. Host privado ya autorizado suministra una sola instantánea inmutable de la orden del dueño nacida del panel autenticado, sesión/autoridad comprobada y ámbito acotado; costo 0, pausa desactivada, sin acción externa ni permiso adicional, tope 1. Un registro en cola o retenido no acredita ejecución.
+2. Preservar commandId numérico, requestId, ID de contenido de WORK, lote, auxiliar, reserva/attemptId y turno nativo distintos, vinculados por el comprobante auténtico de admisión del mismo intento. Verificar cronología. No derivar turno de ID de cola, texto de asistente o latest turn. Una historia ambigua/incompleta no satisface la puerta.
+3. Leer el resultado terminal del mismo turno y comprobante del ejecutor; obtener por lector autorizado independiente los bytes realmente guardados, calcular SHA-256, cotejar referencia preautorizada, tamaño, identidad y tiempos con la orden y el panel. No usar un digest declarado por un cliente ni un artefacto anterior.
+4. Comparar la respuesta real de la superficie de propietario con la proyección reducida de singleWorkerLink (state, executionVerified, resultVerified, massStartEnabled). La respuesta de admisión Work que además incluye commandId/requestKey es otra superficie; el host debe proveer y comprobar la proyección de resultado real, sin descartar campos inesperados para ocultar fugas. Ningún dato privado, identificador nativo, ruta, contenido o huella se devuelve desde el gate.
+5. El modo lab jamás puede aceptar en vivo. El modo live exige candidato explícito de panel real y la atestación independiente del host existente sobre **esa misma instantánea completa**, incluyendo procedencia auténtica de orden, reserva, admisión, ejecución, lectura de bytes, entrega al dueño y un solo despacho. Etiquetas, fixtures y un callback simulado no constituyen atestación válida; falta implementar/conectar ese lector autorizado en el entorno de Work/Control. No se verificó un caso live positivo. Aun aceptado un piloto, massStartEnabled y dispatchAllowed permanecen false.
+
+### Parada y reversión (plan, no ejecutado)
+
+- Parar ante límite de uso, costo incierto o distinto de cero, identidad/autoridad/tiempo/huella discordantes, fuga privada, falta de atestación, más de un intento o envío incierto. El estado de envío desconocido conserva la reserva; no liberar, crear otra clave, cambiar auxiliar ni reenviar. Solo releer por la vía existente de solo lectura hasta resolver el mismo intento.
+- Si el dueño ya recibió resultado real, conservar terminal y evidencia sin repetir. Si está en curso, no cancelar ni reiniciar por este gate. Ante falta de prueba, mantener no verificado; un éxito sintético nunca cambia ese estado.
+- Reversión del candidato: Control conserva el botón masivo deshabilitado, no publica ni abre la admisión del piloto si falla. Si en una futura intervención autorizada se hubiera habilitado esa entrada específica, deshabilitar solo esa entrada por el mecanismo existente y recuperar la versión previa revisada; no revertir otras rutas ni los horarios. En Git, revertir únicamente los commits de esta rama candidata sobre una revisión aislada, conservando los registros/artefactos y la reserva original. No borrar filas, cambiar permisos ni reintentar. Si no existe mecanismo seguro de reversión o no puede preservarse la reserva, no habilitar. No se ejecutó reversión en producción porque no hubo despliegue.
+
+### Estado de matriz a este corte
+
+- Puertas 05 WORK y 10 QA, componentes C18 Automatización, C20 Validación cruzada, C21 Recuperación y C22 Seguridad: **PARCIALES** con la nueva puerta final de laboratorio. C12 APIs también parcial: falta la vía nativa autenticada desde panel. C23/C24 no cambian; no se contrató nada.
+- Inventario conservado: 23 PARCIALES, 1 PROTOTIPO PROBADO, 0 sin implementación verificable; 0/24 completamente aceptados para producción. No sumar cuatro pruebas a los recuentos históricos.
+- **Estado Operativo:** primer recorrido directo de auxiliar reportado por Control y revisión de privacidad terminada; aceptación final panel→cola→reserva→turno→resultado→panel **BLOQUEADA**. Último relevo de Work consultado no acredita entrega viva de ese recorrido. Falta el lector/atestador autorizado y una orden originada en el panel con evidencia independiente de la misma ejecución. No iniciar otro turno ni sustituirlo por WORK01 local. Control valida panel; Work implementa; Súpercerebro solo acepta.
+- Sin cambio en producción, permisos, horarios, candidaturas o roster. Sin nuevos envíos, ejecución nativa, costos adicionales ni pedidos al titular de copiar mensajes.
