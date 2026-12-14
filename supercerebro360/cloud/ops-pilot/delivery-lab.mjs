@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {existsSync,realpathSync,readFileSync,statSync} from 'node:fs';
+import {writeFileSync,existsSync,realpathSync,readFileSync,statSync} from 'node:fs';
 import {onePilot,pilotKey} from './work-single-admission.mjs';
 
 const root=realpathSync(process.argv[2]);
@@ -27,8 +27,10 @@ const job=(id,attempt)=>sha(JSON.stringify([pilotKey,id,attempt,'work_document_t
 const lines=createInterface({input:process.stdin})[Symbol.asyncIterator]();
 const secret=Buffer.from((await lines.next()).value,'hex');
 if(secret.length!==32)throw Error('lab key');
-let authorized=false,child,exit,events,readerFault=false,rollback=false;
-const gate=()=>({enabled:!rollback,paused:false,costCOP:0,ownerApproved:authorized,externalAction:false});
+const stopFile=join(root,'admission-disabled');
+let authorized=false,child,exit,events,readerFault=false;
+const stopped=()=>existsSync(stopFile);
+const gate=()=>({enabled:!stopped(),paused:false,costCOP:0,ownerApproved:authorized,externalAction:false});
 const admission=onePilot({db,worker:'WORK01-local',verifiedOwner:()=>({
  authenticated:authorized,sessionActive:authorized,emailConfirmed:true,
  uniqueAllowedOwner:true,subject:'lab-owner',allowedSubject:'lab-owner'}),policy:gate});
@@ -62,7 +64,7 @@ function hold(t){
 function status(){
  if(readerFault)throw Error('reader unavailable');
  const ref=read();
- if(ref.state==='not_found')return 'ready';
+ if(ref.state==='not_found')return stopped()?'disabled':'ready';
  const row=query(ref.commandId);
  if(!row.result)return row.status==='queued'?'queued':unknown;
  const {dispatch_state:s,dispatch_attempt:a,job:h}=JSON.parse(row.result);
@@ -92,7 +94,7 @@ async function handle(op){
  if(op==='click'){
    const current=read();
    if(current.state!=='not_found')return status();
-   if(rollback)return 'disabled';
+   if(stopped())return 'disabled';
    const reply=admission.read({action:'request',requestKey:pilotKey});
    if(reply.state!=='queued'||!Number.isSafeInteger(reply.commandId))return unknown;
    const t=reserve(reply.commandId);
@@ -110,7 +112,7 @@ async function handle(op){
  }
  if(op==='fault')readerFault=true;
  if(op==='restore')readerFault=false;
- if(op==='rollback')rollback=true;
+ if(op==='rollback'&&!stopped())writeFileSync(stopFile,'disabled',{flag:'wx'});
  return status();
 }
 for await(const line of lines){
