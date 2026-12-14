@@ -52,13 +52,25 @@ export async function acceptOnePilot(e,{mode='lab',attestLive}={}){
   if(readback.state==='received'||readback.state==='running')
     return pending('terminal_result_required');
   if(readback.state!=='completed')return stop('native_result_unverified');
+  // Only a completed owner order can advance to final attestation.
+  const exact=['commandId','requestId','batch','slot','threadId','turnId','orderId',
+    'attemptId','artifactKind','dispatchedAt'];
+  if(order.state!=='completed'||![admission,panel,runtime].every(row=>same(row,binding,exact)))
+    return stop('terminal_identity_mismatch');
+  const received=native.latestTurn.receivedAt??native.latestTurn.createdAt;
+  if(!epoch(received)||received<admission.acceptedAt||
+     (artifact?.observedAt!=null&&artifact.observedAt>observedAt))
+    return stop('terminal_timeline_mismatch');
+  if((runtime.mediaType!==undefined&&runtime.mediaType!==
+      (binding.artifactKind==='work_document_text'?'text/plain':'text/html')))
+    return stop('unexpected_media_type');
   if(!artifact||!Buffer.isBuffer(artifact.bytes)||artifact.bytes.length===0||
      artifact.bytes.length>1000000||artifact.reader!=='independent_authorized_artifact_reader')
     return stop('actual_artifact_required');
   const sha256=createHash('sha256').update(artifact.bytes).digest('hex');
   const proof=verifyBoundWorkerResult({order,binding,readback,artifact:{
     resultRef:artifact.resultRef,orderId:artifact.orderId,turnId:artifact.turnId,
-    worker:artifact.worker,observedAt:artifact.observedAt,bytes:artifact.bytes.length,sha256}});
+    worker:artifact.worker,mediaType:artifact.mediaType,observedAt:artifact.observedAt,bytes:artifact.bytes.length,sha256}});
   if(!proof.verified)return stop('same_order_result_not_verified');
   let link;
   try{link=singleWorkerLink(binding)({panel,native,runtime,observedAt,artifact:artifact.bytes});}
@@ -79,3 +91,4 @@ export async function acceptOnePilot(e,{mode='lab',attestLive}={}){
   catch{return stop('live_provenance_unverified');}
   return view('live_accepted','single_pilot_only');
 }
+
