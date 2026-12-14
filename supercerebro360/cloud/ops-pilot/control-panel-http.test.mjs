@@ -19,7 +19,7 @@ create table sjm_ops.command_jobs(id bigint primary key, request_key text not nu
  started_at timestamptz,finished_at timestamptz,result jsonb not null,evidence jsonb not null,last_error text);
 insert into sjm_ops.command_jobs values (71,'${k}','Operaciones: solicitud piloto retenida','ops40_panel_pilot_v1','control','ops40_native_pilot_hold','internal_owner_pilot','supervised','needs_authorization',null,clock_timestamp(),null,null,'{}','{}',null);`;
 
-async function setup(t) {
+async function setup(t, {fast=false}={}) {
  const folder=await mkdtemp(join(tmpdir(),'sjm-http-lab-'));
  let db=new PGlite(join(folder,'pg'));
  await db.exec(schema);
@@ -28,10 +28,11 @@ async function setup(t) {
  const state={sends:0,mode:'ok',reads:0,sessionReads:0}; let sidecar;
  const host={
    db:{query:(...x)=>db.query(...x)},
+   ...(fast?{timeoutMs:65,preflightTimeoutMs:65}:{}),
    // Test harness only: this marker is never accepted by the endpoint itself,
    // and never represents a production credential or a signed-in visitor.
    readTrustedOwnerSession:r=>{
-    state.sessionReads++;
+    state.sessionReads++; if(state.mode==='slow-session')return new Promise(()=>{});
     if(r.headers.get('x-lab-fixture')==='owner')return state.mode==='rotated'&&state.sessionReads>1?{...session,sessionId:'other-session'}:session;
     return r.headers.get('x-lab-fixture')==='service'?{...session,kind:'service_token'}:null;
    },
@@ -47,6 +48,7 @@ async function setup(t) {
    confirmReservation:()=>state.mode!=='revoked',
    sendOnce:ticket=>{
     state.sends++; if(state.mode==='uncertain')throw Error('synthetic transport failure');
+    if(state.mode==='late-send')return new Promise(resolve=>{state.release=()=>resolve({...ticket,acceptedAtMs:Date.now(),turnId:'late-turn',receiptId:'late-receipt'});});
     return {...ticket,acceptedAtMs:Date.now(),turnId:'lab-turn',receiptId:'lab-receipt'};
    },
    storeAdmission:proof=>{sidecar=proof;return 'a'.repeat(64);}
@@ -107,4 +109,19 @@ test('same owner with a different session after reservation stops without a send
  assert.equal((await a.post()).body.estado,'por_confirmar');
  assert.equal(a.state.sessionReads,2);assert.equal(a.state.sends,0);
  assert.equal((await a.row()).dispatch_state,'claimed_once');
+});
+
+test('stalled owner identity fails within its read window without queue lookup or send',async t=>{
+ const a=await setup(t,{fast:true});a.state.mode='slow-session';
+ assert.equal((await a.post()).body.estado,'no_autorizada');
+ assert.equal(a.state.reads,0);assert.equal(a.state.sends,0);assert.deepEqual(await a.row(),{});
+});
+test('late native acknowledgement is not bound and restart preserves the original attempt',async t=>{
+ const a=await setup(t,{fast:true});a.state.mode='late-send';
+ assert.equal((await a.post()).body.estado,'por_confirmar');
+ const retained=await a.row();assert.equal(retained.dispatch_state,'native_admission_unknown');
+ a.state.release();await new Promise(r=>setImmediate(r));assert.equal(a.sidecar(),undefined);
+ await a.reopen();a.state.mode='ok';await a.post();
+ const after=await a.row();assert.equal(after.dispatch_attempt,retained.dispatch_attempt);
+ assert.equal(a.state.sends,1);assert.equal(after.dispatch_state,'native_admission_unknown');
 });
