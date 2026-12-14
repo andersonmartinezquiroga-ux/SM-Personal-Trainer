@@ -16,3 +16,8 @@
 
 - The deployed Radar action now checks that a status or receipt belongs to the requested route before trusting it. An unverified reply after a request is marked for readback, not counted as accepted or retried automatically. All five panel actions were preserved and combined activation stays disabled.
 - Production reference `531fb95cd016ad0cf17aeb5f89257ad48feb1d8a`; the served asset matched the tested file byte-for-byte. Seven new isolated checks passed. No actual source request or new activation was sent during deployment. The prior live version remains the rollback target.
+
+## Automatic source reconciliation, 09:35 UTC verification
+
+- The first checked post-rollout Techstars source cycle was run by the normal scheduler. It declined to accept an already registered receipt identifier at 09:12 UTC, left the previous digest intact and added no historical receipt for the rejected attempt. This is production evidence that the guard prevents a false receipt, not evidence of a successful source fetch.
+- No manual replay. Keep the natural scheduled retry and leave the broader transport remediation with the coordinator. The independent YC validation stays on its existing schedule.
