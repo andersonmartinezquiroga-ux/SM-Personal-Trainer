@@ -34,3 +34,8 @@
 - The independent Y Combinator automatic attempt was requested at 11:07 UTC and failed closed at 11:12 UTC because its transport identifier was already registered. The previous digest remained intact and no new validated receipt exists. The source's existing next due time is 17:12 UTC. Do not force an extra attempt.
 - An offline, GET-only response verifier for the current executor contract is now shared at `a71db31f95f150afebee95e77a41d8c17e23756f`. Eight isolated checks passed. No live smoke workflow, permissions, submissions, or deployments were changed. Readiness checks are not approval enforcement or end-to-end execution.
 - To close the Súpercerebro action, use the existing owner-approved command and an authorized zero-cost persistent runtime. Verify one bounded synthetic task from the original panel to its worker and one terminal receipt with the same order ID. Do not send private requests to public CI or treat model readiness as task execution.
+
+## Three-way coordination, 11:41 UTC
+
+- Work owns reproducible code and the investigation of an authorized persistent $0 runtime. Súpercerebro owns model and memory integration and execution acceptance; reuse verified laboratory evidence. Control owns the original panel and correlation of a real task result. Do not start multiple implementations of the same path.
+- Control will verify new results on its existing round and integrate only after the code revision, tested route, actual result, and rollback are identified. Existing Operations evidence is usable without requiring all 40 auxiliary turns to run concurrently. No new queue, schedule, credentials, fees, or submissions are authorized by this handoff.
