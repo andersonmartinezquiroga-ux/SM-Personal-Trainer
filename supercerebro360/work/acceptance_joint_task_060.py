@@ -30,11 +30,12 @@ def main():
             request=dict(conversation=thread,question="Repite solamente el codigo de control anterior.",use_memory=True,retain=False)
             status,body=post(port,token,request,"/api/chat-memory")
             assert status==200 and body["model"]==MODEL and body["answer"].strip().rstrip(".")==code
-            request=dict(question="Redacta una lista breve y practica en espanol para comprobar antes de aceptar un sistema de IA local: motor real, memoria cifrada, recuperacion de tareas, permisos y costo cero, prueba fisica Android. No afirmes que ninguna prueba se haya realizado. Cinco puntos, sin datos personales.",conversation=thread,use_memory=False,retain=False)
+            request=dict(question="Escribe cinco comprobaciones pendientes para una IA local. Una frase corta por punto: motor, memoria cifrada, recuperacion, costo cero y Android. Maximo 35 palabras. No declares pruebas realizadas.",conversation=thread,use_memory=False,retain=False)
             status,body=post(port,token,{"question":request["question"]},"/api/chat")
             assert status==200 and body["model"]==MODEL, (status,body.get("error"))
         model_text=body["answer"].strip()
-        assert 80<=len(model_text)<=3000 and code not in model_text
+        assert 45<=len(model_text)<=1000 and code not in model_text
+        assert all(word in model_text.lower() for word in ("motor","memoria","android"))
         db=(root/".sc360-private-chat-sqlcipher"/"memory.sqlite").read_bytes()
         assert db and not db.startswith(b"SQLite format") and code.encode() not in db
         assert not (root/".sc360-private-chat"/"memory.sqlite").exists()
