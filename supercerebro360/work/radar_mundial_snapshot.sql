@@ -15,6 +15,17 @@ WITH latest AS (
 )
 SELECT jsonb_build_object(
   'snapshot_at', now(),
+  'supervision', jsonb_build_object(
+    'component_heartbeats', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'component',component,'last_seen',last_seen,'age_seconds',
+      greatest(0,extract(epoch from (now()-last_seen))::bigint)
+    ) ORDER BY component) FROM sjm_ops.heartbeats),'[]'::jsonb),
+    'individual_radar_heartbeat_verified', false,
+    'unfinished_jobs', (SELECT count(*) FROM sjm_ops.radar42_jobs WHERE finished_at IS NULL),
+    'directory_count', (SELECT count(*) FROM sjm_ops.c360_radar_directory_v1),
+    'additional_count', (SELECT count(*) FROM sjm_ops.radar42_slots),
+    'factory_last_tick', (SELECT max(last_tick_at) FROM sjm_ops.factory360_worker_health_v1)
+  ),
   'directory', (SELECT jsonb_agg(jsonb_build_object('id',radar_id,'scope',scope_key,'state',execution_state) ORDER BY radar_id) FROM sjm_ops.c360_radar_directory_v1),
   'additional', (SELECT jsonb_agg(to_jsonb(extra) ORDER BY slot) FROM extra),
   'counts', (SELECT to_jsonb(counts) FROM counts),
