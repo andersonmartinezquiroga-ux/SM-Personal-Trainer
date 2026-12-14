@@ -38,7 +38,8 @@ BEGIN
      IF EXISTS(SELECT 1 FROM sjm_ops.command_jobs WHERE pg_catalog.left(request_key,pg_catalog.length(prefix))=prefix) THEN
        RETURN pg_catalog.jsonb_build_object('state','pilot_already_used','scope','internal_plan_only');
      END IF;
-     SELECT pausa INTO paused FROM sjm_ops.mando18_modo ORDER BY id DESC LIMIT 1;
+     -- Match the existing owner mando18_v3 pause semantics; no row means not paused.
+     SELECT coalesce((SELECT pausa FROM sjm_ops.mando18_modo ORDER BY id DESC LIMIT 1),false) INTO paused;
      IF paused IS DISTINCT FROM false OR
        (sjm_ops.classify_authorization('sjm_internal','organize_tasks','*')->>'level') IS DISTINCT FROM 'automatic' THEN
        RETURN pg_catalog.jsonb_build_object('state','policy_blocked','scope','internal_plan_only');
