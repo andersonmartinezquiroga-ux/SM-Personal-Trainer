@@ -21,3 +21,9 @@
 
 - The first checked post-rollout Techstars source cycle was run by the normal scheduler. It declined to accept an already registered receipt identifier at 09:12 UTC, left the previous digest intact and added no historical receipt for the rejected attempt. This is production evidence that the guard prevents a false receipt, not evidence of a successful source fetch.
 - No manual replay. Keep the natural scheduled retry and leave the broader transport remediation with the coordinator. The independent YC validation stays on its existing schedule.
+
+## Follow-up, 10:35 UTC
+
+- Control's receipt consumer now validates the expected public source, run timing, and presence of content evidence before marking success. The database change was read back with original access intact; eight cases passed in the isolated database and no live order was sent.
+- The scheduled Techstars retry again declined an unverifiable receipt. It preserved the previous evidence and the source's retry schedule. Do not force it or substitute a different receipt.
+- The separate Playwright executor's scheduled smoke check stopped at the deployed-version precondition: it expected the previous version string and did not reach the authorization checks. Render shows the existing executor deployment still live. This is not an admission that unauthorized requests succeeded, nor is it validation of the current authorization checks. Do not revert the live service, alter access, or run submissions to test it.
