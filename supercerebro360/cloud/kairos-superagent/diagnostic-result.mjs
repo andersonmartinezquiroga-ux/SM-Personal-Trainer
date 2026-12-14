@@ -43,7 +43,7 @@ async function persistArtifact(dir,payload){
   const path=artifactPath(dir,payload.taskId);
   let handle;try{handle=await open(path,'wx',0o600);}catch(e){return {ok:false,reason:e.code==='EEXIST'?'result_exists_reconcile':'result_write_failed'};}
   try{await handle.writeFile(JSON.stringify(artifact)+'\n','utf8');await handle.sync();}catch{return {ok:false,reason:'result_write_uncertain'};}finally{await handle.close().catch(()=>{});}
-  const dirHandle=await open(dir,'r');try{await dirHandle.sync();}finally{await dirHandle.close();}
+  try{const dirHandle=await open(dir,'r');try{await dirHandle.sync();}finally{await dirHandle.close();}}catch{return {ok:false,reason:'result_write_uncertain'};}
   return {ok:true,artifact};
 }
 
@@ -92,8 +92,8 @@ export async function reopenDiagnosticResult({dir,taskId=TASK_ID}){
   const state=journal.state;if(state?.status!=='completed'||!state.attemptId||!state.proof)return blocked('result_not_completed');
   let artifact;try{artifact=JSON.parse(await readFile(artifactPath(root,taskId),'utf8'));}catch{return blocked('result_unavailable_or_corrupt');}
   const {fingerprint,...payload}=artifact;
-  if(!fingerprint||sha256(JSON.stringify(payload))!==fingerprint)return blocked('result_fingerprint_mismatch');
-  if(payload.schema!=='sjm.kairos.diagnostic-result.v1'||payload.taskId!==taskId||payload.attemptId!==state.attemptId||payload.resultId!==resultIdFor(taskId,state.attemptId)||payload.diagnostic!=='source-integrity-read-only'||payload.target!==TARGET||payload.outcome!=='passed'||payload.runtimeNode!==process.versions.node||state.proof!==fingerprint)return blocked('result_journal_mismatch');
+  if(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)||sha256(JSON.stringify(payload))!==fingerprint)return blocked('result_fingerprint_mismatch');
+  if(payload.schema!=='sjm.kairos.diagnostic-result.v1'||payload.taskId!==taskId||payload.attemptId!==state.attemptId||payload.resultId!==resultIdFor(taskId,state.attemptId)||payload.diagnostic!=='source-integrity-read-only'||payload.target!==TARGET||payload.outcome!=='passed'||typeof payload.runtimeNode!=='string'||!/^\d+\.\d+\.\d+(?:[-+].*)?$/.test(payload.runtimeNode)||state.proof!==fingerprint)return blocked('result_journal_mismatch');
   let source;try{source=await readFile(join(root,TARGET));}catch{return blocked('diagnostic_source_missing');}
   if(sha256(source)!==payload.targetSha256)return blocked('diagnostic_source_fingerprint_mismatch');
   const gate=plannerGate(taskId,[{taskId,kind:'persisted',snapshot:state,locked:false}],[{taskId,attemptId:state.attemptId,proof:fingerprint}]);
