@@ -74,3 +74,26 @@ test('private server binding allows the bounded text deliverable, not arbitrary 
   substituted.panel.resultRef=substituted.runtime.resultRef='deliverables/'+b.orderId+'/1/../documento.txt';
   assert.equal(singleWorkerLink(doc)(substituted).state,'unverified');
 });
+
+test('serialized owner view excludes synthetic private values and rejects a foreign receipt',()=>{
+  const marker='ORDEN-SINTETICA-'+randomUUID();
+  function marked(){
+    const row=sample('completed');
+    row.panel.orderText=marker;
+    row.artifact=Buffer.from(marker);
+    row.panel.resultDigest=row.runtime.resultDigest=sha(row.artifact);
+    return row;
+  }
+  const read=singleWorkerLink(b);
+  for(const foreign of [false,true]){
+    const row=marked();
+    if(foreign)row.runtime.turnId=randomUUID();
+    const output=JSON.stringify(read(row));
+    for(const privateValue of [marker,b.threadId,b.turnId,row.runtime.turnId,b.orderId,
+      b.batch,row.panel.resultRef,row.panel.receipt,row.panel.resultDigest]){
+      assert.equal(output.includes(privateValue),false,'private value in serialized view');
+    }
+    assert.deepEqual(JSON.parse(output),{state:foreign?'unverified':'completed',
+      executionVerified:!foreign,resultVerified:!foreign,massStartEnabled:false});
+  }
+});
