@@ -1,0 +1,261 @@
+{
+  "purpose": "Verified production baseline for a surgical overlay in the same IA 360 project. This is a manifest of existing Vercel file references, not a source archive or authorization to deploy.",
+  "alias": "sjm-ia-360-privado.vercel.app",
+  "project": "prj_yiQPYC6NPxThiOyExjEwcuIbb83U",
+  "deployment": "dpl_2XBs7P6fVCdLGMyzkWCViXvzQiFr",
+  "verified_utc": "2026-12-14T22:19:10Z",
+  "counts": {
+    "sources": 55,
+    "builtFunctions": 4
+  },
+  "source_refs": [
+    {
+      "file": "abrir.html",
+      "sha": "3e14eb53c9fd3b6e33188192e52bba9233a246d2"
+    },
+    {
+      "file": "entrar.html",
+      "sha": "3e14eb53c9fd3b6e33188192e52bba9233a246d2"
+    },
+    {
+      "file": "api/brain.js",
+      "sha": "487270068d193114f3f6eff630851ad305247efa"
+    },
+    {
+      "file": "api/chat.js",
+      "sha": "83ac63f60c60614a69c2e61359169b5a3216d2d0"
+    },
+    {
+      "file": "api/research.js",
+      "sha": "bc8d6bd8a6443cc028ef6655a9e6857bfe0aad33"
+    },
+    {
+      "file": "api/status.js",
+      "sha": "d931dbffd740185671335d1dfd56582a68839246"
+    },
+    {
+      "file": "cerebro.html",
+      "sha": "66203432f5ff0bb6736e3935dc844cb630e156f4"
+    },
+    {
+      "file": "herramientas.html",
+      "sha": "f68c0be532f29e8e9bd3e153231be92ec42e039c"
+    },
+    {
+      "file": "ia360-adjust.css",
+      "sha": "6394622c8e2e07a5498a821bbaf4c85f7ede92d2"
+    },
+    {
+      "file": "ia360-app.js",
+      "sha": "e0ae9e972707780bc643892b1744fcb580c855c6"
+    },
+    {
+      "file": "ia360-clean-composer.css",
+      "sha": "7cd3fa478f1df1a612e8662f76b07db88950fbc2"
+    },
+    {
+      "file": "ia360-clean-composer.js",
+      "sha": "6820e8121ec8760d62895b2cbb875e9b4f180fee"
+    },
+    {
+      "file": "ia360-controls.css",
+      "sha": "5e712435f38f07bfe105a730165764c954922bf2"
+    },
+    {
+      "file": "ia360-create-image.css",
+      "sha": "32018d57500f681f9ebc9e1ad59bcbdc8fdf749a"
+    },
+    {
+      "file": "ia360-create-image.js",
+      "sha": "f8f0b75c4e31f96f96b0ff0b3c7af10b092a7f3d"
+    },
+    {
+      "file": "ia360-failover.js",
+      "sha": "b244716a28d4fc05b94fef5b1d1b00b950d1d4f5"
+    },
+    {
+      "file": "ia360-gif-maker.css",
+      "sha": "a5a2ec326d68be298cf7e14a17e8872d69458f55"
+    },
+    {
+      "file": "ia360-gif-maker.js",
+      "sha": "3ead964d52f7d6cc4ab890bd95347c9b2e2352cb"
+    },
+    {
+      "file": "ia360-image-search.css",
+      "sha": "967fe6cfa4a2d166bd7244e097ffabaa8f6a2b42"
+    },
+    {
+      "file": "ia360-image-search.js",
+      "sha": "874bae14c56c7abe8d4404282e83e0060809bccc"
+    },
+    {
+      "file": "ia360-logo.svg",
+      "sha": "139ed203ca6dbf6e5608658c922708d3549ab8bf"
+    },
+    {
+      "file": "ia360-mobile-parity.css",
+      "sha": "2fe2a76dc034c2aecd56138c7fb67c196b04aeac"
+    },
+    {
+      "file": "ia360-mobile-parity.js",
+      "sha": "6587722fd59a5e2c523870c7c4bcacb9f5a82771"
+    },
+    {
+      "file": "ia360-offline-search.css",
+      "sha": "8b853b95a57292a312d2c67efa76b55c01449310"
+    },
+    {
+      "file": "ia360-offline-search.js",
+      "sha": "165777df0c863df41fc9af480799b23e2a5ee8a9"
+    },
+    {
+      "file": "ia360-photo-analysis.css",
+      "sha": "98a9a2096952b8a2be0e744c5d0706eaea8bd2de"
+    },
+    {
+      "file": "ia360-photo-analysis.js",
+      "sha": "6900bc7852e77f6d4a81a10912aa7513704468c7"
+    },
+    {
+      "file": "ia360-photo-gif.css",
+      "sha": "b54a15020dac23c1196710729af04b98bfdc4899"
+    },
+    {
+      "file": "ia360-photo-gif.js",
+      "sha": "2f447568abe7e0808ca5de6c32516e35f2de42e1"
+    },
+    {
+      "file": "ia360-preferences.css",
+      "sha": "a341fb1d2e17e9113de1a89d79ea0528fe239516"
+    },
+    {
+      "file": "ia360-preferences.js",
+      "sha": "048c315214cc9c6cdb71e9e3a53ab7295ecfdb70"
+    },
+    {
+      "file": "ia360-premium.css",
+      "sha": "6c252fc9a6ae6ebbd6656dace6b9a34291c5e5f5"
+    },
+    {
+      "file": "ia360-premium.js",
+      "sha": "0b53e8e9fb8ff523aead7d46bcb6c963b1a15858"
+    },
+    {
+      "file": "ia360-provider-center.css",
+      "sha": "6578257d6735ef53b8547c1b345533d93310cbb5"
+    },
+    {
+      "file": "ia360-provider-center.js",
+      "sha": "f9fd2ffe2e5a777e7a5d85ff37fdc2806f72c20c"
+    },
+    {
+      "file": "ia360-recovery-v2.css",
+      "sha": "3ce7739c88716f162a5ab48544baedf825f14360"
+    },
+    {
+      "file": "ia360-recovery-v2.js",
+      "sha": "61f3131cae992bd5a824873d90ec291f5f58d16d"
+    },
+    {
+      "file": "ia360-recovery.css",
+      "sha": "67a3c4e0293f28b3e334f0f587286f60b20768f3"
+    },
+    {
+      "file": "ia360-recovery.js",
+      "sha": "6c5f64a2e066fbc3ce252c345bc10bd1eec4e35f"
+    },
+    {
+      "file": "ia360-shell.js",
+      "sha": "40c14cdbd7859ccc21f83a6076949610f7f7de6f"
+    },
+    {
+      "file": "ia360-sidebar-chatgpt.css",
+      "sha": "cefceabba5adad925a16ea80a4c6bb6a64fc101d"
+    },
+    {
+      "file": "ia360-sidebar-chatgpt.js",
+      "sha": "51c846279decba1ae24363d033cc09a78843e8b9"
+    },
+    {
+      "file": "ia360-sidebar-tune.css",
+      "sha": "5f0af42c7f3dd38b5e027f01951cff8371433734"
+    },
+    {
+      "file": "ia360-sidebar-tune.js",
+      "sha": "4460626e352cd67aab659e2d2e7989d3810c4b4c"
+    },
+    {
+      "file": "ia360-system-check.css",
+      "sha": "d206a2c08893f6d9cfffd07574d980a3dcc874e0"
+    },
+    {
+      "file": "ia360-system-check.js",
+      "sha": "81f5b62b723660dd77b30f2cc895fc200da0c445"
+    },
+    {
+      "file": "ia360-voice-continuous.css",
+      "sha": "e653a6b9f1d2ddd39da48d398b5eb46e1b56db96"
+    },
+    {
+      "file": "ia360-voice-continuous.js",
+      "sha": "00020a364271f270140c1ccf656f093001c05c2a"
+    },
+    {
+      "file": "index.html",
+      "sha": "ce302e7271f244d99bc0b76909b5542e5b042950"
+    },
+    {
+      "file": "mando.html",
+      "sha": "3c277a971e7f49fc7760752770128ae16d697315"
+    },
+    {
+      "file": "manifest.webmanifest",
+      "sha": "cd56225301793b46063916fb0af671d7ec82bfd2"
+    },
+    {
+      "file": "motor-ia360.js",
+      "sha": "6d8ecdba9c0385289f1fa7a10b5e29208f1e9692"
+    },
+    {
+      "file": "panel-anterior.html",
+      "sha": "b41ea204a1b7224547a2f3a1cd1ef2fc7dea4530"
+    },
+    {
+      "file": "service-worker.js",
+      "sha": "24172899044013b5bf0b9d1b4f9b1ae2e633741b"
+    },
+    {
+      "file": "vercel.json",
+      "sha": "0aa9c0e71922071f9c9ceb2abe4013d43e94c227"
+    }
+  ],
+  "built_functions": [
+    {
+      "path": "out/api/brain",
+      "uid": "team_2vDxDCSDyl7zxm1Tu4M1V9AN-ec525efe6d58452e47aa5e120b1aa54363",
+      "type": "lambda"
+    },
+    {
+      "path": "out/api/chat",
+      "uid": "team_2vDxDCSDyl7zxm1Tu4M1V9AN-f7771ea788dc7a6c9a059ff322deb56dbd",
+      "type": "lambda"
+    },
+    {
+      "path": "out/api/research",
+      "uid": "team_2vDxDCSDyl7zxm1Tu4M1V9AN-487ff968239db5c3c059d6304085d8c87e",
+      "type": "lambda"
+    },
+    {
+      "path": "out/api/status",
+      "uid": "team_2vDxDCSDyl7zxm1Tu4M1V9AN-3c5736903d9edec8bf8934eb9f6b700782",
+      "type": "lambda"
+    }
+  ],
+  "safety": [
+    "Recheck live alias and manifest before using; stop if changed.",
+    "Preserve every unchanged source as a reference; supply complete verified bytes only for intended changes. File-content connector excerpts are not complete sources.",
+    "Use isolated preview and verify all four built functions persist; no private data, no anonymous dispatch, no WORK dependency.",
+    "A preview SSO setting does not establish authentication in production. Verify logged-out rejection and owner access before exposing private data or actions."
+  ]
+}
