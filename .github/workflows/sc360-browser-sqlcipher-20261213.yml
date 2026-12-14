@@ -1,0 +1,27 @@
+name: SC360 real browser encrypted memory integration
+on:
+  push:
+    branches: [lab/sc360-cierre-hoy-browser-sqlcipher-20261213]
+permissions:
+  contents: read
+jobs:
+  browser-sqlcipher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare pinned free lab dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: sqlcipher3==0.6.5
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install chromium
+      - name: Execute only the new integration
+        working-directory: supercerebro360/work
+        run: |
+          node --check acceptance_browser_reload_sqlcipher.cjs
+          python3 acceptance_browser_reload_sqlcipher.py
