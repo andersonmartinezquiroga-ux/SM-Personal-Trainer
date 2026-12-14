@@ -90,7 +90,13 @@ async function start(t){
  if(ack.started!==true||ack.attempt!==t.attempt||ack.job!==t.job)return unknown;
  return status();
 }
+let starting=null;
 async function handle(op){
+ if(starting){
+   const snapshot=await starting;
+   starting=null;
+   if(snapshot===unknown)return unknown;
+ }
  if(op==='click'){
    const current=read();
    if(current.state!=='not_found')return status();
@@ -102,8 +108,9 @@ async function handle(op){
    // The fault fixture omits the admission ID at the handoff boundary.
    const ack=process.argv.includes('--missing')?{}:{id:t.id,attempt:t.attempt};
    if(ack.id!==t.id||ack.attempt!==t.attempt){hold(t);return unknown;}
-   process.stdout.write(JSON.stringify({state:'queued'})+'\n');
-   return start(t);
+   // Exactly one response per request. The next read waits for the worker's claim.
+   starting=start(t).catch(()=>unknown);
+   return 'queued';
  }
  if(op==='finish'&&child){
    child.stdin.end('continue\n');
