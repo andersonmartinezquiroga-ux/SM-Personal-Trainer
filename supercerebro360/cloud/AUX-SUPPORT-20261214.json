@@ -1,0 +1,63 @@
+{
+  "id": "SJM360-AUX-COORD-20261214",
+  "scope": "technical_support_only",
+  "budget_cop": 0,
+  "existing_automation_preserved": true,
+  "policy": "No duplicate assignments, no new permissions, no quota circumvention, no external submissions, no secrets in this public repository. Claim only after verifying an authorized capable executor and checking current work. Status is unassigned until actual assignment and executed only on evidence. Existing Control, WORK and Supercerebro own deployment and final integration.",
+  "packages": [
+    {
+      "id": "AUX-20261214-PROG",
+      "team": "programacion",
+      "task": "Review structured public-source extraction candidate against existing extractor and malformed input; deliver exact diff and regression evidence without overwriting parallel work.",
+      "acceptance": "Bounded validation on saved official response and negative fixtures; unchanged behavior for other sources.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    },
+    {
+      "id": "AUX-20261214-INFRA",
+      "team": "infraestructura",
+      "task": "Verify existing provider account capability, hard no-billing limits and actual endpoint availability. Do not create account or invoke paid inference.",
+      "acceptance": "Account-level zero-cost evidence, exact model and endpoint, or precise blocker; public pricing alone not enough.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    },
+    {
+      "id": "AUX-20261214-AUTO",
+      "team": "automatizacion",
+      "task": "Review independent Operations owner pilot and current panel interface; identify integration diff and any missing server contract.",
+      "acceptance": "Exact deployed version and candidate comparison; no claim of activation before a real receipt.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    },
+    {
+      "id": "AUX-20261214-SEC",
+      "team": "seguridad",
+      "task": "Audit the existing owner authorization and duplicate receipt gates; identify only new concrete flaws.",
+      "acceptance": "Read-only privilege and policy evidence plus exact remediation recommendation; do not grant permissions.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    },
+    {
+      "id": "AUX-20261214-AUDIT",
+      "team": "auditoria",
+      "task": "Reconcile new production evidence across systems and distinguish read-only, queue admission, real execution and unverified.",
+      "acceptance": "Exact fresh receipt or commit/run reference; no unsupported percentage.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    },
+    {
+      "id": "AUX-20261214-RECOVERY",
+      "team": "recuperacion",
+      "task": "Examine real transport failure and stale ID guard compatibility, prepare minimal reversible fix for a newly demonstrated failure.",
+      "acceptance": "Exact failure evidence and test, no resetting counters or altering managed extensions or retrying submissions.",
+      "state": "unassigned",
+      "executor": null,
+      "receipt": null
+    }
+  ]
+}
