@@ -9,7 +9,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 HERE=Path(__file__).resolve().parent
-LABELS={'ready':'Listo para una orden local.',
+LABELS={'disabled':'Ingreso deshabilitado.', 'ready':'Listo para una orden local.',
         'denied':'Acceso denegado.',
         'queued':'En cola. Aún sin ejecución confirmada.',
         'running':'WORK01 está preparando el documento.',
