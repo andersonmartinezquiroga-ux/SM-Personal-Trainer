@@ -1,0 +1,424 @@
+{
+  "scope": "One real expansion source retrieval cycle, not a full eligibility review",
+  "slots": 23,
+  "requests": 46,
+  "retrieved": 44,
+  "unavailable": 2,
+  "verified_opportunities": 0,
+  "rows": [
+    {
+      "slot": "AFR-02",
+      "job_id": 83,
+      "label": "MojaFit, mercado africano de entrenamiento",
+      "url": "https://www.moja.fit/about",
+      "status_code": 200,
+      "response_size": 65083,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-02",
+      "job_id": 83,
+      "label": "TrainNow Africa",
+      "url": "https://trainnowafrica.app/",
+      "status_code": 200,
+      "response_size": 16267,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-03",
+      "job_id": 84,
+      "label": "Close the Gap South Africa",
+      "url": "https://www.close-the-gap.org/south-africa",
+      "status_code": 200,
+      "response_size": 207700,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-03",
+      "job_id": 84,
+      "label": "KCDF TechSoup Kenya",
+      "url": "https://kcdf.or.ke/our-focus-areas/institutional-effectiveness/techsoup-kenya/",
+      "status_code": 200,
+      "response_size": 234777,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-04",
+      "job_id": 85,
+      "label": "GSMA Innovation Fund, requisitos",
+      "url": "https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/gsma-innovation-fund/the-gsma-innovation-fund-for-impactful-ai-faqs/",
+      "status_code": 200,
+      "response_size": 408596,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-04",
+      "job_id": 85,
+      "label": "AECF — convocatorias",
+      "url": "https://www.aecfafrica.org/approach/competitions/",
+      "status_code": 200,
+      "response_size": 78930,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-05",
+      "job_id": 86,
+      "label": "Laureus South Africa, manifestación de interés",
+      "url": "https://www.laureus.co.za/laureus-funding-expression-of-interest/",
+      "status_code": 200,
+      "response_size": 74315,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-05",
+      "job_id": 86,
+      "label": "Sport en Commun, oportunidades",
+      "url": "https://www.sportencommun.org/opportunities",
+      "status_code": 200,
+      "response_size": 56410,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-06",
+      "job_id": 87,
+      "label": "Injini, EdTech Fellowship",
+      "url": "https://www.injini.africa/edtech-fellowship",
+      "status_code": 200,
+      "response_size": 106491,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-06",
+      "job_id": 87,
+      "label": "UNICEF StartUp Lab",
+      "url": "https://www.unicefstartuplab.org/",
+      "status_code": 200,
+      "response_size": 75312,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "AFR-07",
+      "job_id": 88,
+      "label": "PNUD — alianzas en África",
+      "url": "https://www.undp.org/africa/our-partners",
+      "status_code": 403,
+      "response_size": 391,
+      "observation": "source_unavailable"
+    },
+    {
+      "slot": "AFR-07",
+      "job_id": 88,
+      "label": "Africa CDC, alianzas",
+      "url": "https://africacdc.org/partnerships/",
+      "status_code": 200,
+      "response_size": 145737,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-02",
+      "job_id": 89,
+      "label": "Wellonis — entrenadores",
+      "url": "https://wellonis.com/professionals",
+      "status_code": 200,
+      "response_size": 89226,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-02",
+      "job_id": 89,
+      "label": "GymBro Australia — red de entrenadores",
+      "url": "https://www.gymbro.com.au/coach-network",
+      "status_code": 200,
+      "response_size": 38381,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-03",
+      "job_id": 90,
+      "label": "RenewICT — equipos para organizaciones",
+      "url": "https://renewictfoundation.org.au/apply-for-computers/",
+      "status_code": 200,
+      "response_size": 103411,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-03",
+      "job_id": 90,
+      "label": "Engineering Good — acceso digital",
+      "url": "https://www.engineeringgood.org/contact-faq",
+      "status_code": 200,
+      "response_size": 1796080,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-04",
+      "job_id": 91,
+      "label": "Enterprise Singapore, SLINGSHOT",
+      "url": "https://www.switchsg.org/slingshot/2026-edition/",
+      "status_code": 200,
+      "response_size": 481216,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-04",
+      "job_id": 91,
+      "label": "ADB Ventures, programas SEED",
+      "url": "https://ventures.adb.org/seed-programs/",
+      "status_code": 200,
+      "response_size": 69759,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-05",
+      "job_id": 92,
+      "label": "Australian Sports Foundation, grants",
+      "url": "https://asf.org.au/grants",
+      "status_code": 200,
+      "response_size": 111152,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-05",
+      "job_id": 92,
+      "label": "Sport Singapore — Communities of Care Grant",
+      "url": "https://www.sportsingapore.gov.sg/our-work/sportcares/initiatives/communities-of-care-grant/",
+      "status_code": 200,
+      "response_size": 266602,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-06",
+      "job_id": 93,
+      "label": "Startup SG — aceleración",
+      "url": "https://www.startupsg.gov.sg/programmes/4900/startup-sg-accelerator/eligibility",
+      "status_code": 200,
+      "response_size": 39141,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-06",
+      "job_id": 93,
+      "label": "K-Startup Grand Challenge",
+      "url": "https://ksgc.global/grand-challenge",
+      "status_code": 200,
+      "response_size": 300348,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-07",
+      "job_id": 94,
+      "label": "JICA Colombia",
+      "url": "https://www.jica.go.jp/spanish/overseas/colombia/office/about/strategy.html",
+      "status_code": 200,
+      "response_size": 41780,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "APAC-07",
+      "job_id": 94,
+      "label": "Australia Colombia Business Council — programas",
+      "url": "https://australiacolombia.co/programs/",
+      "status_code": 200,
+      "response_size": 148365,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "EUR-04",
+      "job_id": 95,
+      "label": "Horizon Europe, países participantes",
+      "url": "https://ec.europa.eu/info/funding-tenders/opportunities/docs/2021-2027/common/guidance/list-3rd-country-participation_horizon-euratom_v4.1_en.pdf",
+      "status_code": 200,
+      "response_size": 1474,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "EUR-04",
+      "job_id": 95,
+      "label": "EIT Health — convocatorias",
+      "url": "https://eithealth.eu/get-involved/new-call-opportunities/",
+      "status_code": 200,
+      "response_size": 112626,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "EUR-07",
+      "job_id": 96,
+      "label": "EU–LAC Digital Accelerator",
+      "url": "https://eulacdigitalaccelerator.com/open-call/",
+      "status_code": 200,
+      "response_size": 366620,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "EUR-07",
+      "job_id": 96,
+      "label": "Enterprise Europe Network — socios",
+      "url": "https://een.ec.europa.eu/partnering-opportunities",
+      "status_code": 200,
+      "response_size": 189701,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "LAT-05",
+      "job_id": 97,
+      "label": "UNESCO Fit for Life",
+      "url": "https://www.unesco.org/en/fit4life",
+      "status_code": null,
+      "response_size": null,
+      "observation": "source_unavailable"
+    },
+    {
+      "slot": "LAT-05",
+      "job_id": 97,
+      "label": "Fundación FIFA",
+      "url": "https://www.fifafoundation.org/es",
+      "status_code": 200,
+      "response_size": 218619,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "LAT-06",
+      "job_id": 98,
+      "label": "Incubar — convocatorias",
+      "url": "https://incubar.org/convocatorias/",
+      "status_code": 200,
+      "response_size": 94620,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "LAT-06",
+      "job_id": 98,
+      "label": "iNNpulsa Colombia — oferta",
+      "url": "https://convocatorias.innpulsacolombia.com/",
+      "status_code": 200,
+      "response_size": 1851,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-02",
+      "job_id": 99,
+      "label": "FITLOV, incorporación de entrenadores",
+      "url": "https://fitlov.com/join-as-a-trainer/",
+      "status_code": 200,
+      "response_size": 230364,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-02",
+      "job_id": 99,
+      "label": "Fitlink — preguntas para entrenadores",
+      "url": "https://fitlinkuae.com/faq",
+      "status_code": 200,
+      "response_size": 42373,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-03",
+      "job_id": 100,
+      "label": "Dubai Cares — socios de programas",
+      "url": "https://www.dubaicares.ae/our-program-partners/",
+      "status_code": 200,
+      "response_size": 73680,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-03",
+      "job_id": 100,
+      "label": "Education Above All — socios",
+      "url": "https://www.educationaboveall.org/our-partners",
+      "status_code": 200,
+      "response_size": 559403,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-05",
+      "job_id": 101,
+      "label": "Generation Amazing Foundation",
+      "url": "https://www.generationamazing.qa/our-programmes",
+      "status_code": 200,
+      "response_size": 31610,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-05",
+      "job_id": 101,
+      "label": "Qatar Fund for Development — cooperación deportiva",
+      "url": "https://www.qatarfund.org.qa/project/qatar-fund-for-development-signs-a-memorandum-of-understanding-with-generation-amazing-foundation-and-qatar-charity/",
+      "status_code": 200,
+      "response_size": 66811,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-06",
+      "job_id": 102,
+      "label": "Dubai Future Accelerators",
+      "url": "https://www.dubaifuture.ae/initiatives/future-design-and-acceleration/dubai-future-accelerators/",
+      "status_code": 200,
+      "response_size": 139909,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "MENA-06",
+      "job_id": 102,
+      "label": "Topvon Young Founders — registro oficial",
+      "url": "https://topvon.app/young-founders/apply",
+      "status_code": 200,
+      "response_size": 21712,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-03",
+      "job_id": 103,
+      "label": "Electronic Recycling Association",
+      "url": "https://www.era.ca/free-computers/",
+      "status_code": 200,
+      "response_size": 146008,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-03",
+      "job_id": 103,
+      "label": "World Computer Exchange",
+      "url": "https://worldcomputerexchange.org/get-computers/",
+      "status_code": 200,
+      "response_size": 182114,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-05",
+      "job_id": 104,
+      "label": "Nike Community Grants",
+      "url": "https://about.nike.com/en/resources/community-grants",
+      "status_code": 200,
+      "response_size": 74177,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-05",
+      "job_id": 104,
+      "label": "DICK’S Foundation Sports Matter",
+      "url": "https://www.sportsmatter.org/",
+      "status_code": 200,
+      "response_size": 138977,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-06",
+      "job_id": 105,
+      "label": "Techstars",
+      "url": "https://www.techstars.com/faq",
+      "status_code": 200,
+      "response_size": 135518,
+      "observation": "source_retrieved_not_eligibility_verified"
+    },
+    {
+      "slot": "NAM-06",
+      "job_id": 105,
+      "label": "MIT Solve",
+      "url": "https://solve.mit.edu/how-to-apply",
+      "status_code": 200,
+      "response_size": 158245,
+      "observation": "source_retrieved_not_eligibility_verified"
+    }
+  ]
+}
