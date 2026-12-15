@@ -1,0 +1,30 @@
+name: SJM Radar 1512 Aux09 mobile error acceptance
+on:
+  push:
+    branches: [lab/sjm-radar-1512-aux09-mobile-errors]
+    paths:
+      - supercerebro360/work/ia360-radar-*.js
+      - supercerebro360/work/acceptance_radar_mobile_errors_09.mjs
+      - .github/workflows/sjm-radar-1512-aux09-mobile.yml
+permissions:
+  contents: read
+jobs:
+  radar-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare disposable Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install chromium
+      - name: Reproduce original false success and test corrected mobile view
+        run: |
+          node supercerebro360/work/acceptance_radar_mobile_errors_09.mjs --baseline
+          node supercerebro360/work/acceptance_radar_mobile_errors_09.mjs

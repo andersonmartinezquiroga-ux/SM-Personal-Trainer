@@ -1,6 +1,8 @@
-// Connect the existing Radar Mundial panel to an authenticated, same-origin read endpoint.
-// Host must mount only after its existing authentication succeeds.
-// No DB keys in browser; no mission dispatch or writes.
+// Read-only authenticated same-origin adapter. Never display a prior snapshot as current.
+const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const failed = x => record(x) && ((Object.hasOwn(x,'error') && x.error !== null) ||
+  x.ok === false || x.success === false ||
+  (typeof x.status === 'string' && ['error','failed','unavailable'].includes(x.status.toLowerCase())));
 export function connectRadarPanel(panel, {endpoint = '/api/radar/snapshot', fetcher = globalThis.fetch.bind(globalThis), timeoutMs = 12000} = {}) {
   if (!panel || panel.localName !== 'sjm-radar-panel') throw new TypeError('Radar panel required');
   const url = new URL(endpoint, window.location.origin);
@@ -11,20 +13,31 @@ export function connectRadarPanel(panel, {endpoint = '/api/radar/snapshot', fetc
     const controller = new AbortController();
     active = controller;
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    panel.error = '';
+    panel.loading = true;
+    let failure = 'No se pudo conectar para consultar Radar. No hay datos confirmados.';
     try {
       const res = await fetcher(url.href, {method:'GET', credentials:'same-origin', cache:'no-store', redirect:'error', headers:{Accept:'application/json'}, signal:controller.signal});
-      if (!res.ok) throw new Error('HTTP '+res.status);
-      if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('Invalid response');
-      const body = await res.json();
-      const s = body.snapshot ?? body;
-      if (!s || !Number.isFinite(Date.parse(s.snapshot_at)) || !Array.isArray(s.directory) || !Array.isArray(s.additional) || !s.counts || !s.jobs || !s.factory) throw new Error('Invalid snapshot');
-      if (!disposed && !controller.signal.aborted) panel.snapshot = s;
-    } catch (err) {
-      if (!disposed) {
-        panel.snapshot = null;
-        panel.error = controller.signal.aborted ? 'Tiempo de consulta agotado. Intente actualizar.' : 'No se pudo obtener el estado autorizado. No se muestran datos sin confirmar.';
+      if (!res.ok) {
+        failure = 'Consulta Radar fallida (HTTP '+res.status+'). No hay datos confirmados.';
+        throw new Error('http_failure');
       }
+      failure = 'Respuesta Radar inválida. No hay datos confirmados.';
+      if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('invalid_type');
+      const body = await res.json();
+      if (failed(body)) {
+        failure = 'El servidor Radar informó un error. No hay datos confirmados.';
+        throw new Error('server_failure');
+      }
+      const s = record(body) && Object.hasOwn(body,'snapshot') ? body.snapshot : body;
+      if (failed(s)) {
+        failure = 'El servidor Radar informó un error. No hay datos confirmados.';
+        throw new Error('snapshot_failure');
+      }
+      if (!record(s) || !Number.isFinite(Date.parse(s.snapshot_at)) || !Array.isArray(s.directory) || !Array.isArray(s.additional) || !record(s.counts) || !record(s.jobs) || !record(s.factory)) throw new Error('invalid_snapshot');
+      if (controller.signal.aborted) throw new Error('timeout');
+      if (!disposed) panel.snapshot = s;
+    } catch {
+      if (!disposed) panel.error = controller.signal.aborted ? 'Tiempo de consulta Radar agotado. No hay datos confirmados.' : failure;
     } finally { clearTimeout(timer); if (active === controller) active = null; }
   }
   panel.addEventListener('radar-refresh', refresh);

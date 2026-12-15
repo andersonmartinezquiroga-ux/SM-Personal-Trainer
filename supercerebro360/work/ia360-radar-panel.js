@@ -10,14 +10,25 @@ class SjmRadarPanel extends HTMLElement {
     this.attachShadow({mode:'open'});
     this._snapshot = null;
     this._error = '';
+    this._loading = false;
   }
   connectedCallback() { this.render(); }
   set snapshot(value) {
     this._snapshot = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
     this._error = '';
+    this._loading = false;
     this.render();
   }
-  set error(value) { this._error = String(value || ''); this.render(); }
+  set loading(value) {
+    this._loading = value === true;
+    if (this._loading) { this._snapshot = null; this._error = ''; }
+    this.render();
+  }
+  set error(value) {
+    this._error = String(value || '');
+    if (this._error) { this._snapshot = null; this._loading = false; }
+    this.render();
+  }
   render() {
     const root = this.shadowRoot;
     const open = new Set(Array.from(root.querySelectorAll('details[open]')).map(x=>x.dataset.key));
@@ -39,10 +50,11 @@ class SjmRadarPanel extends HTMLElement {
     small{display:block;opacity:.8;font-size:14px} .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
     .stat{border:1px solid var(--border);border-radius:12px;padding:12px} strong{display:block;font-size:24px}
     @media(prefers-reduced-motion:no-preference){button{transition:transform .12s}button:active{transform:scale(.97)}}`);
-    const section=node('section'); node('h2','Radar Mundial',section);
-    const refresh=node('button','Actualizar estado',section); refresh.type='button';
+    const section=node('section'); section.setAttribute('aria-busy',String(this._loading)); node('h2','Radar Mundial',section);
+    const refresh=node('button','Actualizar estado',section); refresh.type='button'; refresh.disabled=this._loading;
     refresh.addEventListener('click',()=>this.dispatchEvent(new CustomEvent('radar-refresh',{bubbles:true,composed:true})));
-    if(this._error) { const e=node('p',this._error,section);e.setAttribute('role','alert'); }
+    if(this._loading) { const e=node('p','Consultando estado. Aún no hay datos confirmados.',section);e.setAttribute('role','status'); return; }
+    if(this._error) { const e=node('p',this._error,section);e.setAttribute('role','alert'); return; }
     const s=this._snapshot;
     if(!s){ const e=node('p','Sin datos confirmados. Conecte la lectura autorizada del servidor.',section); e.setAttribute('role','status'); return; }
     const directory=Array.isArray(s.directory)?s.directory:[];
