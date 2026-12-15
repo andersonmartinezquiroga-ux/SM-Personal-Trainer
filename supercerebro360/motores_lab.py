@@ -24,11 +24,15 @@ def remote(url, key, payload):
     with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=30) as response:
         return json.loads(response.read(1000000))
 
-def answer(prompt, task='local', *, public=False, env=None, send=remote, local=request):
+def answer(prompt, task='local', *, public=False, env=None, send=remote, local=request, accept=None):
     """Only set public=True for reviewed public data. Never execute outputs."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError('empty input')
     env = os.environ if env is None else env
+    def valid(text):
+        return (isinstance(text, str) and bool(text.strip())
+                and (accept is None or accept(text) is True))
+
     reason = 'local_policy'
     if public is True and task in ROUTES:
         provider, model = ROUTES[task]
@@ -41,7 +45,8 @@ def answer(prompt, task='local', *, public=False, env=None, send=remote, local=r
                     {'role':'user', 'content':prompt}], 'max_completion_tokens':1024})
                 choice = data['choices'][0]
                 text = choice['message']['content']
-                if choice['finish_reason']=='stop' and isinstance(text,str) and text.strip():
+                if (data['model'] == model and choice['finish_reason'] == 'stop'
+                        and valid(text)):
                     return {'model':model, 'text':text, 'status':'ok'}
             except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError):
                 pass
@@ -50,7 +55,10 @@ def answer(prompt, task='local', *, public=False, env=None, send=remote, local=r
         data = local('/api/chat', {'model': LOCAL, 'stream': False,
             'messages':[{'role':'user','content':prompt}]})
         text = data['message']['content']
-        if data['done'] is True and isinstance(text,str) and text.strip():
+        if (data['model'] == LOCAL and data['done'] is True
+                and data.get('done_reason') == 'stop'):
+            if not valid(text):
+                return {'status':'invalid','route':reason,'model':None}
             return {'model':LOCAL,'text':text,'status':'ok','route':reason}
     except (OSError, HTTPException, ValueError, TypeError, KeyError):
         pass
@@ -65,9 +73,9 @@ if __name__ == '__main__':
         def setUp(self):
             self.env = dict(GROQ_API_KEY='fake', GEMINI_API_KEY='fake',
                             SJM_FREE_GROQ='1', SJM_FREE_GEMINI='1')
-            self.send = Mock(return_value={'choices':[{'finish_reason':'stop',
+            self.send = Mock(return_value={'model':ROUTES['code'][1], 'choices':[{'finish_reason':'stop',
                               'message':{'content':'test'}}]})
-            self.local = Mock(return_value={'done':True,'message':{'content':'test'}})
+            self.local = Mock(return_value={'model':LOCAL,'done_reason':'stop','done':True,'message':{'content':'test'}})
 
         def run_case(self, task='code', public=True):
             return answer('synthetic',task,public=public,env=self.env,
@@ -75,9 +83,22 @@ if __name__ == '__main__':
 
         def test_routes(self):
             for task,(provider,model) in ROUTES.items():
+                self.send.return_value['model'] = model
                 self.assertEqual(self.run_case(task)['model'],model)
                 self.assertEqual(self.send.call_args.args[0],PROVIDERS[provider][0])
             self.local.assert_not_called()
+
+        def test_wrong_provider_identity(self):
+            self.send.return_value['model'] = 'unexpected'
+            self.assertEqual(self.run_case()['model'],LOCAL)
+
+        def test_truncated_local(self):
+            self.local.return_value['done_reason'] = 'length'
+            self.assertEqual(self.run_case(public=False)['status'],'unavailable')
+
+        def test_wrong_local_identity(self):
+            self.local.return_value['model'] = 'wrong'
+            self.assertEqual(self.run_case(public=False)['status'],'unavailable')
 
         def test_private(self):
             self.assertEqual(self.run_case(public=False)['model'],LOCAL)
@@ -103,3 +124,4 @@ if __name__ == '__main__':
             self.send.assert_not_called()
 
     unittest.main()
+
