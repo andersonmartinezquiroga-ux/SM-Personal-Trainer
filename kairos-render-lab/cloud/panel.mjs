@@ -1,3 +1,4 @@
+import {mountRadar19Pilot} from './panel-pilot.mjs';
 import {createCloudControls} from './cloud_controls.mjs';
 import {BASE,PUBLIC_KEY} from './public_config.mjs';
 const $=id=>document.getElementById(id);
@@ -32,6 +33,17 @@ function showPilot(r,remaining=72){
   show('La prueba no está confirmada. Estado: '+r.state+'.');
 }
 async function rpc(name,args){try{return {data:await request('/rest/v1/rpc/'+name,args)}}catch(e){return {error:e}}}
+
+const pilotButtons=['radar19-start','radar19-receipt'].map($);
+const pilotState=$('radar19-result');
+function pilotConnection(){return active()&&controls!==null;}
+const singleRadar=mountRadar19Pilot({
+ start:pilotButtons[0],read:pilotButtons[1],output:pilotState,
+ rpc,isAuthenticated:pilotConnection,
+ storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
+ requestId:'ed9ad791-60ac-4405-9464-1616fcc29bcb',enabled:true
+});
+
 $('auth').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;setBusy(true);show('Verificando la cuenta de propietario…');
  try{
