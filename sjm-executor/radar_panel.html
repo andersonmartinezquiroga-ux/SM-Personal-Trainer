@@ -121,6 +121,66 @@ body:has(#app:not([hidden])) .page-head p{color:#dadada}
 .opportunity-filters button[data-filter=all]::before{content:"";width:11px;height:11px;flex:none;border-radius:50%;background:var(--filter-color)}
 .opportunity-filters button[data-has-records=false]::before{opacity:.38}
 .opportunity-filters button[data-has-records=true]::before{box-shadow:0 0 7px var(--filter-color)}
+
+/* SJM report design: mobile-first, benefit-first, graphite and silver. */
+:root{--bg:#111820;--sidebar:#141d28;--surface:#1b2836;--line:#354557;--ink:#f4f7fa;--hint:#bac6d3;--accent:#a8cbf5}
+body:has(#app:not([hidden])) .page-head{border-bottom-color:#354557}
+#app .side{background:#141d28;border-right-color:#354557}
+#app nav>button{font-size:20px;line-height:1.25;min-height:48px;padding:11px 13px;margin:2px 0;border:1px solid transparent;border-radius:12px}
+#app nav>button[data-view=news],#app nav>button[data-view=commands]{font-weight:650;border-color:#344b65;background:#202f40;color:#e1ecfa}
+#app nav>button[aria-current=true]{background:#28496a;border-color:#6294c6;color:#fff}
+#app #section{font-size:20px;line-height:1.45;max-width:860px}
+#app #section-title{font-size:clamp(28px,4vw,36px);letter-spacing:-.02em}
+#app #description{font-size:16px;color:#b9c5d1;margin-bottom:20px}
+#app #report>li.sjm-command-board{background:none;border:0;padding:0}
+#app .sjm-report-note{color:#b9c8d8;font-size:16px;line-height:1.45;margin:0}
+.sjm-report-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+#app .sjm-secondary{background:#203247;border:1px solid #47627e;border-radius:10px;color:#dbeaff;min-height:42px;padding:8px 13px;font-size:15px;font-weight:600}
+.sjm-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.sjm-metric{min-width:0;border:1px solid #364b60;border-radius:14px;background:#182635;padding:12px 10px;display:grid;gap:4px}
+#app .sjm-metric strong{font-size:32px;font-weight:700;line-height:1.08;color:#eef6ff;letter-spacing:-.04em}
+.sjm-metric span{font-size:14px;line-height:1.3;color:#c1d1e1;overflow-wrap:anywhere}
+.sjm-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0}
+#app .sjm-tabs button{font-size:15px;font-weight:550;padding:8px 12px;border-radius:10px;background:#172332;border:1px solid #35475b;min-height:42px}
+#app .sjm-tabs button[aria-pressed=true]{color:#fff;background:#2a4c70;border-color:#6a9bd0}
+.sjm-news-list{display:grid;gap:12px}
+#app .sjm-group-title{font-size:20px;line-height:1.3;font-weight:650;color:#e4edf6;margin:16px 0 4px}
+.sjm-news-card,#app #report .sjm-command-card{background:#1a2735;border:1px solid #354b60;border-radius:15px;padding:16px;margin:0;min-width:0;overflow-wrap:anywhere}
+.sjm-card-top{display:flex;align-items:center;gap:8px}
+#app .sjm-news-card h4,#app .sjm-command-card h4{font-size:22px;font-weight:650;line-height:1.25;letter-spacing:-.015em;color:#f2f6fb;margin:9px 0}
+#app .sjm-opportunity{font-size:17px;line-height:1.4;margin:6px 0 12px;color:#cbd6e3}
+.sjm-state{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:650;color:#c8d7e8;line-height:1.35}
+.sjm-state:before{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#81b5ef}
+.sjm-state.confirmed:before,.sjm-state.approved:before{background:#7ed6ad}.sjm-state.blocked:before{background:#f0a0a0}.sjm-state.received:before{background:#e7c17e}
+#app .sjm-card-meta{font-size:14px;color:#afbdcc;line-height:1.4;margin:10px 0 0}
+.sjm-offer{display:grid;gap:5px;border-left:3px solid #82b4ed;border-radius:6px;background:#22354b;margin:12px 0;padding:12px 13px}
+.sjm-offer>span{font-size:12px;line-height:1.3;letter-spacing:.09em;font-weight:700;color:#a7cbef}
+#app #overview .sjm-offer>strong,#app #report .sjm-offer>strong{font-size:20px;font-weight:650;line-height:1.35;color:#f1f7ff}
+.sjm-offer.sjm-offer-missing{background:#222c38;border-left-color:#73859a}
+.sjm-offer.sjm-offer-missing>span{color:#aab9c8}
+#app #overview .sjm-offer-missing>strong{font-size:17px;font-weight:500;color:#bfcbd8}
+.sjm-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 25px}
+#app .sjm-action{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:98px;padding:14px 15px;border:1px solid #415970;border-radius:14px;background:#1d2d40;color:#f0f7ff}
+#app .sjm-action.primary{grid-column:1/-1;background:#28547f;border-color:#729ecb;min-height:84px}
+#app .sjm-action:hover{background:#2d4762}
+#app #report .sjm-action strong{font-size:19px;line-height:1.25;font-weight:650;color:#f3f8ff}
+#app .sjm-action span{font-size:14px;line-height:1.35;color:#c4d5e6}
+#app #report .sjm-command-list{display:grid;gap:10px;margin:12px 0;padding:0}
+#app #report .sjm-command-card:first-child{border:1px solid #354b60}
+.sjm-result-details{border-top:1px solid #415265;margin-top:12px;padding-top:6px}
+.sjm-result-details summary{font-size:16px;font-weight:650;color:#b7d7fa;cursor:pointer}
+.sjm-result-tree{font-size:15px;line-height:1.45;min-width:0}
+.sjm-result-item{padding:7px 0;border-bottom:1px solid #354456;overflow-wrap:anywhere}
+.sjm-result-label{display:block;font-size:13px;font-weight:600;color:#9db3ca;margin-bottom:3px}
+.sjm-result-item .sjm-result-tree{padding-left:12px;border-left:1px solid #41576e}
+.sjm-result-tree pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#app #overview .opportunity-track>li{background:#1a2735;border-color:#42576d;border-radius:15px;padding:16px}
+#app #overview .opportunity-track h3{font-size:26px;line-height:1.22}
+#app #overview .opportunity-track p{font-size:18px;line-height:1.4;color:#cfdae5}
+#app .opportunity-filters button,#app .opportunity-nav button{background:#1c2d3f;border-color:#3c536c;border-radius:10px;font-size:16px}
+#app .opportunity-filters button[aria-pressed=true]{background:#30577e;border-color:#8cb9e7}
+#app .category-totals span{background:#1b2b3d;border-color:#3c5169}
+@media(max-width:440px){.sjm-metrics{gap:6px}.sjm-metric{padding:10px 7px}.sjm-metric span{font-size:12px}#app .sjm-metric strong{font-size:26px}#app .sjm-action{padding:12px;min-height:100px}#app #report .sjm-action strong{font-size:17px}.sjm-news-card,#app #report .sjm-command-card{padding:13px}#app .sjm-news-card h4{font-size:21px}}
 </style></head><body>
 <main><header class="page-head"><span class="brand-mark" aria-hidden="true">SJM</span><div><span class="brand">CONTROL 360</span><h1>Radar Mundial</h1><p>6 regiones · 42 radares</p></div></header>
 <section id="login"><h2>Acceso privado</h2><form id="login-form" method="post">
