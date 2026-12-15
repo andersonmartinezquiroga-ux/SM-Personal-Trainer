@@ -287,6 +287,8 @@ class API(BaseHTTPRequestHandler):
         # A health probe can disconnect before headers are flushed.
         # Never mistake a broken socket for an application/job failure.
         try:
+            if self.path.split("?", 1)[0] in ("/radar-mundial", "/radar-mundial/", "/radar-mundial/app.js"):
+                return self.do_GET()
             if self.path == "/healthz":
                 self.send_response(200)
                 self.send_header("Cache-Control", "no-store")
@@ -303,8 +305,10 @@ class API(BaseHTTPRequestHandler):
             return
 
     def do_GET(self):
-        if self.path in ("/radar-mundial", "/radar-mundial/", "/radar-mundial/app.js"):
-            is_script = self.path == "/radar-mundial/app.js"
+        # Accept query parameters added by browser/link previews only on public radar assets.
+        radar_path = self.path.split("?", 1)[0]
+        if radar_path in ("/radar-mundial", "/radar-mundial/", "/radar-mundial/app.js"):
+            is_script = radar_path == "/radar-mundial/app.js"
             file_name = "radar_panel.mjs" if is_script else "radar_panel.html"
             try:
                 with open(os.path.join(os.path.dirname(__file__), file_name), "rb") as src:
@@ -320,7 +324,8 @@ class API(BaseHTTPRequestHandler):
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://dfqjwlsgqetyxdrsuviy.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
             self.end_headers()
-            self.wfile.write(payload)
+            if self.command != "HEAD":
+                self.wfile.write(payload)
             return
         if self.path == "/healthz":
             approvals = approved_case_keys()
