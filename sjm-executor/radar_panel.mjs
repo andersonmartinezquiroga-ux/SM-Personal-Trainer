@@ -9,11 +9,11 @@ const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeIntege
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
 const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-const names={archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
+const names={sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
 const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
-if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}
+if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
 const list=document.createElement("ul");rows.forEach(t=>{const li=document.createElement("li");li.textContent=t;list.append(li);});p.append(list);
@@ -288,6 +288,34 @@ const buildRadarTree=panel=>{
     });
   }
 };
+function renderSourceArchive(root){
+ const token=session;
+ const button=(label)=>{const b=document.createElement("button");b.type="button";b.textContent=label;return b;};
+ const line=(label,value)=>{const p=document.createElement("p"),b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(String(value)));return p;};
+ const search=document.createElement("input");search.type="search";search.placeholder="Buscar entidad o expediente";search.setAttribute("aria-label","Buscar en archivos de origen");
+ const source=document.createElement("select");source.setAttribute("aria-label","Filtrar fuente");
+ const all=document.createElement("option");all.value="";all.textContent="Todas las fuentes";source.append(all);
+ const go=button("Buscar"),prev=button("Anterior"),next=button("Siguiente"),status=document.createElement("p"),list=document.createElement("ul");status.setAttribute("role","status");
+ root.append(search,source,go,status,list,prev,next);prev.disabled=true;next.disabled=true;
+ let offset=0,busy=false,query="",filter="";
+ const load=async()=>{
+  if(busy||!token||session!==token)return;busy=true;go.disabled=true;prev.disabled=true;next.disabled=true;status.textContent="Consultando archivo privado…";list.replaceChildren();
+  try{
+   const r=await request("/rest/v1/rpc/sjm_radar_source_archive_v1",{p_search:query,p_source:filter,p_offset:offset},token);
+   if(!r.ok)throw Error("archive_unavailable");const a=await r.json();
+   if(session!==token||!status.isConnected)return;
+   if(a?.ok!==true||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(a.matched)||a.offset!==offset||a.pageSize!==30||!Array.isArray(a.items)||a.items.length>30||!Array.isArray(a.sources))throw Error("invalid_archive");
+   source.replaceChildren(all);for(const x of a.sources){const o=document.createElement("option");o.value=x.source;o.textContent=x.source+" ("+x.count+")";source.append(o);}source.value=filter;
+   status.textContent=a.total+" registros de origen · "+a.matched+" coincidencias · "+(a.items.length?(offset+1)+"–"+(offset+a.items.length):"Sin coincidencias");
+   for(const x of a.items){const li=document.createElement("li"),b=document.createElement("strong");b.textContent=x.entity+" · "+x.title;li.append(b,line("Fuente",x.source),line("Estado",showState(x.status)),line("Región",regionLabel[x.region]||"Sin clasificar"),line("Verificación",x.verification),line("Última modificación",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
+   prev.disabled=offset===0;next.disabled=offset+a.items.length>=a.matched;
+  }catch{if(session===token&&status.isConnected)status.textContent="No se pudo comprobar el archivo. No significa que esté vacío. Pulse Buscar para reintentar.";}
+  finally{busy=false;go.disabled=false;}
+ };
+ const reset=()=>{if(busy)return;query=search.value.trim();filter=source.value;offset=0;load();};
+ go.addEventListener("click",reset);search.addEventListener("keydown",e=>{if(e.key==="Enter")reset();});source.addEventListener("change",reset);
+ prev.addEventListener("click",()=>{if(!busy){offset=Math.max(0,offset-30);load();}});next.addEventListener("click",()=>{if(!busy){offset+=30;load();}});load();
+}
 function renderFullArchive(root){
  const a=latestReport?.archive_full, t=latestReport?.activity_live, token=session;
  const line=(label,value)=>{const p=document.createElement("p"),b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(String(value)));return p;};
@@ -325,6 +353,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawer.classList.co
 const archiveButton=document.createElement("button");
 archiveButton.type="button";archiveButton.dataset.view="archive";archiveButton.textContent="Actividad e historial";
 document.querySelector("#app nav").prepend(archiveButton);
+const sourceArchiveButton=document.createElement("button");sourceArchiveButton.type="button";sourceArchiveButton.dataset.view="sources";sourceArchiveButton.textContent="Archivo de fuentes";document.querySelector("#app nav").prepend(sourceArchiveButton);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{const wasOpen=drawer.classList.contains("drawer-open");setDrawer(false,wasOpen);show(b.dataset.view);byId("section").scrollIntoView({block:"nearest"});}));
 let dictation=null;
 const dictButton=byId("dictate"), note=byId("dictation-feedback");
