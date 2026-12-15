@@ -9,11 +9,11 @@ const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeIntege
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
 const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-const names={sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
+const names={ecosystem:["Centro de sistemas IA 360","Agentes, radares, motores, expedientes y herramientas del ecosistema SJM 360. Los estados operativos se consultan en la memoria central."],sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
 const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
-if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}
+if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}if(id==="ecosystem"){renderEcosystem(p);return;}
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
 const list=document.createElement("ul");rows.forEach(t=>{const li=document.createElement("li");li.textContent=t;list.append(li);});p.append(list);
@@ -82,7 +82,7 @@ const startSearchWatch=(result,token,restored=false)=>{
   next();
 };
 globalThis.addEventListener?.("pagehide",stopSearchWatch);
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show("archive");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":"archive");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
 const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros vigentes en esta sección. No indica aprobación.";radarTree.append(legend);
@@ -288,6 +288,36 @@ const buildRadarTree=panel=>{
     });
   }
 };
+function renderEcosystem(root){
+ const token=session;
+ const make=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el;};
+ const line=(label,value)=>make("p",label+": "+String(value));
+ const section=(name,description)=>{const el=document.createElement("section");el.append(make("h3",name),make("p",description));root.append(el);return el;};
+ const action=(parent,label,view)=>{const b=make("button",label);b.type="button";b.addEventListener("click",()=>show(view));parent.append(b);};
+ const link=(parent,label,url)=>{const p=document.createElement("p"),a=make("a",label);a.href=url;a.rel="noopener noreferrer";a.target="_blank";p.append(a);parent.append(p);};
+ const top=section("IA 360 · Entrada principal","Conserve el chat, voz y herramientas existentes. Este centro complementa la aplicación y no reemplaza sus motores.");
+ link(top,"Volver a IA 360","https://sjm-ia-360-privado.vercel.app/");
+ const agents=section("Agentes e inteligencia","Súpercerebro: coordinación de inteligencia; Kairós: ejecución; Control: seguimiento y órdenes. La integración de cada ejecutor requiere pruebas individuales.");
+ const live=make("div","Consultando estado real…");agents.append(live);
+ const refresh=make("button","Actualizar estado");refresh.type="button";agents.append(refresh);
+ const rad=section("Radar Mundial · 42 radares","Regiones, búsqueda, actividad y expedientes.");action(rad,"Mapa de los radares","catalog");action(rad,"Actividad e historial","archive");action(rad,"Archivo de fuentes","sources");action(rad,"Buenas noticias","news");action(rad,"Pendientes","important");action(rad,"Urgentes","urgent");action(rad,"Comandos","commands");
+ const tools=section("Tecnologías y herramientas","Accesos a servicios existentes. Acceso disponible no significa ejecución autónoma.");
+ link(tools,"Herramientas IA 360","https://sjm-ia-360-privado.vercel.app/herramientas.html");link(tools,"Motor y cerebro IA 360","https://sjm-ia-360-privado.vercel.app/cerebro.html");link(tools,"Centro de mando IA 360","https://sjm-ia-360-privado.vercel.app/mando.html");
+ const infra=section("Infraestructura y memoria","Supabase: datos y memoria; GitHub: código; Render: ejecución; Vercel: interfaz; Gmail: comprobantes; Airtable: respaldo con límite gratuito. Los servicios sin enlace operativo validado no se muestran como activos.");
+ const projects=section("Proyectos SJM","Human Performance 360 · Universal Translator · Performance Center · Control 360 · IA 360 · Marketing y Servicios Autónomos. Inventario de proyectos; la integración productiva de cada uno aún requiere validación.");
+ const load=async()=>{
+  if(!token||session!==token)return;refresh.disabled=true;live.replaceChildren(make("p","Consultando memoria central…"));
+  try{const r=await request("/rest/v1/rpc/sjm_ecosystem_status_v1",{},token);if(!r.ok)throw Error("unavailable");const d=await r.json();if(session!==token||!live.isConnected)return;
+  if(d?.schema!==1||d.readOnly!==true||!d.radar||!Array.isArray(d.control?.stages)||!Array.isArray(d.kairos?.queues))throw Error("invalid");
+  const radar=d.radar;
+  live.replaceChildren(make("h4","Control y Radar"),line("Expedientes centrales",radar.centralCases),line("Registros de origen",radar.sourceRecords),line("Acuses oficiales",radar.officialReceiptCases),line("Órdenes originales abiertas",radar.originalOrdersOpen),line("Expansiones habilitadas",radar.expansionEnabled),line("Consultas de expansión pendientes",radar.expansionOrdersOpen),line("Último rastreo",radar.lastProcessedFeed?stampDate(radar.lastProcessedFeed):"Sin confirmar"),line("Registros de coordinación",d.control.liveHandoffs),make("h4","Kairós · colas de ejecución"));
+  for(const q of d.kairos.queues)live.append(line(q.queue_name+" · "+q.queue_state,q.item_count));
+  live.append(make("h4","Módulos de Control"));for(const x of d.control.stages)live.append(line(x.name,x.approved?"Integración aprobada":showState(x.state)+" · pendiente validación"));
+  live.append(make("p","Súpercerebro y demás motores: conexión de memoria disponible; ejecución autónoma conjunta aún no comprobada."));
+  }catch{if(session===token&&live.isConnected)live.replaceChildren(make("p","No fue posible leer el estado privado. No se muestran cifras inventadas."));}
+  finally{refresh.disabled=false;}
+ };refresh.addEventListener("click",load);load();
+}
 function renderSourceArchive(root){
  const token=session;
  const button=(label)=>{const b=document.createElement("button");b.type="button";b.textContent=label;return b;};
@@ -354,6 +384,7 @@ const archiveButton=document.createElement("button");
 archiveButton.type="button";archiveButton.dataset.view="archive";archiveButton.textContent="Actividad e historial";
 document.querySelector("#app nav").prepend(archiveButton);
 const sourceArchiveButton=document.createElement("button");sourceArchiveButton.type="button";sourceArchiveButton.dataset.view="sources";sourceArchiveButton.textContent="Archivo de fuentes";document.querySelector("#app nav").prepend(sourceArchiveButton);
+const ecosystemButton=document.createElement("button");ecosystemButton.type="button";ecosystemButton.dataset.view="ecosystem";ecosystemButton.textContent="Centro IA 360";document.querySelector("#app nav").prepend(ecosystemButton);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{const wasOpen=drawer.classList.contains("drawer-open");setDrawer(false,wasOpen);show(b.dataset.view);byId("section").scrollIntoView({block:"nearest"});}));
 let dictation=null;
 const dictButton=byId("dictate"), note=byId("dictation-feedback");
