@@ -3,7 +3,7 @@
 import {access,open,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {applyJournal} from './task-journal.mjs';
+import {readVerifiedJournal as readJournal} from './journal-integrity.mjs';
 import {transactJournal} from './journal-store.mjs';
 import {planFromMemory} from './planning-memory.mjs';
 
@@ -15,21 +15,7 @@ const sha256=value=>createHash('sha256').update(value).digest('hex');
 const resultIdFor=(taskId,attemptId)=>'kr-'+sha256(taskId+'\0'+attemptId).slice(0,32);
 const taskFor=id=>({id,priority:100,dependsOn:[],authorized:true,costCop:0,mode:'read_only'});
 const blocked=reason=>({ok:false,reason,executed:false,dispatchAuthorized:false});
-const journalKey=id=>sha256(id);
-const journalPath=(dir,id)=>join(dir,journalKey(id)+'.json');
-const lockPath=(dir,id)=>join(dir,journalKey(id)+'.lock');
 const artifactPath=(dir,id)=>join(dir,'result-'+sha256(id).slice(0,24)+'.json');
-
-async function readJournal(dir,taskId){
-  try{await access(lockPath(dir,taskId));return {ok:false,reason:'locked_reconcile'};}catch(e){if(e.code!=='ENOENT')return {ok:false,reason:'journal_lock_unreadable'};}
-  let raw;try{raw=await readFile(journalPath(dir,taskId),'utf8');}catch(e){if(e.code==='ENOENT')return {ok:true,state:null};return {ok:false,reason:'journal_unreadable'};}
-  try{
-    const saved=JSON.parse(raw);if(saved?.taskId!==taskId||!Array.isArray(saved.events)||saved.events.length<1||saved.events.length>4)return {ok:false,reason:'journal_invalid'};
-    let state=null;for(const event of saved.events){const next=applyJournal(state,event);if(!next.ok||next.replayed)return {ok:false,reason:'journal_history_invalid'};state=next.state;}
-    if(JSON.stringify(saved)!==JSON.stringify(state))return {ok:false,reason:'journal_snapshot_mismatch'};
-    return {ok:true,state};
-  }catch{return {ok:false,reason:'journal_corrupt'};}
-}
 
 function plannerGate(taskId,inventory,verifiedCompletions=[]){
   const plan=planFromMemory([taskFor(taskId)],inventory,verifiedCompletions);
@@ -98,6 +84,8 @@ export async function reopenDiagnosticResult({dir,taskId=TASK_ID}){
   if(payload.schema!=='sjm.kairos.diagnostic-result.v1'||payload.taskId!==taskId||payload.attemptId!==state.attemptId||payload.resultId!==resultIdFor(taskId,state.attemptId)||payload.diagnostic!=='source-integrity-read-only'||payload.target!==TARGET||payload.outcome!=='passed'||typeof payload.runtimeNode!=='string'||!/^\d+\.\d+\.\d+(?:[-+].*)?$/.test(payload.runtimeNode)||state.proof!==fingerprint)return blocked('result_journal_mismatch');
   let source;try{source=await readFile(join(root,TARGET));}catch{return blocked('diagnostic_source_missing');}
   if(sha256(source)!==payload.targetSha256)return blocked('diagnostic_source_fingerprint_mismatch');
+  const fresh=await readJournal(root,taskId);
+  if(!fresh.ok||JSON.stringify(fresh.state)!==JSON.stringify(state))return blocked('journal_changed_reconcile');
   const gate=plannerGate(taskId,[{taskId,kind:'persisted',snapshot:state,locked:false}],[{taskId,attemptId:state.attemptId,proof:fingerprint}]);
   if(!gate.ok||!gate.plan.closed.includes(taskId)||gate.plan.ready.includes(taskId))return blocked('planner_recovery_mismatch');
   return {ok:true,reopened:true,executed:false,dispatchAuthorized:false,processId:process.pid,result:artifact,fingerprint,plan:gate.plan};
