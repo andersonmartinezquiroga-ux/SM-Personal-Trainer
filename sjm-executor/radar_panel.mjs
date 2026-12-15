@@ -8,7 +8,7 @@ const previewRadarMode=(input,authenticated)=>{if(authenticated!==true||typeof i
 const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeInteger(result.nuevas)||result.nuevas<0||result.nuevas>18||!Array.isArray(result.pendientes))throw new Error("unverified_search_queue");const rows=result.pendientes.filter(x=>x?.tarea==="buscar");if(rows.some(x=>!Number.isSafeInteger(x.radar)||x.radar<1||x.radar>18))throw new Error("unverified_search_radar");const ids=[...new Set(rows.map(x=>x.radar))].sort((a,b)=>a-b);if(result.nuevas>ids.length)throw new Error("conflicting_search_receipt");return `${result.nuevas} nuevas órdenes en cola · ${ids.length}/18 radares con búsqueda pendiente${ids.length?": "+ids.map(x=>String(x).padStart(2,"0")).join(", "):""}. No acredita ejecución ni postulaciones.`;};
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
-const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
+const request=(path,body,bearer,timeout=10000)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(timeout)});
 const names={cards:["Radar Mundial","6 regiones · 42 radares · historial y actividad por estado"],history:["Historial consolidado de candidaturas","Expedientes agrupados por identidad comprobable. Los registros sin vínculo confirmado se conservan para conciliación; no son nuevas candidaturas."],ecosystem:["Centro de sistemas IA 360","Agentes, radares, motores, expedientes y herramientas del ecosistema SJM 360. Los estados operativos se consultan en la memoria central."],sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Acuses oficiales y aprobaciones registradas. No equivalen a ingresos garantizados."],action:["Centro de Acción","Gestiones reales, ordenadas por prioridad y responsabilidad. El ciclo automático prepara los casos; una orden no equivale a una candidatura enviada."],important:["Centro de Acción","Gestiones por resolver." ],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Escriba o dicte una instrucción. Consulte su estado, resultado y evidencia. Las instrucciones sin ejecutor quedan registradas, no ejecutadas."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
@@ -24,11 +24,11 @@ const loadCompleteHistory=async tok=>{
  if(a?.ok!==true||!Number.isSafeInteger(a.total)||!Array.isArray(a.items)||a.items.length!==a.total||new Set(a.items.map(x=>x.id)).size!==a.total||a.items.some(x=>typeof x.entity!=="string"||typeof x.title!=="string"||typeof x.status!=="string"||!(x.region===null||Number.isInteger(x.region)&&x.region>=1&&x.region<=6)||!(x.slot===null||Number.isInteger(x.slot)&&x.slot>=1&&x.slot<=7)))throw Error("incomplete_history");
  return a;
 };
-const data=async(tok)=>{const r=await request("/rest/v1/rpc/sjm_radar_command_report_v3",{},tok);if(!r.ok)throw new Error("protected_report_unavailable");const p=await r.json();if(p?.ok!==true||p.readOnly!==true||p.sent!==0||!Array.isArray(p.radars)||p.radars.length!==18||!Array.isArray(p.projects)||p.projects.length!==5)throw new Error("invalid_report");
+const data=async(tok,includeHistory=true)=>{const r=await request("/rest/v1/rpc/sjm_radar_command_report_v3",{},tok,45000);if(!r.ok)throw new Error("protected_report_unavailable");const p=await r.json();if(p?.ok!==true||p.readOnly!==true||p.sent!==0||!Array.isArray(p.radars)||p.radars.length!==18||!Array.isArray(p.projects)||p.projects.length!==5)throw new Error("invalid_report");
 const stamp=v=>v===null||typeof v==="string"&&Number.isFinite(Date.parse(v));
 if(!p.radars.every((x,i)=>x.radar_id===i+1&&typeof x.activity_source_present==="boolean"&&stamp(x.last_source_evidence_at)&&(i<6?Number.isSafeInteger(x.regional_records)&&x.regional_records>=0:x.regional_records===null)))throw new Error("invalid_rows");
 if(!p.projects.every((x,i)=>x.name===["Supercerebro","Iglesia","IA 360","Marketing","Traductor"][i]&&(["verificado","reportado","bloqueado"].includes(x.status)? typeof x.summary==="string"&&x.summary.length>=10&&x.summary.length<=500&&stamp(x.sourceAt):x.status==="not_connected")))throw new Error("invalid_projects");if(!p.panels||!["urgent","important"].every(k=>Array.isArray(p.panels[k])&&p.panels[k].length<=12&&p.panels[k].every(x=>typeof x.entity==="string"&&typeof x.title==="string"&&Object.hasOwn(labels,x.status)&&stamp(x.due_at))))throw new Error("invalid_panels");
-try{p.cardHistory=await loadCompleteHistory(tok);}catch{p.cardHistory=latestReport?.cardHistory??null;p.historyStale=!!p.cardHistory;}
+if(includeHistory){try{p.cardHistory=await loadCompleteHistory(tok);}catch{p.cardHistory=latestReport?.cardHistory??null;p.historyStale=!!p.cardHistory;}}else{p.cardHistory=null;p.historyStale=false;}
 return p;};
 let searchWatch=null;
 const stopSearchWatch=()=>{
@@ -90,7 +90,23 @@ const startSearchWatch=(result,token,restored=false)=>{
   next();
 };
 globalThis.addEventListener?.("pagehide",stopSearchWatch);
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":"history");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+byId("login-form").addEventListener("submit",async e=>{
+ e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;
+ const b=e.currentTarget.querySelector("button"),field=byId("password"),status=byId("login-status");b.disabled=true;status.textContent="Verificando acceso…";let phase="auth";
+ try{
+  const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";
+  if(!r.ok)throw new Error(r.status===400||r.status===401?"login_failed":"auth_unavailable");
+  const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");
+  phase="report";status.textContent="Cuenta autenticada. Cargando informe privado…";
+  const report=await data(s.access_token,false);
+  phase="render";stopSearchWatch();session=s.access_token;latestReport=report;
+  buildRadarTree(report);show(location.hash==="#ecosistema"?"ecosystem":"history");
+  byId("login").hidden=true;byId("app").hidden=false;
+ }catch(err){
+  field.value="";session=null;latestReport=null;byId("app").hidden=true;byId("login").hidden=false;
+  status.textContent=phase==="report"?"Cuenta autenticada. No respondió o no se pudo validar el informe privado. No cambie su contraseña. Reintente el acceso.":phase==="render"?"Cuenta autenticada, pero falló la presentación del panel. Reintente el acceso.":err.message==="login_failed"?"No se pudo iniciar sesión. Verifique su cuenta y contraseña.":"No respondió el servicio de autenticación. Reintente el acceso.";
+ }finally{b.disabled=false;}
+});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
 const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Número: todos los registros históricos de esta sección, activos y archivados. No indica aprobación.";radarTree.append(legend);
