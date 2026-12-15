@@ -18,16 +18,17 @@ const rows=latestReport.panels[id]??[];
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
 const list=reportNode("div",undefined,"sjm-news-list");rows.forEach(x=>{const card=reportNode("article",undefined,"sjm-news-card");card.append(reportNode("span",labels[x.status]||showState(x.status),"sjm-state received"),reportNode("h4",x.entity),makeOffer(x),reportNode("p",x.title,"sjm-opportunity"));if(x.due_at)card.append(reportNode("p","Fecha de cierre registrada: "+stampDate(x.due_at),"sjm-card-meta"));list.append(card);});p.append(list);
 };
+const loadCompleteHistory=async tok=>{
+ const r=await fetch(base+"/rest/v1/rpc/sjm_radar_cards_v1",{method:"POST",headers:{apikey:key,"Content-Type":"application/json",Authorization:"Bearer "+tok},body:"{}",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(45000)});
+ if(!r.ok)throw Error("history_unavailable");const a=await r.json();
+ if(a?.ok!==true||!Number.isSafeInteger(a.total)||!Array.isArray(a.items)||a.items.length!==a.total||new Set(a.items.map(x=>x.id)).size!==a.total||a.items.some(x=>typeof x.entity!=="string"||typeof x.title!=="string"||typeof x.status!=="string"||!(x.region===null||Number.isInteger(x.region)&&x.region>=1&&x.region<=6)||!(x.slot===null||Number.isInteger(x.slot)&&x.slot>=1&&x.slot<=7)))throw Error("incomplete_history");
+ return a;
+};
 const data=async(tok)=>{const r=await request("/rest/v1/rpc/sjm_radar_command_report_v3",{},tok);if(!r.ok)throw new Error("protected_report_unavailable");const p=await r.json();if(p?.ok!==true||p.readOnly!==true||p.sent!==0||!Array.isArray(p.radars)||p.radars.length!==18||!Array.isArray(p.projects)||p.projects.length!==5)throw new Error("invalid_report");
 const stamp=v=>v===null||typeof v==="string"&&Number.isFinite(Date.parse(v));
 if(!p.radars.every((x,i)=>x.radar_id===i+1&&typeof x.activity_source_present==="boolean"&&stamp(x.last_source_evidence_at)&&(i<6?Number.isSafeInteger(x.regional_records)&&x.regional_records>=0:x.regional_records===null)))throw new Error("invalid_rows");
 if(!p.projects.every((x,i)=>x.name===["Supercerebro","Iglesia","IA 360","Marketing","Traductor"][i]&&(["verificado","reportado","bloqueado"].includes(x.status)? typeof x.summary==="string"&&x.summary.length>=10&&x.summary.length<=500&&stamp(x.sourceAt):x.status==="not_connected")))throw new Error("invalid_projects");if(!p.panels||!["urgent","important"].every(k=>Array.isArray(p.panels[k])&&p.panels[k].length<=12&&p.panels[k].every(x=>typeof x.entity==="string"&&typeof x.title==="string"&&Object.hasOwn(labels,x.status)&&stamp(x.due_at))))throw new Error("invalid_panels");
-try{const cr=await request("/rest/v1/rpc/sjm_radar_cards_v1",{},tok);if(!cr.ok)throw Error("cards_unavailable");const a=await cr.json();if(a?.ok!==true||!Number.isSafeInteger(a.total)||!Array.isArray(a.items)||a.items.length!==a.total||new Set(a.items.map(x=>x.id)).size!==a.total||a.items.some(x=>typeof x.entity!=="string"||typeof x.title!=="string"||typeof x.status!=="string"||!(x.region===null||Number.isInteger(x.region)&&x.region>=1&&x.region<=6)||!(x.slot===null||Number.isInteger(x.slot)&&x.slot>=1&&x.slot<=7)))throw Error("invalid_cards");
-const legacy=new Map();for(const x of (p.history?.items??[])){const k=norm(x.entity)+"\u241f"+norm(x.title);if(!legacy.has(k))legacy.set(k,[]);legacy.get(k).push(x);}
-const counts=new Map();for(const x of a.items){const k=norm(x.entity)+"\u241f"+norm(x.title);counts.set(k,(counts.get(k)||0)+1);}
-for(const x of a.items){const k=norm(x.entity)+"\u241f"+norm(x.title),l=legacy.get(k);if(counts.get(k)===1&&l?.length===1){const old=l[0];if(x.region===null&&old.region>=1&&old.region<=6)x.region=old.region;if(x.region===old.region&&x.slot===null&&old.slot>=1&&old.slot<=7)x.slot=old.slot;if(!x.place)x.place=old.place;if(!x.offer)x.offer=old.offer;}}
-p.cardHistory=a;
-}catch{p.cardHistory=null;}
+try{p.cardHistory=await loadCompleteHistory(tok);}catch{p.cardHistory=latestReport?.cardHistory??null;p.historyStale=!!p.cardHistory;}
 return p;};
 let searchWatch=null;
 const stopSearchWatch=()=>{
@@ -89,10 +90,10 @@ const startSearchWatch=(result,token,restored=false)=>{
   next();
 };
 globalThis.addEventListener?.("pagehide",stopSearchWatch);
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":location.hash==="#historial"?"history":"cards");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":"history");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
-const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros en esta sección. No indica aprobación.";radarTree.append(legend);
+const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Número: todos los registros históricos de esta sección, activos y archivados. No indica aprobación.";radarTree.append(legend);
 document.querySelector("#app nav").prepend(radarTree);
 const regionKeys=["LAT","NAM","EUR","MENA","APAC","AFR"];
 const showState=s=>({application_sent:"Postulación registrada",query_sent:"Consulta enviada",awaiting_response:"En espera de respuesta",eligibility_review:"Revisando requisitos",rejected:"Descartado",rejected_or_ineligible:"Descartado o no elegible",paused:"Pausado",response:"Respuesta registrada",closed:"Cerrado",draft:"Borrador",identified:"Identificado"})[s]??s??"Sin estado";
@@ -100,25 +101,19 @@ const regionLabel=["","Latinoamérica y Caribe","EE. UU. y Canadá","Europa y Eu
 const proofRank=r=>r.verification==="acuse_referenciado_en_base"?3:r.verification==="referencia_de_comprobante"?2:r.next_step?1:0;
 const liveRows=(region,slot=null)=>{
  const all=latestReport?.cardHistory?.items;
- if(Array.isArray(all))return all.filter(r=>r.archived!==true&&r.history_status!=="historico_archivado"&&(region===null||region===0?r.region===null||region===null:r.region===region)&&(slot===null||slot===0?r.slot===null||slot===null:r.slot===slot));
- // Do not present the old restricted report as the complete historical inventory.
- const grouped=new Map();
- for(const r of (latestReport?.history?.items??[])){
-  if(!r||r.archived===true||(region!==null&&r.region!==region)||(slot!==null&&r.slot!==slot))continue;
-  const key=norm(r.entity)+"\u241f"+norm(r.title);
-  const item=grouped.get(key);if(!item||proofRank(r)>proofRank(item))grouped.set(key,r);
- }
- return [...grouped.values()];
+ if(!Array.isArray(all))return [];
+ return all.filter(r=>(region===null||region===0?r.region===null||region===null:r.region===region)&&(slot===null||slot===0?r.slot===null||slot===null:r.slot===slot));
 };
 const addActivity=(target,count,cls)=>{
  if(!count)return;
- const mark=document.createElement("span");mark.className=cls;mark.textContent=String(count);mark.title=count+" registros vigentes";mark.setAttribute("aria-label",mark.title);target.append(mark);
+ const mark=document.createElement("span");mark.className=cls;mark.textContent=String(count);mark.title=count+" registros históricos";mark.setAttribute("aria-label",mark.title);target.append(mark);
 };
 const sentStatus=s=>/^(application_sent|postulacion enviada con acuse|postulacion enviada|enviada)$/.test(norm(s));
 const hasSendEvidence=r=>["acuse_referenciado_en_base","referencia_de_comprobante"].includes(r.verification);
 const stateOf=r=>{
  const s=norm(r.status), sent=sentStatus(r.status), replied=/^(response|respuesta recibida)$/.test(s);
  const now=Date.now(), due=r.due?Date.parse(r.due):NaN;
+ if(r.archived===true||r.history_status==="historico_archivado")return ["gray","Histórico · archivado","Conservar expediente y evidencia; no reactivar sin comprobar vigencia."];
  if(r.receipt===true)return ["green","Enviada · con referencia","Consultar el comprobante y hacer seguimiento, sin duplicar."];
  if(r.history_status==="envio_declarado_por_verificar")return ["yellow","Envío reportado · verificar acuse","Verificar el comprobante antes de marcarla como enviada."];
  if(sent&&hasSendEvidence(r))return ["green","Enviada · con referencia","Esperar respuesta, sin volver a postular."];
@@ -133,8 +128,8 @@ const stateOf=r=>{
 const renderHistory=(root,regionId,slot=null)=>{
  const box=document.createElement("section"), summary=document.createElement("p");
  summary.className="category-filter-message";summary.setAttribute("role","status");root.append(box);
- const archive=latestReport?.cardHistory??latestReport?.history;
- if(!archive||!Array.isArray(archive.items)){summary.textContent="No se pudo cargar esta categoría.";box.append(summary);return;}
+ const archive=latestReport?.cardHistory;
+ if(!archive||!Array.isArray(archive.items)){summary.textContent="Inventario completo no disponible. No se muestran cifras parciales como si fueran el total.";const retry=document.createElement("button");retry.type="button";retry.textContent="Recuperar historial completo";box.append(summary,retry);retry.addEventListener("click",async()=>{const tok=session;retry.disabled=true;try{const a=await loadCompleteHistory(tok);if(session!==tok||!box.isConnected)return;latestReport.cardHistory=a;latestReport.historyStale=false;buildRadarTree(latestReport);box.remove();renderHistory(root,regionId,slot);}catch{summary.textContent="La consulta completa no respondió. Los expedientes siguen en la base; vuelva a intentar.";}finally{retry.disabled=false;}});return;}
  const rows=liveRows(regionId,slot);
  
  const strip=document.createElement("ul"), bar=document.createElement("div"), pager=document.createElement("div");
@@ -142,9 +137,9 @@ const renderHistory=(root,regionId,slot=null)=>{
  bar.className="opportunity-filters";bar.setAttribute("aria-label","Filtrar por estado");pager.className="opportunity-nav";
  const back=document.createElement("button"), forward=document.createElement("button"), counter=document.createElement("p");
  back.type="button";forward.type="button";back.textContent="Anterior";forward.textContent="Siguiente";counter.setAttribute("aria-live","polite");pager.append(back,counter,forward);
- const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","blue","red","yellow"].indexOf(a[1][0])-["green","blue","red","yellow"].indexOf(b[1][0])||(Date.parse(b[0].updated)||0)-(Date.parse(a[0].updated)||0));
+ const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","blue","red","yellow","gray"].indexOf(a[1][0])-["green","blue","red","yellow","gray"].indexOf(b[1][0])||(Date.parse(b[0].updated)||0)-(Date.parse(a[0].updated)||0));
  let visible=[],active=0,filter="all",page=0,filtered=[];const size=40;
- const labels=[["all","Todas"],["green","Enviadas"],["blue","Esperando respuesta"],["yellow","Por hacer"],["red","Urgente"]];
+ const labels=[["all","Todas"],["green","Enviadas"],["blue","Esperando respuesta"],["yellow","Por hacer"],["red","Urgente"],["gray","Archivadas"]];
  const line=(label,value)=>{const p=document.createElement("p"), b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(value));return p;};
  const update=()=>{counter.textContent=visible.length?(page*size+active+1)+" de "+filtered.length:"0 fichas";back.disabled=page===0&&active===0;forward.disabled=page*size+active>=filtered.length-1;};
  const go=(n)=>{if(n<0&&page>0){page--;draw(false);go(visible.length-1);return;}if(n>=visible.length&&(page+1)*size<filtered.length){page++;draw(false);return;}const i=Math.max(0,Math.min(n,visible.length-1)),child=strip.children[i];if(!child)return;active=i;
@@ -155,7 +150,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(active+(e.key==="ArrowRight"?1:-1));}});
  const draw=(reset=true)=>{if(reset)page=0;filtered=ranked.filter(([,s])=>filter==="all"||s[0]===filter);visible=filtered.slice(page*size,(page+1)*size);active=0;strip.replaceChildren();strip.scrollLeft=0;
   bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
-  summary.textContent=!latestReport?.cardHistory?"Lectura histórica incompleta: mostrando solo selección anterior.":visible.length?"":(rows.length?"No hay fichas de este estado.":"Aún no hay registros vinculados a esta categoría.");summary.hidden=!!latestReport?.cardHistory&&visible.length>0;
+  summary.textContent=(latestReport.historyStale?"Última lectura completa disponible · ":"")+rows.length+" registros históricos en esta sección · "+filtered.length+" con el filtro actual · "+rows.filter(r=>r.archived===true).length+" archivados. "+(visible.length?"":"No hay fichas de este estado.");summary.hidden=false;
   for(const [r,[tone,label,fallback]] of visible){
     const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
     stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
@@ -168,7 +163,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  const totals=document.createElement("section"), totalsTitle=document.createElement("h3");totals.className="category-totals";totalsTitle.textContent="Totales de esta categoría";totals.append(totalsTitle);
  const counted=key=>ranked.filter(([,s])=>s[0]===key).length;
  const applications=rows.filter(r=>sentStatus(r.status)).length;
- for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["Esperando respuesta",counted("blue")],["Por hacer",counted("yellow")],["Urgente",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
+ for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["Esperando respuesta",counted("blue")],["Por hacer",counted("yellow")],["Urgente",counted("red")],["Archivadas",counted("gray")],["Total histórico",rows.length]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
  box.append(bar,summary,strip,pager,totals);draw();
 };
 // Only show pilot controls after the owner-only RPC verifies availability.
@@ -413,35 +408,23 @@ function renderEcosystem(root){
  };refresh.addEventListener("click",load);load();
 }
 function renderConsolidatedHistory(root){
- const token=session;
- const el=(tag,v)=>{const n=document.createElement(tag);n.textContent=v;return n;};
- const button=v=>{const n=el("button",v);n.type="button";return n;};
- const search=document.createElement("input");search.type="search";search.placeholder="Buscar entidad o candidatura";search.setAttribute("aria-label","Buscar historial consolidado");
- const status=document.createElement("select");status.setAttribute("aria-label","Estado histórico");
- const region=document.createElement("select");region.setAttribute("aria-label","Radar");
- const option=(select,value,label)=>{const n=el("option",label);n.value=value;select.append(n);};
- const labels={acuse_oficial_referenciado:"Acuse oficial referenciado",envio_declarado_por_verificar:"Envío declarado · verificar acuse",aprobado_registrado:"Aprobado registrado",historico_archivado:"Archivado o descartado",consulta_enviada:"Consulta enviada",respuesta_o_seguimiento:"Respuesta o seguimiento",pendiente_o_investigacion:"Pendiente o investigación"};
- option(status,"","Todos los estados");option(region,"0","Todos los radares");
- for(let i=1;i<=18;i++)option(region,String(i),i<=6?regionLabel[i]:"Radar "+i);
- const go=button("Buscar"),prev=button("Anterior"),next=button("Siguiente"),info=el("p","Consultando historial…"),totals=el("p",""),list=el("ul","");
- info.setAttribute("role","status");root.append(search,status,region,go,totals,info,list,prev,next);
- let busy=false,off=0,query="",filter="",radar=0;
- const load=async()=>{
-  if(busy||!token||session!==token)return;busy=true;go.disabled=prev.disabled=next.disabled=true;
-  info.textContent="Consultando historial privado…";list.replaceChildren();
-  try{const r=await request("/rest/v1/rpc/sjm_radar_history_consolidated_v1",{p_search:query,p_status:filter,p_radar:radar,p_offset:off},token);if(!r.ok)throw Error("unavailable");const a=await r.json();
-   if(session!==token||!info.isConnected)return;
-   if(a?.ok!==true||a.offset!==off||a.pageSize!==30||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(a.matched)||!Array.isArray(a.items)||!Array.isArray(a.statuses))throw Error("invalid");
-   status.replaceChildren();option(status,"","Todos los estados");for(const v of a.statuses)option(status,v.status,(labels[v.status]||v.status)+" ("+v.count+")");status.value=filter;
-   totals.textContent=a.references+" referencias conservadas · "+a.total+" grupos históricos · "+a.unlinked+" grupos sin vínculo de expediente confirmado. No equivale a candidaturas únicas certificadas.";
-   info.textContent=a.matched+" coincidencias · "+(a.items.length?(off+1)+"–"+(off+a.items.length):"Sin resultados");
-   for(const x of a.items){const li=el("li","");li.append(el("strong",x.entity+" · "+x.title),makeOffer(x),el("p",labels[x.category]||x.category),el("p","Estado registrado: "+showState(x.status)),el("p","Radar: "+(regionLabel[x.region]||x.region||"Sin clasificar")),el("p","Referencias: "+x.references+" · "+(Array.isArray(x.sources)?x.sources.join(", "):"")),el("p",x.linked?"Identidad vinculada":"Identidad pendiente de conciliación"),el("p","Última modificación: "+(x.updated?stampDate(x.updated):"Sin fecha")));list.append(li);}
-   prev.disabled=off===0;next.disabled=off+a.items.length>=a.matched;
-  }catch{if(session===token&&info.isConnected)info.textContent="No se pudo verificar el historial. Pulse Buscar para reintentar.";}
-  finally{busy=false;go.disabled=false;}
+ const token=session, el=(tag,v)=>{const n=document.createElement(tag);n.textContent=v;return n;}, button=v=>{const n=el("button",v);n.type="button";return n;};
+ const search=document.createElement("input");search.type="search";search.placeholder="Buscar entidad, oportunidad o estado";search.setAttribute("aria-label","Buscar historial");
+ const status=document.createElement("select"),region=document.createElement("select"), pageSelect=document.createElement("select");
+ status.setAttribute("aria-label","Estado histórico");region.setAttribute("aria-label","Región");pageSelect.setAttribute("aria-label","Ir a página");
+ const option=(s,v,t)=>{const n=el("option",t);n.value=v;s.append(n);};
+ const names={acuse_oficial_referenciado:"Acuse oficial referenciado",envio_declarado_por_verificar:"Envío declarado · verificar acuse",aprobado_registrado:"Aprobado registrado",historico_archivado:"Archivado o descartado",consulta_enviada:"Consulta enviada",respuesta_o_seguimiento:"Respuesta o seguimiento",pendiente_o_investigacion:"Pendiente o investigación"};
+ const refresh=button("Actualizar inventario"),prev=button("Anterior"),next=button("Siguiente"),info=el("p",""),totals=el("p",""),list=el("ul","");
+ info.setAttribute("role","status");root.append(totals,search,status,region,refresh,info,pageSelect,prev,next,list);
+ let snapshot=latestReport?.cardHistory??null,page=0,busy=false;const size=50;
+ const prepare=()=>{const oldStatus=status.value,oldRegion=region.value;status.replaceChildren();region.replaceChildren();option(status,"","Todos los estados");option(region,"all","Todas las regiones");const rows=snapshot?.items??[];for(const [key,label] of Object.entries(names))option(status,key,label+" ("+rows.filter(x=>x.history_status===key).length+")");for(let i=1;i<=6;i++)option(region,String(i),regionLabel[i]+" ("+rows.filter(x=>x.region===i).length+")");option(region,"unknown","Región por determinar ("+rows.filter(x=>x.region===null).length+")");status.value=oldStatus;region.value=oldRegion||"all";if(!region.value)region.value="all";};
+ const draw=()=>{if(!snapshot){totals.textContent="Inventario completo no disponible; pulse Actualizar inventario.";prev.disabled=next.disabled=true;return;}const rows=snapshot.items;const q=norm(search.value),st=status.value,rg=region.value;const filtered=rows.filter(x=>(!st||x.history_status===st)&&(rg==="all"||rg==="unknown"&&x.region===null||String(x.region)===rg)&&(!q||norm([x.entity,x.title,x.status,x.offer??"",x.history_status].join(" ")).includes(q)));
+ const count=Math.ceil(filtered.length/size);page=Math.max(0,Math.min(page,count-1));const current=filtered.slice(page*size,(page+1)*size);totals.textContent=(latestReport.historyStale?"Última lectura completa disponible · ":"")+snapshot.total+" registros históricos · "+rows.reduce((a,x)=>a+(Number(x.references)||0),0)+" referencias conservadas · "+rows.filter(x=>x.archived===true).length+" archivados. No equivale a candidaturas únicas certificadas.";info.textContent=filtered.length+" coincidencias · "+(current.length?(page*size+1)+"–"+(page*size+current.length):"Sin resultados")+" · Página "+(count?page+1:0)+"/"+count;
+ pageSelect.replaceChildren();for(let p=0;p<count;p++)option(pageSelect,String(p),"Página "+(p+1));pageSelect.value=String(page);pageSelect.disabled=count===0;prev.disabled=page===0;next.disabled=page+1>=count;list.replaceChildren();
+ for(const x of current){const li=el("li","");li.append(el("strong",x.entity+" · "+x.title),makeOffer(x),el("p",names[x.history_status]||x.history_status),el("p","Estado registrado: "+showState(x.status)),el("p","Región: "+(regionLabel[x.region]||"Por determinar")),el("p","Referencias: "+x.references+" · "+(x.linked?"Identidad vinculada":"Identidad pendiente de conciliación")),el("p","Último cambio: "+(x.updated?stampDate(x.updated):"Sin fecha")));list.append(li);}
  };
- const reset=()=>{if(busy)return;query=search.value.trim();filter=status.value;radar=Number(region.value);off=0;load();};
- go.addEventListener("click",reset);status.addEventListener("change",reset);region.addEventListener("change",reset);search.addEventListener("keydown",e=>{if(e.key==="Enter")reset();});prev.addEventListener("click",()=>{if(!busy){off=Math.max(0,off-30);load();}});next.addEventListener("click",()=>{if(!busy){off+=30;load();}});load();
+ const load=async()=>{if(busy||!token||session!==token)return;busy=true;refresh.disabled=true;info.textContent="Consultando inventario completo…";try{const a=await loadCompleteHistory(token);if(session!==token||!info.isConnected)return;snapshot=a;latestReport.cardHistory=a;latestReport.historyStale=false;buildRadarTree(latestReport);prepare();draw();}catch{if(session===token&&info.isConnected){latestReport.historyStale=!!snapshot;info.textContent=snapshot?"Actualización fallida. Se conserva la última lectura completa de esta sesión.":"No se pudo cargar el inventario completo; reintente.";}}finally{busy=false;refresh.disabled=false;}};
+ const reset=()=>{page=0;draw();};search.addEventListener("input",reset);status.addEventListener("change",reset);region.addEventListener("change",reset);pageSelect.addEventListener("change",()=>{page=Number(pageSelect.value);draw();});prev.addEventListener("click",()=>{page--;draw();});next.addEventListener("click",()=>{page++;draw();});refresh.addEventListener("click",load);prepare();draw();if(!snapshot)load();
 }
 function renderSourceArchive(root){
  const token=session;
