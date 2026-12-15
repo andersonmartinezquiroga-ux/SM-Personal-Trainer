@@ -3,7 +3,7 @@
 import {access,open,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-import {applyJournal} from './task-journal.mjs';
+import {readVerifiedJournal} from './journal-integrity.mjs';
 import {transactJournal} from './journal-store.mjs';
 import {planFromMemory} from './planning-memory.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -20,11 +20,10 @@ export async function reconcileDiagnosticResult({dir,taskId,offlineConfirmed}={}
  let state,receipt;
  try{
   if(await exists(lock))return blocked('locked_reconcile');
-  const snapshot=JSON.parse(await readFile(join(root,key+'.json'),'utf8'));
-  if(snapshot?.taskId!==taskId||!Array.isArray(snapshot.events)||snapshot.events.length<2||snapshot.events.length>4)return blocked('invalid_journal');
-  state=null;
-  for(const event of snapshot.events){const r=applyJournal(state,event);if(!r.ok||r.replayed)return blocked('invalid_history');state=r.state;}
-  if(JSON.stringify(snapshot)!==JSON.stringify(state))return blocked('invalid_journal');
+  const verified=await readVerifiedJournal(root,taskId);
+  if(!verified.ok)return blocked(verified.reason);
+  state=verified.state;
+  if(!state)return blocked('invalid_journal');
   if(!['reserved','uncertain','completed'].includes(state.status)||!token(state.attemptId))return blocked('not_reconcilable');
   receipt=JSON.parse(await syncRead(receiptPath));
   if(!receipt||typeof receipt!=='object'||Array.isArray(receipt))return blocked('invalid_receipt');
@@ -46,6 +45,8 @@ export async function reconcileDiagnosticResult({dir,taskId,offlineConfirmed}={}
   if(!result.ok||result.state?.status!=='completed'||result.state.proof!==receipt.fingerprint)return blocked('completion_uncertain_reconcile');
   state=result.state;
  }
+ const fresh=await readVerifiedJournal(root,taskId);
+ if(!fresh.ok||JSON.stringify(fresh.state)!==JSON.stringify(state))return blocked('journal_changed_reconcile');
  const task={id:taskId,priority:100,dependsOn:[],authorized:true,costCop:0,mode:'read_only'};
  const plan=planFromMemory([task],[{taskId,kind:'persisted',snapshot:state,locked:false}],[{taskId,attemptId:state.attemptId,proof:receipt.fingerprint}]);
  if(plan.status!=='planned'||!plan.closed.includes(taskId)||plan.ready.includes(taskId))return blocked('planner_recovery_mismatch');
