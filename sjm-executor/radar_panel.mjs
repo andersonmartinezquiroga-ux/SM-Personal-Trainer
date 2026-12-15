@@ -92,7 +92,7 @@ globalThis.addEventListener?.("pagehide",stopSearchWatch);
 byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":location.hash==="#historial"?"history":"cards");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
-const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Número: fichas históricas en cada sección. Los colores de las tarjetas indican el estado registrado.";radarTree.append(legend);
+const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros en esta sección. No indica aprobación.";radarTree.append(legend);
 document.querySelector("#app nav").prepend(radarTree);
 const regionKeys=["LAT","NAM","EUR","MENA","APAC","AFR"];
 const showState=s=>({application_sent:"Postulación registrada",query_sent:"Consulta enviada",awaiting_response:"En espera de respuesta",eligibility_review:"Revisando requisitos",rejected:"Descartado",rejected_or_ineligible:"Descartado o no elegible",paused:"Pausado",response:"Respuesta registrada",closed:"Cerrado",draft:"Borrador",identified:"Identificado"})[s]??s??"Sin estado";
@@ -100,7 +100,7 @@ const regionLabel=["","Latinoamérica y Caribe","EE. UU. y Canadá","Europa y Eu
 const proofRank=r=>r.verification==="acuse_referenciado_en_base"?3:r.verification==="referencia_de_comprobante"?2:r.next_step?1:0;
 const liveRows=(region,slot=null)=>{
  const all=latestReport?.cardHistory?.items;
- if(Array.isArray(all))return all.filter(r=>(region===null||region===0?r.region===null||region===null:r.region===region)&&(slot===null||slot===0?r.slot===null||slot===null:r.slot===slot));
+ if(Array.isArray(all))return all.filter(r=>r.archived!==true&&r.history_status!=="historico_archivado"&&(region===null||region===0?r.region===null||region===null:r.region===region)&&(slot===null||slot===0?r.slot===null||slot===null:r.slot===slot));
  // Do not present the old restricted report as the complete historical inventory.
  const grouped=new Map();
  for(const r of (latestReport?.history?.items??[])){
@@ -119,9 +119,7 @@ const hasSendEvidence=r=>["acuse_referenciado_en_base","referencia_de_comprobant
 const stateOf=r=>{
  const s=norm(r.status), sent=sentStatus(r.status), replied=/^(response|respuesta recibida)$/.test(s);
  const now=Date.now(), due=r.due?Date.parse(r.due):NaN;
- if(r.archived===true||r.history_status==="historico_archivado")return ["gray","Archivada o descartada","Conservar el historial; no volver a enviar."];
- if(s==="approved"||r.history_status==="aprobado_registrado")return ["approved","Aprobación registrada","Revisar el alcance de la aprobación; no equivale a ingreso."];
- if(r.receipt===true)return ["green","Enviada · con acuse referenciado","Consultar el comprobante y hacer seguimiento, sin duplicar."];
+ if(r.receipt===true)return ["green","Enviada · con referencia","Consultar el comprobante y hacer seguimiento, sin duplicar."];
  if(r.history_status==="envio_declarado_por_verificar")return ["yellow","Envío reportado · verificar acuse","Verificar el comprobante antes de marcarla como enviada."];
  if(sent&&hasSendEvidence(r))return ["green","Enviada · con referencia","Esperar respuesta, sin volver a postular."];
  if(s==="needs_owner_approval"||s==="requiere autorizacion")return ["red","Requiere autorización","Revisar el paso que requiere autorización."];
@@ -144,9 +142,9 @@ const renderHistory=(root,regionId,slot=null)=>{
  bar.className="opportunity-filters";bar.setAttribute("aria-label","Filtrar por estado");pager.className="opportunity-nav";
  const back=document.createElement("button"), forward=document.createElement("button"), counter=document.createElement("p");
  back.type="button";forward.type="button";back.textContent="Anterior";forward.textContent="Siguiente";counter.setAttribute("aria-live","polite");pager.append(back,counter,forward);
- const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","approved","blue","red","yellow","gray"].indexOf(a[1][0])-["green","approved","blue","red","yellow","gray"].indexOf(b[1][0])||(Date.parse(b[0].updated)||0)-(Date.parse(a[0].updated)||0));
+ const ranked=rows.map(r=>[r,stateOf(r)]).sort((a,b)=>["green","blue","red","yellow"].indexOf(a[1][0])-["green","blue","red","yellow"].indexOf(b[1][0])||(Date.parse(b[0].updated)||0)-(Date.parse(a[0].updated)||0));
  let visible=[],active=0,filter="all",page=0,filtered=[];const size=40;
- const labels=[["all","Todas"],["green","Enviadas con acuse"],["blue","Esperando respuesta"],["yellow","Por hacer"],["red","Urgente"],["approved","Aprobadas"],["gray","Archivadas"]];
+ const labels=[["all","Todas"],["green","Enviadas"],["blue","Esperando respuesta"],["yellow","Por hacer"],["red","Urgente"]];
  const line=(label,value)=>{const p=document.createElement("p"), b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(value));return p;};
  const update=()=>{counter.textContent=visible.length?(page*size+active+1)+" de "+filtered.length:"0 fichas";back.disabled=page===0&&active===0;forward.disabled=page*size+active>=filtered.length-1;};
  const go=(n)=>{if(n<0&&page>0){page--;draw(false);go(visible.length-1);return;}if(n>=visible.length&&(page+1)*size<filtered.length){page++;draw(false);return;}const i=Math.max(0,Math.min(n,visible.length-1)),child=strip.children[i];if(!child)return;active=i;
@@ -160,7 +158,7 @@ const renderHistory=(root,regionId,slot=null)=>{
   summary.textContent=!latestReport?.cardHistory?"Lectura histórica incompleta: mostrando solo selección anterior.":visible.length?"":(rows.length?"No hay fichas de este estado.":"Aún no hay registros vinculados a esta categoría.");summary.hidden=!!latestReport?.cardHistory&&visible.length>0;
   for(const [r,[tone,label,fallback]] of visible){
     const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
-    stage.className="opportunity-stage "+(tone==="approved"?"green":tone);if(tone==="gray")stage.style.color="#aaa";stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
+    stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
     card.append(stage,company,opp,line("Ofrece",r.offer||"Monto o beneficio no confirmado"),line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",norm(r.status)==="postulacion enviada con acuse"&&r.verification==="sin_validacion_de_resultado"?"Postulación reportada; acuse no verificado":showState(r.status)),line("Qué toca",r.next_step||fallback));
     if(r.due)card.append(line("Fecha registrada",stampDate(r.due)));if(r.updated)card.append(line("Actualizado",stampDate(r.updated)));if(r.references)card.append(line("Historial",String(r.references)+" referencias conservadas"+(r.linked?"":" · identidad por conciliar")));if(r.receipt===true)card.append(line("Acuse","Referencia oficial registrada"));
     strip.append(card);
@@ -170,7 +168,7 @@ const renderHistory=(root,regionId,slot=null)=>{
  const totals=document.createElement("section"), totalsTitle=document.createElement("h3");totals.className="category-totals";totalsTitle.textContent="Totales de esta categoría";totals.append(totalsTitle);
  const counted=key=>ranked.filter(([,s])=>s[0]===key).length;
  const applications=rows.filter(r=>sentStatus(r.status)).length;
- for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["Esperando respuesta",counted("blue")],["Por hacer",counted("yellow")],["Urgente",counted("red")],["Aprobadas",counted("approved")],["Archivadas",counted("gray")],["Total de fichas",rows.length]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
+ for(const [label,n] of [["Postulaciones registradas",applications],["Enviadas con referencia",counted("green")],["Esperando respuesta",counted("blue")],["Por hacer",counted("yellow")],["Urgente",counted("red")]]){const line=document.createElement("span"),b=document.createElement("b");b.textContent=String(n);line.append(b,document.createTextNode(" "+label));totals.append(line);}
  box.append(bar,summary,strip,pager,totals);draw();
 };
 // Only show pilot controls after the owner-only RPC verifies availability.
