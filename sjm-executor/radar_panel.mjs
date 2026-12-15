@@ -9,11 +9,11 @@ const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeIntege
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
 const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-const names={ecosystem:["Centro de sistemas IA 360","Agentes, radares, motores, expedientes y herramientas del ecosistema SJM 360. Los estados operativos se consultan en la memoria central."],sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
+const names={history:["Historial consolidado de candidaturas","Expedientes agrupados por identidad comprobable. Los registros sin vínculo confirmado se conservan para conciliación; no son nuevas candidaturas."],ecosystem:["Centro de sistemas IA 360","Agentes, radares, motores, expedientes y herramientas del ecosistema SJM 360. Los estados operativos se consultan en la memoria central."],sources:["Archivo de fuentes","Historial de los registros originales, incluidos Airtable y otras fuentes. Puede haber duplicados entre fuentes; no equivale a candidaturas únicas."],archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
 const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
-if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}if(id==="ecosystem"){renderEcosystem(p);return;}
+if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}if(id==="ecosystem"){renderEcosystem(p);return;}if(id==="history"){renderConsolidatedHistory(p);return;}
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
 const list=document.createElement("ul");rows.forEach(t=>{const li=document.createElement("li");li.textContent=t;list.append(li);});p.append(list);
@@ -82,7 +82,7 @@ const startSearchWatch=(result,token,restored=false)=>{
   next();
 };
 globalThis.addEventListener?.("pagehide",stopSearchWatch);
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":"archive");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show(location.hash==="#ecosistema"?"ecosystem":location.hash==="#historial"?"history":"archive");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
 const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros vigentes en esta sección. No indica aprobación.";radarTree.append(legend);
@@ -300,7 +300,7 @@ function renderEcosystem(root){
  const agents=section("Agentes e inteligencia","Súpercerebro: coordinación de inteligencia; Kairós: ejecución; Control: seguimiento y órdenes. La integración de cada ejecutor requiere pruebas individuales.");
  const live=make("div","Consultando estado real…");agents.append(live);
  const refresh=make("button","Actualizar estado");refresh.type="button";agents.append(refresh);
- const rad=section("Radar Mundial · 42 radares","Regiones, búsqueda, actividad y expedientes.");action(rad,"Mapa de los radares","catalog");action(rad,"Actividad e historial","archive");action(rad,"Archivo de fuentes","sources");action(rad,"Buenas noticias","news");action(rad,"Pendientes","important");action(rad,"Urgentes","urgent");action(rad,"Comandos","commands");
+ const rad=section("Radar Mundial · 42 radares","Regiones, búsqueda, actividad y expedientes.");action(rad,"Mapa de los radares","catalog");action(rad,"Actividad e historial","archive");action(rad,"Historial consolidado","history");action(rad,"Archivo de fuentes","sources");action(rad,"Buenas noticias","news");action(rad,"Pendientes","important");action(rad,"Urgentes","urgent");action(rad,"Comandos","commands");
  const tools=section("Tecnologías y herramientas","Accesos a servicios existentes. Acceso disponible no significa ejecución autónoma.");
  link(tools,"Herramientas IA 360","https://sjm-ia-360-privado.vercel.app/herramientas.html");link(tools,"Motor y cerebro IA 360","https://sjm-ia-360-privado.vercel.app/cerebro.html");link(tools,"Centro de mando IA 360","https://sjm-ia-360-privado.vercel.app/mando.html");
  const infra=section("Infraestructura y memoria","Supabase: datos y memoria; GitHub: código; Render: ejecución; Vercel: interfaz; Gmail: comprobantes; Airtable: respaldo con límite gratuito. Los servicios sin enlace operativo validado no se muestran como activos.");
@@ -317,6 +317,37 @@ function renderEcosystem(root){
   }catch{if(session===token&&live.isConnected)live.replaceChildren(make("p","No fue posible leer el estado privado. No se muestran cifras inventadas."));}
   finally{refresh.disabled=false;}
  };refresh.addEventListener("click",load);load();
+}
+function renderConsolidatedHistory(root){
+ const token=session;
+ const el=(tag,v)=>{const n=document.createElement(tag);n.textContent=v;return n;};
+ const button=v=>{const n=el("button",v);n.type="button";return n;};
+ const search=document.createElement("input");search.type="search";search.placeholder="Buscar entidad o candidatura";search.setAttribute("aria-label","Buscar historial consolidado");
+ const status=document.createElement("select");status.setAttribute("aria-label","Estado histórico");
+ const region=document.createElement("select");region.setAttribute("aria-label","Radar");
+ const option=(select,value,label)=>{const n=el("option",label);n.value=value;select.append(n);};
+ const labels={acuse_oficial_referenciado:"Acuse oficial referenciado",envio_declarado_por_verificar:"Envío declarado · verificar acuse",aprobado_registrado:"Aprobado registrado",historico_archivado:"Archivado o descartado",consulta_enviada:"Consulta enviada",respuesta_o_seguimiento:"Respuesta o seguimiento",pendiente_o_investigacion:"Pendiente o investigación"};
+ option(status,"","Todos los estados");option(region,"0","Todos los radares");
+ for(let i=1;i<=18;i++)option(region,String(i),i<=6?regionLabel[i]:"Radar "+i);
+ const go=button("Buscar"),prev=button("Anterior"),next=button("Siguiente"),info=el("p","Consultando historial…"),totals=el("p",""),list=el("ul","");
+ info.setAttribute("role","status");root.append(search,status,region,go,totals,info,list,prev,next);
+ let busy=false,off=0,query="",filter="",radar=0;
+ const load=async()=>{
+  if(busy||!token||session!==token)return;busy=true;go.disabled=prev.disabled=next.disabled=true;
+  info.textContent="Consultando historial privado…";list.replaceChildren();
+  try{const r=await request("/rest/v1/rpc/sjm_radar_history_consolidated_v1",{p_search:query,p_status:filter,p_radar:radar,p_offset:off},token);if(!r.ok)throw Error("unavailable");const a=await r.json();
+   if(session!==token||!info.isConnected)return;
+   if(a?.ok!==true||a.offset!==off||a.pageSize!==30||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(a.matched)||!Array.isArray(a.items)||!Array.isArray(a.statuses))throw Error("invalid");
+   status.replaceChildren();option(status,"","Todos los estados");for(const v of a.statuses)option(status,v.status,(labels[v.status]||v.status)+" ("+v.count+")");status.value=filter;
+   totals.textContent=a.references+" referencias conservadas · "+a.total+" grupos históricos · "+a.unlinked+" grupos sin vínculo de expediente confirmado. No equivale a candidaturas únicas certificadas.";
+   info.textContent=a.matched+" coincidencias · "+(a.items.length?(off+1)+"–"+(off+a.items.length):"Sin resultados");
+   for(const x of a.items){const li=el("li","");li.append(el("strong",x.entity+" · "+x.title),el("p",labels[x.category]||x.category),el("p","Estado registrado: "+showState(x.status)),el("p","Radar: "+(regionLabel[x.region]||x.region||"Sin clasificar")),el("p","Referencias: "+x.references+" · "+(Array.isArray(x.sources)?x.sources.join(", "):"")),el("p",x.linked?"Identidad vinculada":"Identidad pendiente de conciliación"),el("p","Última modificación: "+(x.updated?stampDate(x.updated):"Sin fecha")));list.append(li);}
+   prev.disabled=off===0;next.disabled=off+a.items.length>=a.matched;
+  }catch{if(session===token&&info.isConnected)info.textContent="No se pudo verificar el historial. Pulse Buscar para reintentar.";}
+  finally{busy=false;go.disabled=false;}
+ };
+ const reset=()=>{if(busy)return;query=search.value.trim();filter=status.value;radar=Number(region.value);off=0;load();};
+ go.addEventListener("click",reset);status.addEventListener("change",reset);region.addEventListener("change",reset);search.addEventListener("keydown",e=>{if(e.key==="Enter")reset();});prev.addEventListener("click",()=>{if(!busy){off=Math.max(0,off-30);load();}});next.addEventListener("click",()=>{if(!busy){off+=30;load();}});load();
 }
 function renderSourceArchive(root){
  const token=session;
@@ -385,6 +416,7 @@ archiveButton.type="button";archiveButton.dataset.view="archive";archiveButton.t
 document.querySelector("#app nav").prepend(archiveButton);
 const sourceArchiveButton=document.createElement("button");sourceArchiveButton.type="button";sourceArchiveButton.dataset.view="sources";sourceArchiveButton.textContent="Archivo de fuentes";document.querySelector("#app nav").prepend(sourceArchiveButton);
 const ecosystemButton=document.createElement("button");ecosystemButton.type="button";ecosystemButton.dataset.view="ecosystem";ecosystemButton.textContent="Centro IA 360";document.querySelector("#app nav").prepend(ecosystemButton);
+const historyButton=document.createElement("button");historyButton.type="button";historyButton.dataset.view="history";historyButton.textContent="Historial consolidado";document.querySelector("#app nav").prepend(historyButton);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{const wasOpen=drawer.classList.contains("drawer-open");setDrawer(false,wasOpen);show(b.dataset.view);byId("section").scrollIntoView({block:"nearest"});}));
 let dictation=null;
 const dictButton=byId("dictate"), note=byId("dictation-feedback");
