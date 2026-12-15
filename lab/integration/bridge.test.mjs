@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runDiagnosticBridge,makeSyntheticAdapter} from './bridge.mjs';
+const job={requestId:'diag_20261214_01',target:'kairos_lab',action:'diagnostic.echo',payload:{hello:'world'}};
+test('cadena completa, sintética',async()=>{const r=await runDiagnosticBridge({job,adapter:makeSyntheticAdapter(),approved:true});assert.equal(r.ok,true);assert.match(r.sha256,/^[a-f0-9]{64}$/)});
+test('sin permiso no se envía',async()=>{const a=makeSyntheticAdapter();assert.equal((await runDiagnosticBridge({job,adapter:a})).code,'approval_required');assert.equal(a.getRecordCount(),0)});
+test('acciones externas bloqueadas',async()=>{const a=makeSyntheticAdapter();assert.equal((await runDiagnosticBridge({job:{...job,action:'submit.application'},adapter:a,approved:true})).code,'not_allowed');assert.equal(a.getRecordCount(),0)});
+test('acuse de otro trabajo bloqueado',async()=>{const a=makeSyntheticAdapter();a.readReceipt=async()=>({requestId:'wrong',receiptId:'rec_123'});assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).code,'unconfirmed_receipt')});
+test('ejecución incompleta bloqueada',async()=>{const a=makeSyntheticAdapter();a.readExecution=async()=>({requestId:job.requestId,executionId:'exe_123',status:'pending'});assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).code,'not_executed')});
+test('resultado ajeno bloqueado',async()=>{const a=makeSyntheticAdapter();a.readResult=async()=>({requestId:job.requestId,executionId:'otro',payload:'incorrecto'});assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).code,'result_mismatch')});
+test('huella alterada bloqueada',async()=>{const a=makeSyntheticAdapter();a.readback=async()=>({requestId:job.requestId,receiptId:'rec_'+job.requestId,sha256:'b'.repeat(64),confirmedAt:new Date().toISOString()});assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).code,'readback_mismatch')});
+test('acuse cambiado en relectura',async()=>{const a=makeSyntheticAdapter();a.readback=async()=>({requestId:job.requestId,receiptId:'rec_other',sha256:'a'.repeat(64),confirmedAt:new Date().toISOString()});assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).code,'readback_mismatch')});
+test('deduplicación de requestId',async()=>{const a=makeSyntheticAdapter();assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).ok,true);assert.equal((await runDiagnosticBridge({job,adapter:a,approved:true})).ok,true);assert.equal(a.getRecordCount(),1)});
+test('fallo de transporte, no falsear éxito',async()=>{const a=makeSyntheticAdapter();a.submit=async()=>{throw Error('Sin red')};const r=await runDiagnosticBridge({job,adapter:a,approved:true});assert.equal(r.ok,false);assert.equal(r.code,'transport_error')});
