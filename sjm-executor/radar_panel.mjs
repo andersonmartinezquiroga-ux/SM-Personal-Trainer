@@ -9,11 +9,11 @@ const searchQueueReceipt=result=>{if(result?.pausa!==false||!Number.isSafeIntege
 const command=/^(?:(?:deme|dame|muestre|muestra|ver) (?:un |el )?)?informe(?:s)? de tod(?:os|as)(?: los destinos)?$/;
 const norm=text=>text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/[.!?¡¿]+$/g,"").replace(/\s+/g," ");
 const request=(path,body,bearer)=>fetch(base+path,{method:"POST",headers:{apikey:key,"Content-Type":"application/json",...(bearer?{Authorization:"Bearer "+bearer}:{})},body:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-const names={news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
+const names={archive:["Actividad e historial","Consulte todas las gestiones registradas en la base central y el estado real de las colas de búsqueda."],news:["Buenas Noticias","Avances técnicos verificados. No equivalen a ofertas ni postulaciones aprobadas."],important:["Pendientes","Borradores, respuestas y casos por gestionar sin un plazo en las próximas 24 horas."],urgent:["Urgentes","Vencen en las próximas 24 horas según la fecha registrada. Confirme la vigencia antes de actuar."],catalog:["Mapa de los 42 radares","Abra «Mapa de los 42» en el menú lateral y elija una región para ver sus siete radares. El estado y las consultas están en cada ficha."],commands:["Comandos","Consulte los 18 radares y los últimos informes de los cinco proyectos."]};
 const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"short",timeStyle:"short"});
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
 const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
-if(id==="commands"||!latestReport)return;if(id==="catalog")return;
+if(id==="commands"||!latestReport)return;if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}
 const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
 const list=document.createElement("ul");rows.forEach(t=>{const li=document.createElement("li");li.textContent=t;list.append(li);});p.append(list);
@@ -82,7 +82,7 @@ const startSearchWatch=(result,token,restored=false)=>{
   next();
 };
 globalThis.addEventListener?.("pagehide",stopSearchWatch);
-byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show("catalog");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
+byId("login-form").addEventListener("submit",async e=>{e.preventDefault();const now=Date.now();if(now-lastLogin<2000)return;lastLogin=now;const b=e.currentTarget.querySelector("button");b.disabled=true;const field=byId("password");byId("login-status").textContent="Verificando acceso…";try{const r=await request("/auth/v1/token?grant_type=password",{email:byId("email").value.trim(),password:field.value});field.value="";if(!r.ok)throw new Error("login_failed");const s=await r.json();if(typeof s?.access_token!=="string"||!s.access_token)throw new Error("login_failed");latestReport=await data(s.access_token);stopSearchWatch();session=s.access_token;byId("login").hidden=true;byId("app").hidden=false;buildRadarTree(latestReport);show("archive");}catch{field.value="";byId("login-status").textContent="No pude abrir el informe privado con esta sesión. Verifique su cuenta o vuelva a intentar más tarde."}finally{b.disabled=false;}});
 const radarTree=document.createElement("details");radarTree.className="radar-tree";radarTree.id="radar-tree";
 const treeTitle=document.createElement("summary");treeTitle.textContent="Mapa de los 42";radarTree.append(treeTitle);
 const legend=document.createElement("p");legend.className="tree-legend";legend.textContent="Luz verde y número: registros vigentes en esta sección. No indica aprobación.";radarTree.append(legend);
@@ -288,12 +288,43 @@ const buildRadarTree=panel=>{
     });
   }
 };
+function renderFullArchive(root){
+ const a=latestReport?.archive_full, t=latestReport?.activity_live, token=session;
+ const line=(label,value)=>{const p=document.createElement("p"),b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(String(value)));return p;};
+ const btn=(label)=>{const b=document.createElement("button");b.type="button";b.textContent=label;return b;};
+ const refresh=btn("Actualizar datos");root.append(refresh);
+ refresh.addEventListener("click",async()=>{
+  if(!token||session!==token)return;refresh.disabled=true;
+  try{const next=await data(token);if(session!==token||!refresh.isConnected)return;latestReport=next;buildRadarTree(next);show("archive");}
+  catch{if(session===token&&refresh.isConnected){root.replaceChildren(line("Estado","No se pudo actualizar. No se muestran datos como si fueran nuevos."));const retry=btn("Reintentar");root.append(retry);retry.addEventListener("click",()=>show("archive"));}}
+ });
+ if(!a||!Array.isArray(a.items)||!Number.isSafeInteger(a.total)||a.total!==a.items.length||!t){root.append(line("Estado","Historial central no disponible para esta sesión. No implica que no existan expedientes."));return;}
+ const title=document.createElement("h3");title.textContent="Actividad real";root.append(title);
+ for(const [label,value] of [["Órdenes originales pendientes",t.legacy_pending],["Órdenes de expansión pendientes",t.expansion_pending],["Orden piloto pendiente",t.pilot_pending],["Expansiones habilitadas",t.expansion_slots],["Comprobaciones de expansión finalizadas (no candidaturas)",t.expansion_finished]])root.append(line(label,Number.isSafeInteger(value)?value:"No confirmado"));
+ root.append(line("Último rastreo registrado",t.last_feed?stampDate(t.last_feed):"No confirmado"),line("Lectura",t.at?stampDate(t.at):"No confirmada"));
+ const h=document.createElement("h3");h.textContent="Historial central";root.append(h,line("Expedientes",a.total),line("Con acuse oficial registrado",a.receipts));
+ const label=document.createElement("label");label.textContent="Buscar por entidad, oportunidad, estado o categoría";
+ const field=document.createElement("input");field.type="search";field.placeholder="Buscar en todo el historial";label.append(field);root.append(label);
+ const select=document.createElement("select");select.setAttribute("aria-label","Filtrar estado");const all=document.createElement("option");all.value="";all.textContent="Todos los estados";select.append(all);
+ for(const v of [...new Set(a.items.map(x=>x.status).filter(x=>typeof x==="string"))].sort()){const o=document.createElement("option");o.value=v;o.textContent=showState(v);select.append(o);}root.append(select);
+ const count=document.createElement("p"), list=document.createElement("ul"),prev=btn("Anterior"),next=btn("Siguiente");count.setAttribute("aria-live","polite");root.append(count,list,prev,next);
+ let page=0;const size=20;
+ const draw=()=>{const q=norm(field.value);const filtered=a.items.filter(x=>(!select.value||x.status===select.value)&&(!q||norm([x.entity,x.title,x.status,x.stage,x.lane,x.category].join(" ")).includes(q)));
+ page=Math.max(0,Math.min(page,Math.ceil(filtered.length/size)-1));list.replaceChildren();
+ for(const x of filtered.slice(page*size,(page+1)*size)){const li=document.createElement("li"),strong=document.createElement("strong");strong.textContent=x.entity+" · "+x.title;li.append(strong,line("Estado",showState(x.status)),line("Categoría",x.category+" · "+x.lane),line("Acuse oficial",x.receipt===true?"Registrado":"No consta"),line("Último cambio",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
+ count.textContent=filtered.length?((page*size+1)+"–"+Math.min(filtered.length,(page+1)*size)+" de "+filtered.length):"Sin coincidencias";prev.disabled=page===0;next.disabled=(page+1)*size>=filtered.length;
+ };
+ field.addEventListener("input",()=>{page=0;draw();});select.addEventListener("change",()=>{page=0;draw();});prev.addEventListener("click",()=>{page--;draw();});next.addEventListener("click",()=>{page++;draw();});draw();
+}
 const drawer=byId("app"), drawerOpen=byId("drawer-open"), drawerClose=byId("drawer-close"), shade=byId("drawer-shade");
 const setDrawer=(open,focus=false)=>{drawer.classList.toggle("drawer-open",open);drawerOpen.setAttribute("aria-expanded",String(open));shade.hidden=!open;if(focus)(open?drawerClose:drawerOpen).focus();};
 drawerOpen.addEventListener("click",()=>setDrawer(!drawer.classList.contains("drawer-open"),true));
 drawerClose.addEventListener("click",()=>setDrawer(false,true));
 shade.addEventListener("click",()=>setDrawer(false,true));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawer.classList.contains("drawer-open"))setDrawer(false,true);});
+const archiveButton=document.createElement("button");
+archiveButton.type="button";archiveButton.dataset.view="archive";archiveButton.textContent="Actividad e historial";
+document.querySelector("#app nav").prepend(archiveButton);
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{const wasOpen=drawer.classList.contains("drawer-open");setDrawer(false,wasOpen);show(b.dataset.view);byId("section").scrollIntoView({block:"nearest"});}));
 let dictation=null;
 const dictButton=byId("dictate"), note=byId("dictation-feedback");
