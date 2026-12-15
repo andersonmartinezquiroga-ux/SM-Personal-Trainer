@@ -14,9 +14,9 @@ const stampDate=v=>new Date(v).toLocaleString("es-CO",{timeZone:"America/Bogota"
 const labels={identified:"identificado",eligibility_review:"por verificar requisitos",draft:"borrador",response:"respuesta registrada",approved:"aprobado en el registro"};
 const show=id=>{delete byId("section").dataset.mode;byId("section").removeAttribute("aria-label");radarTree.querySelectorAll("button[aria-current=true]").forEach(x=>x.setAttribute("aria-current","false"));const [title,description]=names[id];const p=byId("overview");p.replaceChildren();byId("section-title").textContent=title;byId("description").textContent=description;byId("command-status").hidden=id!=="commands";byId("report").hidden=id!=="commands";p.hidden=id==="commands";document.querySelectorAll("[data-view]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.view===id)));
 if(id==="commands"){renderCommandHistory(byId("report"));return;}if(!latestReport)return;if(id==="news"){renderGoodNews(p);return;}if(id==="catalog")return;if(id==="archive"){renderFullArchive(p);return;}if(id==="sources"){renderSourceArchive(p);return;}if(id==="ecosystem"){renderEcosystem(p);return;}if(id==="history"){renderConsolidatedHistory(p);return;}if(id==="cards"){byId("section").dataset.mode="category";renderHistory(p,null);return;}
-const rows=id==="news"?latestReport.projects.filter(x=>x.status==="verificado").map(x=>x.name+": "+x.summary):latestReport.panels[id].map(x=>x.entity+" · "+x.title+" · "+labels[x.status]+(x.due_at?" · "+stampDate(x.due_at):""));
+const rows=latestReport.panels[id]??[];
 if(!rows.length){const empty=document.createElement("p");empty.textContent="No hay elementos registrados en esta sección.";p.append(empty);return;}
-const list=document.createElement("ul");rows.forEach(t=>{const li=document.createElement("li");li.textContent=t;list.append(li);});p.append(list);
+const list=reportNode("div",undefined,"sjm-news-list");rows.forEach(x=>{const card=reportNode("article",undefined,"sjm-news-card");card.append(reportNode("span",labels[x.status]||showState(x.status),"sjm-state received"),reportNode("h4",x.entity),makeOffer(x),reportNode("p",x.title,"sjm-opportunity"));if(x.due_at)card.append(reportNode("p","Fecha de cierre registrada: "+stampDate(x.due_at),"sjm-card-meta"));list.append(card);});p.append(list);
 };
 const data=async(tok)=>{const r=await request("/rest/v1/rpc/sjm_radar_command_report_v3",{},tok);if(!r.ok)throw new Error("protected_report_unavailable");const p=await r.json();if(p?.ok!==true||p.readOnly!==true||p.sent!==0||!Array.isArray(p.radars)||p.radars.length!==18||!Array.isArray(p.projects)||p.projects.length!==5)throw new Error("invalid_report");
 const stamp=v=>v===null||typeof v==="string"&&Number.isFinite(Date.parse(v));
@@ -159,7 +159,7 @@ const renderHistory=(root,regionId,slot=null)=>{
   for(const [r,[tone,label,fallback]] of visible){
     const card=document.createElement("li"), stage=document.createElement("div"), company=document.createElement("h3"), opp=document.createElement("p");
     stage.className="opportunity-stage "+tone;stage.textContent=label;company.textContent=r.entity;opp.className="opportunity-name";opp.textContent=r.title;
-    card.append(stage,company,opp,line("Ofrece",r.offer||"Monto o beneficio no confirmado"),line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",norm(r.status)==="postulacion enviada con acuse"&&r.verification==="sin_validacion_de_resultado"?"Postulación reportada; acuse no verificado":showState(r.status)),line("Qué toca",r.next_step||fallback));
+    card.append(stage,company,makeOffer(r),opp,line("Dónde queda",r.place||(regionLabel[r.region]?regionLabel[r.region]+" · ubicación exacta por confirmar":"Ubicación no confirmada")),line("En qué va",norm(r.status)==="postulacion enviada con acuse"&&r.verification==="sin_validacion_de_resultado"?"Postulación reportada; acuse no verificado":showState(r.status)),line("Qué toca",r.next_step||fallback));
     if(r.due)card.append(line("Fecha registrada",stampDate(r.due)));if(r.updated)card.append(line("Actualizado",stampDate(r.updated)));if(r.references)card.append(line("Historial",String(r.references)+" referencias conservadas"+(r.linked?"":" · identidad por conciliar")));if(r.receipt===true)card.append(line("Acuse","Referencia oficial registrada"));
     strip.append(card);
   }update();pager.hidden=!visible.length;
@@ -302,21 +302,58 @@ const buildRadarTree=panel=>{
   const unc=document.createElement("button");unc.type="button";unc.textContent="Región por confirmar";addActivity(unc,liveRows(0).length,"activity-beacon");unc.addEventListener("click",()=>{setDrawer(false,drawer.classList.contains("drawer-open"));const p=byId("overview");p.hidden=false;p.replaceChildren();byId("report").hidden=true;byId("command-status").hidden=true;byId("section-title").textContent="Región por confirmar";byId("description").textContent="Fichas conservadas sin ubicación verificada";byId("section").dataset.mode="category";renderHistory(p,0);});radarTree.append(unc);
 };
 const commandStatusLabel=s=>({queued:"En cola",completed:"Terminada",awaiting_external:"Esperando comprobación externa",needs_authorization:"Requiere autorización",blocked:"Sin ejecutor o bloqueada",failed:"Falló",running:"En ejecución"})[s]||s;
+function offerFor(item){
+ if(typeof item?.offer==="string"&&item.offer.trim())return item.offer.trim();
+ const matches=(latestReport?.cardHistory?.items??[]).filter(x=>x.entity===item?.entity&&x.title===item?.title);
+ return matches.length===1&&typeof matches[0].offer==="string"&&matches[0].offer.trim()?matches[0].offer.trim():null;
+}
+function makeOffer(item){
+ const offer=offerFor(item),p=document.createElement("div"),label=document.createElement("span"),value=document.createElement("strong");
+ p.className="sjm-offer"+(offer?"":" sjm-offer-missing");label.textContent="QUÉ OFRECEN";value.textContent=offer||"Beneficio o remuneración por verificar";
+ p.append(label,value);return p;
+}
+function reportNode(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function renderGoodNews(root){
- const token=session, note=document.createElement("p"), refresh=document.createElement("button"), body=document.createElement("div");refresh.type="button";refresh.textContent="Actualizar";note.setAttribute("role","status");root.append(note,refresh,body);
+ const token=session,note=reportNode("p","","sjm-report-note"),refresh=reportNode("button","Actualizar","sjm-secondary"),metrics=reportNode("div",undefined,"sjm-metrics"),tabs=reportNode("div",undefined,"sjm-tabs"),body=reportNode("div",undefined,"sjm-news-list");
+ refresh.type="button";note.setAttribute("role","status");const head=reportNode("div",undefined,"sjm-report-head");head.append(note,refresh);root.append(head,metrics,tabs,body);
+ let data=null,filter="all";
+ const sections=[["approved","Aprobaciones registradas","Aprobación registrada","approved"],["receipts","Candidaturas con acuse","Acuse registrado","confirmed"],["received","Solicitudes recibidas","Recibida · alta pendiente","received"]];
+ const draw=()=>{if(!data)return;metrics.replaceChildren();tabs.replaceChildren();body.replaceChildren();
+ for(const [key,label] of sections){const metric=reportNode("div",undefined,"sjm-metric");metric.append(reportNode("strong",String(data[key].length)),reportNode("span",label));metrics.append(metric);}
+ for(const [key,label] of [["all","Todas"],...sections.map(x=>[x[0],x[1]])]){const b=reportNode("button",label);b.type="button";b.setAttribute("aria-pressed",String(filter===key));b.addEventListener("click",()=>{filter=key;draw();});tabs.append(b);}
+ for(const [key,label,status,tone] of sections){if(filter!=="all"&&filter!==key)continue;const items=data[key];if(!items.length)continue;
+ const heading=reportNode("h3",label,"sjm-group-title");body.append(heading);
+ for(const x of items){const card=reportNode("article",undefined,"sjm-news-card"),top=reportNode("div",undefined,"sjm-card-top"),state=reportNode("span",status,"sjm-state "+tone);
+ top.append(state);card.append(top,reportNode("h4",x.entity),reportNode("p",x.title,"sjm-opportunity"),makeOffer(x));
+ const detail=x.origin==="verified_employer_email"?"Comprobante por correo":x.origin==="site_confirmation"?"Comprobante del portal":x.origin==="verified_organizer_email"?"Recepción por correo; inscripción pendiente":"Alcance de aprobación por verificar";
+ card.append(reportNode("p",detail+(x.date?" · Registro: "+stampDate(x.date):""),"sjm-card-meta"));body.append(card);}
+ }
+ if(!body.childElementCount)body.append(reportNode("p","No hay registros en esta categoría.","sjm-report-note"));
+ };
  const load=async()=>{if(!token||session!==token)return;refresh.disabled=true;note.textContent="Consultando comprobantes…";
  try{const r=await request("/rest/v1/rpc/sjm_radar_good_news_v1",{},token);if(!r.ok)throw Error("unavailable");const d=await r.json();if(session!==token||!note.isConnected)return;if(d?.ok!==true||!Array.isArray(d.receipts)||!Array.isArray(d.approved))throw Error("invalid");
- const received=Array.isArray(d.received)?d.received:[];body.replaceChildren();note.textContent=d.receipts.length+" candidaturas con acuse oficial registrado · "+received.length+" solicitudes con recepción confirmada · "+d.approved.length+" aprobaciones registradas.";
- for(const [label,items] of [["Aprobaciones registradas",d.approved],["Candidaturas con acuse oficial",d.receipts],["Solicitudes recibidas · alta pendiente o por verificar",received]]){const h=document.createElement("h3"),list=document.createElement("ul");h.textContent=label;body.append(h,list);for(const x of items){const li=document.createElement("li"),title=document.createElement("strong"),detail=document.createElement("p");title.textContent=x.entity+" · "+x.title;detail.textContent=(x.origin==="verified_employer_email"?"Acuse por correo":x.origin==="site_confirmation"?"Acuse del portal":x.origin==="verified_organizer_email"?"Recepción confirmada por correo; no inscripción definitiva":"Aprobación registrada; alcance por verificar")+(x.date?" · "+stampDate(x.date):"")+(x.status?" · "+showState(x.status):"");li.append(title,detail);list.append(li);}}
+ data={receipts:d.receipts,approved:d.approved,received:Array.isArray(d.received)?d.received:[]};note.textContent="Resultados documentados. No equivalen a dinero recibido.";draw();
  }catch{if(session===token&&note.isConnected)note.textContent="No se pudieron comprobar las noticias. Pulse Actualizar.";}finally{refresh.disabled=false;}};
  refresh.addEventListener("click",load);load();
 }
+const reportLabels={active_jobs:"Trabajos activos",generated_at:"Fecha del informe",last_orchestration:"Última coordinación",open_incidents:"Incidentes abiertos",sources_configured:"Fuentes configuradas",cases:"Expedientes",projects:"Proyectos",groups:"Grupos de trabajo",scope:"Alcance",assignment_scope:"Asignación",browser_assignment:"Trabajo de navegador",browser_execution_verified:"Ejecución de navegador comprobada",external_submission:"Envío externo",external_check_completed:"Consulta externa terminada",verified_success:"Resultado verificado",status:"Estado",count:"Cantidad",total:"Total",name:"Nombre",title:"Título",entity:"Entidad",priority:"Prioridad",next_action:"Próxima acción"};
+function readableResult(value,depth=0){
+ if(value===null||value===undefined)return reportNode("span","No consta");
+ if(typeof value==="boolean")return reportNode("span",value?"Sí":"No");
+ if(typeof value!=="object")return reportNode("span",String(value));
+ const wrap=reportNode("div",undefined,"sjm-result-tree");
+ if(depth>=6){const pre=reportNode("pre",JSON.stringify(value,null,2));wrap.append(pre);return wrap;}
+ if(Array.isArray(value)){if(!value.length)wrap.append(reportNode("span","Sin registros"));for(const item of value){const line=reportNode("div",undefined,"sjm-result-item");line.append(readableResult(item,depth+1));wrap.append(line);}return wrap;}
+ for(const [key,item] of Object.entries(value)){const line=reportNode("div",undefined,"sjm-result-item"),label=reportNode("span",reportLabels[key]||key.replace(/_/g," "),"sjm-result-label");line.append(label,readableResult(item,depth+1));wrap.append(line);}return wrap;
+}
 function renderCommandHistory(root){
  const token=session;if(!token)return;root.replaceChildren();
- const box=document.createElement("li"), title=document.createElement("strong"), intro=document.createElement("p"), refresh=document.createElement("button"), list=document.createElement("ul"), note=document.createElement("p");
- title.textContent="Instrucciones y resultados";intro.textContent="Use la barra inferior o dicte una orden. Ejemplos: organizar pendientes, verificar fuentes oficiales, estado del sistema, buscar en los 18 radares. Una orden registrada no significa que se haya ejecutado.";refresh.type="button";refresh.textContent="Actualizar resultados";note.setAttribute("role","status");const shortcuts=document.createElement("div");shortcuts.setAttribute("aria-label","Comandos disponibles");for(const text of ["Estado del sistema","Organizar pendientes","Verificar fuentes oficiales","Buscar en los 42 radares","Buscar en los 18 radares"]){const b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",()=>{if(session!==token)return;const input=byId("command"),form=byId("command-form");if(!input||!form)return;input.value=text;form.requestSubmit();});shortcuts.append(b);}box.append(title,intro,shortcuts,refresh,note,list);root.append(box);
+ const box=reportNode("li",undefined,"sjm-command-board"),intro=reportNode("p","Elija una acción o escriba su instrucción en la barra inferior.","sjm-report-note"),shortcuts=reportNode("div",undefined,"sjm-action-grid"),refresh=reportNode("button","Actualizar resultados","sjm-secondary"),list=reportNode("ul",undefined,"sjm-command-list"),note=reportNode("p","","sjm-report-note");refresh.type="button";note.setAttribute("role","status");shortcuts.setAttribute("aria-label","Comandos disponibles");
+ const actions=[["Buscar en los 42 radares","Iniciar un circuito completo","primary"],["Organizar pendientes","Ordenar las gestiones por hacer",""],["Estado del sistema","Comprobar actividad y alertas",""],["Verificar fuentes oficiales","Revisar información pública",""],["Buscar en los 18 radares","Solo los radares originales",""]];
+ for(const [instruction,description,tone] of actions){const b=reportNode("button",undefined,"sjm-action "+tone);b.type="button";b.append(reportNode("strong",instruction),reportNode("span",description));b.addEventListener("click",()=>{if(session!==token)return;const input=byId("command"),form=byId("command-form");if(!input||!form)return;input.value=instruction;form.requestSubmit();});shortcuts.append(b);}
+ const header=reportNode("div",undefined,"sjm-report-head");header.append(reportNode("h3","Historial de órdenes","sjm-group-title"),refresh);box.append(intro,shortcuts,header,note,list);root.append(box);
  const load=async()=>{if(session!==token)return;refresh.disabled=true;note.textContent="Consultando órdenes…";try{const r=await request("/rest/v1/rpc/sjm_radar_command_owner_v1",{p_action:"list"},token);if(!r.ok)throw Error("unavailable");const a=await r.json();if(session!==token||!box.isConnected)return;if(a?.ok!==true||!Array.isArray(a.items))throw Error("invalid");
- list.replaceChildren();note.textContent=a.items.length+" órdenes recientes registradas desde esta interfaz.";for(const x of a.items){const li=document.createElement("li"),h=document.createElement("strong"),p=document.createElement("p");h.textContent="#"+x.id+" · "+x.instruction;p.textContent=commandStatusLabel(x.status)+(x.requested?" · "+stampDate(x.requested):"")+(x.hasEvidence?" · evidencia registrada":"");li.append(h,p);if(x.result){const details=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");summary.textContent="Resultado";pre.textContent=JSON.stringify(x.result,null,2);pre.style.whiteSpace="pre-wrap";details.append(summary,pre);li.append(details);}list.append(li);}
+ list.replaceChildren();note.textContent=a.items.length+" órdenes recientes. Una orden en cola no equivale a ejecución.";for(const x of a.items){const li=reportNode("li",undefined,"sjm-command-card"),state=reportNode("span",commandStatusLabel(x.status),"sjm-state "+(x.status==="completed"?"confirmed":x.status==="failed"||x.status==="blocked"?"blocked":"received"));li.append(state,reportNode("h4",x.instruction),reportNode("p","#"+x.id+(x.requested?" · "+stampDate(x.requested):"")+(x.hasEvidence?" · Evidencia registrada":""),"sjm-card-meta"));if(x.result){const details=document.createElement("details");details.className="sjm-result-details";details.append(reportNode("summary","Ver informe"),readableResult(x.result));li.append(details);}list.append(li);}
  }catch{if(session===token&&box.isConnected)note.textContent="No se pudieron consultar las órdenes.";}finally{refresh.disabled=false;}};
  refresh.addEventListener("click",load);load();
 }
@@ -382,7 +419,7 @@ function renderConsolidatedHistory(root){
    status.replaceChildren();option(status,"","Todos los estados");for(const v of a.statuses)option(status,v.status,(labels[v.status]||v.status)+" ("+v.count+")");status.value=filter;
    totals.textContent=a.references+" referencias conservadas · "+a.total+" grupos históricos · "+a.unlinked+" grupos sin vínculo de expediente confirmado. No equivale a candidaturas únicas certificadas.";
    info.textContent=a.matched+" coincidencias · "+(a.items.length?(off+1)+"–"+(off+a.items.length):"Sin resultados");
-   for(const x of a.items){const li=el("li","");li.append(el("strong",x.entity+" · "+x.title),el("p",labels[x.category]||x.category),el("p","Estado registrado: "+showState(x.status)),el("p","Radar: "+(regionLabel[x.region]||x.region||"Sin clasificar")),el("p","Referencias: "+x.references+" · "+(Array.isArray(x.sources)?x.sources.join(", "):"")),el("p",x.linked?"Identidad vinculada":"Identidad pendiente de conciliación"),el("p","Última modificación: "+(x.updated?stampDate(x.updated):"Sin fecha")));list.append(li);}
+   for(const x of a.items){const li=el("li","");li.append(el("strong",x.entity+" · "+x.title),makeOffer(x),el("p",labels[x.category]||x.category),el("p","Estado registrado: "+showState(x.status)),el("p","Radar: "+(regionLabel[x.region]||x.region||"Sin clasificar")),el("p","Referencias: "+x.references+" · "+(Array.isArray(x.sources)?x.sources.join(", "):"")),el("p",x.linked?"Identidad vinculada":"Identidad pendiente de conciliación"),el("p","Última modificación: "+(x.updated?stampDate(x.updated):"Sin fecha")));list.append(li);}
    prev.disabled=off===0;next.disabled=off+a.items.length>=a.matched;
   }catch{if(session===token&&info.isConnected)info.textContent="No se pudo verificar el historial. Pulse Buscar para reintentar.";}
   finally{busy=false;go.disabled=false;}
@@ -409,7 +446,7 @@ function renderSourceArchive(root){
    if(a?.ok!==true||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(a.matched)||a.offset!==offset||a.pageSize!==30||!Array.isArray(a.items)||a.items.length>30||!Array.isArray(a.sources))throw Error("invalid_archive");
    source.replaceChildren(all);for(const x of a.sources){const o=document.createElement("option");o.value=x.source;o.textContent=x.source+" ("+x.count+")";source.append(o);}source.value=filter;
    status.textContent=a.total+" registros de origen · "+a.matched+" coincidencias · "+(a.items.length?(offset+1)+"–"+(offset+a.items.length):"Sin coincidencias");
-   for(const x of a.items){const li=document.createElement("li"),b=document.createElement("strong");b.textContent=x.entity+" · "+x.title;li.append(b,line("Fuente",x.source),line("Estado",showState(x.status)),line("Región",regionLabel[x.region]||"Sin clasificar"),line("Verificación",x.verification),line("Última modificación",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
+   for(const x of a.items){const li=document.createElement("li"),b=document.createElement("strong");b.textContent=x.entity+" · "+x.title;li.append(b,makeOffer(x),line("Fuente",x.source),line("Estado",showState(x.status)),line("Región",regionLabel[x.region]||"Sin clasificar"),line("Verificación",x.verification),line("Última modificación",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
    prev.disabled=offset===0;next.disabled=offset+a.items.length>=a.matched;
   }catch{if(session===token&&status.isConnected)status.textContent="No se pudo comprobar el archivo. No significa que esté vacío. Pulse Buscar para reintentar.";}
   finally{busy=false;go.disabled=false;}
@@ -441,7 +478,7 @@ function renderFullArchive(root){
  let page=0;const size=20;
  const draw=()=>{const q=norm(field.value);const filtered=a.items.filter(x=>(!select.value||x.status===select.value)&&(!q||norm([x.entity,x.title,x.status,x.stage,x.lane,x.category].join(" ")).includes(q)));
  page=Math.max(0,Math.min(page,Math.ceil(filtered.length/size)-1));list.replaceChildren();
- for(const x of filtered.slice(page*size,(page+1)*size)){const li=document.createElement("li"),strong=document.createElement("strong");strong.textContent=x.entity+" · "+x.title;li.append(strong,line("Estado",showState(x.status)),line("Categoría",x.category+" · "+x.lane),line("Acuse oficial",x.receipt===true?"Registrado":"No consta"),line("Último cambio",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
+ for(const x of filtered.slice(page*size,(page+1)*size)){const li=document.createElement("li"),strong=document.createElement("strong");strong.textContent=x.entity+" · "+x.title;li.append(strong,makeOffer(x),line("Estado",showState(x.status)),line("Categoría",x.category+" · "+x.lane),line("Acuse oficial",x.receipt===true?"Registrado":"No consta"),line("Último cambio",x.updated?stampDate(x.updated):"Sin fecha"));list.append(li);}
  count.textContent=filtered.length?((page*size+1)+"–"+Math.min(filtered.length,(page+1)*size)+" de "+filtered.length):"Sin coincidencias";prev.disabled=page===0;next.disabled=(page+1)*size>=filtered.length;
  };
  field.addEventListener("input",()=>{page=0;draw();});select.addEventListener("change",()=>{page=0;draw();});prev.addEventListener("click",()=>{page--;draw();});next.addEventListener("click",()=>{page++;draw();});draw();
