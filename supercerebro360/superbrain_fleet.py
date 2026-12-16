@@ -21,7 +21,7 @@ class SuperbrainFleet:
     @staticmethod
     def scope(owner, instance):
         # The caller must supply a server-authenticated owner, never a client claim.
-        if not isinstance(owner, str) or not owner.strip() or len(owner) > 256:
+        if not isinstance(owner, str) or owner != owner.strip() or not owner.strip() or len(owner) > 256:
             raise ValueError("invalid authenticated owner")
         if instance not in INSTANCE_IDS:
             raise ValueError("unknown superbrain")
