@@ -1,0 +1,58 @@
+name: SJM lab ia360 regression and repair
+on:
+  push:
+    branches: ['lab/ia360-radar-mundial-bridge-20261214']
+    paths: ['supercerebro360/**', '.github/workflows/sjm-dev-ia360.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check source and propose bounded repair on failure
+        working-directory: supercerebro360
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          global.HTMLElement = class {attachShadow(){this.shadowRoot={}}};
+          let Panel;
+          global.customElements={get(){},define(name,c){assert.equal(name,'sjm-radar-panel');Panel=c}};
+          require('./work/ia360-radar-panel.js');
+          const p=new Panel();
+          p.render=()=>{};
+          p.snapshot={jobs:{total:0}};
+          assert.equal(p._snapshot.jobs.total,0);
+          p.snapshot=[];
+          assert.equal(p._snapshot,null);
+          p.snapshot={jobs:{total:1}};
+          p.error='offline';
+          assert.equal(p._error,'offline');
+          assert.equal(p._snapshot,null,'stale snapshot after failure');
+          JS
+          }
+          if ( set -e; check ); then
+            echo "Regression checks passed on unchanged source" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'FIX'
+          from pathlib import Path
+          p=Path("work/ia360-radar-panel.js")
+          before="this._error = String(value || '');"
+          after="this._error = String(value || ''); if (this._error) this._snapshot = null;"
+          s=p.read_text()
+          if p.is_symlink() or s.count(before)!=1 or after in s:
+              raise SystemExit("No matching safe repair")
+          p.write_text(s.replace(before,after))
+          FIX
+          check
+          git diff --check
+          echo 'Tested candidate only. Branch unchanged. Review before applying.' >> "$GITHUB_STEP_SUMMARY"
+          git diff -- work/ia360-radar-panel.js
+          exit 1
