@@ -58,6 +58,14 @@ export async function start({db, env, clock=Date.now, verify=authenticatedPrevie
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  const env=process.env;
+ if(env.PILOT_STORAGE==='neon-readonly'){
+   const { neonReadConfig, startNeonReadOnly }=await import('./neon-readonly.mjs');
+   const config=neonReadConfig(env);
+   const { Pool }=await import('pg');
+   const pool=new Pool(config.poolOptions);
+   await startNeonReadOnly({pool,config,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
+ }else{
+ if(env.PILOT_STORAGE && env.PILOT_STORAGE!=='render')throw Error('Unknown pilot storage mode');
  // Never default to a disposable DB on a remote service.
  if(env.RENDER && (!env.DATABASE_URL || env.PILOT_ISOLATED !== '1')) throw Error('No authorized isolated durable PostgreSQL configured');
  if(env.DATABASE_URL) {
@@ -77,4 +85,5 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
    db=new PGlite(env.PILOT_LOCAL_DB_PATH);
  }
  await start({db,env,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
+ }
 }
