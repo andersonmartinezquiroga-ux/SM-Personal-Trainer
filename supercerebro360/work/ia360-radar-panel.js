@@ -17,7 +17,7 @@ class SjmRadarPanel extends HTMLElement {
     this._error = '';
     this.render();
   }
-  set error(value) { this._error = String(value || ''); this.render(); }
+  set error(value) { this._error = String(value || ''); if (this._error) this._snapshot = null; this.render(); }
   render() {
     const root = this.shadowRoot;
     const open = new Set(Array.from(root.querySelectorAll('details[open]')).map(x=>x.dataset.key));
