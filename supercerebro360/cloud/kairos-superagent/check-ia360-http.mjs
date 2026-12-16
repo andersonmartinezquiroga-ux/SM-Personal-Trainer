@@ -29,7 +29,18 @@ const diagnostic=async operation=>{
  assert.equal(x.receipt.requestId,requestId);
  return x.receipt;
 };
-const a=await diagnostic('submit'),b=await diagnostic('recover');
+const a=await diagnostic('submit');
+// Lose the session between submission and readback. No resubmission.
+session=false;
+const [expired,denied]=await post('/api/kairos-lab',{operation:'recover',requestId});
+assert.equal(expired,401);
+assert.ok(!denied.receipt);
+assert.equal(await panel.refreshRadar(),null);
+assert.equal(panel._snapshot,null);
+session=true;
+const renewed=await panel.refreshRadar();
+assert.ok(renewed && renewed.receiptId!==r.receiptId && renewed.resultId!==r.resultId);
+const b=await diagnostic('recover');
 assert.ok(a.executed && b.reopened && !b.executed);
 for(const key of ['receiptId','executionId','sha256'])assert.equal(a[key],b[key]);
 session=false;
