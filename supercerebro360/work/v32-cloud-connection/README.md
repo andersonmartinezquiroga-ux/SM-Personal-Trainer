@@ -1,0 +1,4 @@
+# IA 360 V32: conexiones reales de solo lectura
+Se conservan los 83 archivos fuente de la interfaz completa. Solo se modifica el manejador `api/ecosystem-health.js` y el panel `ecosistema.html`. El panel consulta con credentials same-origin y un límite de 18 segundos; añade las filas de los dos ejecutores y muestra la evidencia textual, más un enlace al comprobante de Kairós ya existente. No se envía otra orden. El servicio gratuito puede despertar lentamente. No se modifica producción ni permisos.
+
+Despliegue candidato: dpl_2C3nfJiBEZYiMgDk7Kmb4P6vke21. El panel de origen es V32 dpl_FPDBZUevTYbWm3aUoXFH5E4ke4bC. Las consultas reales de solo lectura respondieron en Kairós y Render piloto en el primer despliegue privado. La interfaz de ese primer candidato falló al consultar con credentials omit: se corrigió en el candidato posterior. Supabase sigue devolviendo timeout: no hay lectura real de Radar. La respuesta de un servidor no certifica el modelo ni el agente.
