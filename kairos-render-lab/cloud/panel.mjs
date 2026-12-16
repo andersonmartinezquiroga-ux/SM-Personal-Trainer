@@ -93,3 +93,65 @@ $('refresh').addEventListener('click',async()=>{
 $('logout').addEventListener('click',async()=>{
  if(busy)return;setBusy(true);try{if(active())await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{}finally{reset();setBusy(false);show('Sesión local cerrada.');}
 });
+
+const eurSlot='EUR-04', eurRequest='551a4288-9820-4acb-b688-57dcbff7aa7a';
+const eurKey='sjm-radar-eur04:' + eurRequest;
+const eurActive=new Set(['queued','working']);
+const eurTerminal=new Set(['sources_checked','partial','blocked']);
+export function createEuropePilot(invoke,storage,authorized){
+ let running=false;
+ async function run(action){
+  if(!authorized()||running||!['start','read'].includes(action)) return {state:'unavailable'};
+  running=true;
+  try{
+   const known=storage.getItem(eurKey);
+   if(action==='read'&&(!known||known==='attempted'))return {state:'no_linked_receipt'};
+   if(action==='start'&&known)return {state:'already_attempted'};
+   const old=await invoke('sjm_radar42_slot_v1',{p_slot:eurSlot,p_action:'status',p_request:null});
+   if(!old||old.slot!==eurSlot||typeof old.paused!=='boolean')return {state:'unavailable'};
+   if(action==='read'){
+    if(String(old.id)!==known)return {state:'no_linked_receipt'};
+    if(eurActive.has(old.state))return {state:'pending',id:old.id};
+    if(!eurTerminal.has(old.state)||!Number.isFinite(Date.parse(old.completedAt))||
+      old.report?.state!==old.state||!Array.isArray(old.report?.sources)||!Number.isInteger(old.report?.reachable)||
+      old.report.reachable<0||old.report.sources.length<old.report.reachable||old.report.sources.length>3||old.report.submissions!==0)return {state:'no_linked_receipt'};
+    return {state:'finished',outcome:old.state,id:old.id,checked:old.report.sources.length,reachable:old.report.reachable};
+   }
+   if(old.paused||eurActive.has(old.state))return {state:'wait'};
+   if(old.state!=='idle'&&(!eurTerminal.has(old.state)||!Number.isSafeInteger(old.id)||old.id<=0||
+      !Number.isFinite(Date.parse(old.completedAt))))return {state:'unavailable'};
+   storage.setItem(eurKey,'attempted');
+   if(storage.getItem(eurKey)!=='attempted')return {state:'unavailable'};
+   try{
+    const r=await invoke('sjm_radar42_slot_v1',{p_slot:eurSlot,p_action:'buscar',p_request:eurRequest});
+    if(r?.slot!==eurSlot||r.paused!==false||!Number.isSafeInteger(r.id)||r.id<=0||
+      !eurActive.has(r.state))return {state:'uncertain'};
+    storage.setItem(eurKey,String(r.id));
+    return {state:'admitted',id:r.id};
+   }catch{return {state:'uncertain'};}
+  }finally{running=false;}
+ }
+ return Object.freeze({run});
+}
+const europe=createEuropePilot(async(name,args)=>(await rpc(name,args)).data,localStorage,pilotConnection);
+for(const [id,action] of [['eur04-start','start'],['eur04-read','read']]){
+ $(id).addEventListener('click',async()=>{
+  if(busy||!pilotConnection())return;
+  setBusy(true);
+  const out=$('eur04-result');
+  try{
+   const r=await europe.run(action);
+   const messages={
+    admitted:'Orden '+r.id+' recibida. Para verificarla, use Ver resultado de Europa.',
+    pending:'Orden '+r.id+' en curso. No vuelva a enviarla.',
+    finished:'Orden '+r.id+' finalizada: '+r.reachable+' de '+r.checked+' fuentes respondieron. No se enviaron candidaturas.',
+    already_attempted:'Esta prueba ya se intentó. Consulte el resultado; no la repita.',
+    no_linked_receipt:'No hay resultado exacto disponible en esta sesión. No vuelva a buscar.',
+    wait:'Radar pausado o con una orden activa. No se creó otra.',
+    uncertain:'No se pudo confirmar la recepción. No vuelva a buscar.'
+   };
+   out.textContent=messages[r.state]??'No se pudo verificar la conexión.';
+  }catch{out.textContent='No se pudo verificar la conexión. No repita la búsqueda.';}
+  finally{setBusy(false);}
+ });
+}
