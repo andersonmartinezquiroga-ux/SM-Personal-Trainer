@@ -1,0 +1,38 @@
+services:
+  - type: web
+    runtime: node
+    name: ia360-render-receipt-lab
+    region: virginia
+    plan: free
+    rootDir: ia360-render-receipt-lab
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    envVars:
+      - key: PILOT_ISOLATED
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ia360-render-receipt-db
+          property: connectionString
+      - key: VERCEL_TEAM_SLUG
+        sync: false
+      - key: VERCEL_TEAM_ID
+        sync: false
+      - key: VERCEL_PROJECT_NAME
+        sync: false
+      - key: VERCEL_PROJECT_ID
+        sync: false
+      - key: VERCEL_DEPLOYMENT_ID
+        sync: false
+      - key: VERCEL_ISSUER_MODE
+        value: team
+      - key: PILOT_EXPIRES_MS
+        sync: false
+databases:
+  - name: ia360-render-receipt-db
+    databaseName: ia360_render_pilot
+    plan: free
+    region: virginia
+    ipAllowList: []
