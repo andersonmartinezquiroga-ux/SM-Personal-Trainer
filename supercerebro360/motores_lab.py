@@ -39,7 +39,8 @@ def answer(prompt, task='local', *, public=False, env=None, send=remote, local=r
         url, name = PROVIDERS[provider]
         key = env.get(name)
         reason = 'cloud_disabled'
-        if key and env.get('SJM_FREE_' + provider.upper()) == '1':
+        approved = task != 'code' or env.get('SJM_FREE_QWEN_27B') == '1'
+        if key and approved and env.get('SJM_FREE_' + provider.upper()) == '1':
             try:
                 data = send(url, key, {'model': model, 'messages': [
                     {'role':'user', 'content':prompt}], 'max_completion_tokens':1024})
@@ -52,7 +53,7 @@ def answer(prompt, task='local', *, public=False, env=None, send=remote, local=r
                 pass
             reason = 'cloud_unavailable'
     try:
-        data = local('/api/chat', {'model': LOCAL, 'stream': False,
+        data = local('/api/chat', {'model': LOCAL, 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_predict': 512},
             'messages':[{'role':'user','content':prompt}]})
         text = data['message']['content']
         if (data['model'] == LOCAL and data['done'] is True
@@ -72,7 +73,7 @@ if __name__ == '__main__':
     class Offline(unittest.TestCase):
         def setUp(self):
             self.env = dict(GROQ_API_KEY='fake', GEMINI_API_KEY='fake',
-                            SJM_FREE_GROQ='1', SJM_FREE_GEMINI='1')
+                            SJM_FREE_GROQ='1', SJM_FREE_GEMINI='1', SJM_FREE_QWEN_27B='1')
             self.send = Mock(return_value={'model':ROUTES['code'][1], 'choices':[{'finish_reason':'stop',
                               'message':{'content':'test'}}]})
             self.local = Mock(return_value={'model':LOCAL,'done_reason':'stop','done':True,'message':{'content':'test'}})
@@ -80,6 +81,11 @@ if __name__ == '__main__':
         def run_case(self, task='code', public=True):
             return answer('synthetic',task,public=public,env=self.env,
                           send=self.send,local=self.local)
+
+        def test_separate_code_quota(self):
+            del self.env['SJM_FREE_QWEN_27B']
+            self.assertEqual(self.run_case()['model'],LOCAL)
+            self.send.assert_not_called()
 
         def test_routes(self):
             for task,(provider,model) in ROUTES.items():
