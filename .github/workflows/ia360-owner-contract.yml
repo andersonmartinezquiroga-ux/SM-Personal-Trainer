@@ -1,0 +1,39 @@
+name: IA360 private read contract
+on:
+  push:
+    branches: ['lab/ia360-radar-readonly-1612']
+    paths: ['.github/workflows/ia360-owner-contract.yml','supercerebro360/work/radar-private-handler*.mjs']
+permissions:
+  contents: read
+jobs:
+  read:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: supercerebro360/work
+      - name: Local PostgreSQL and panel, synthetic data only
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          export PGHOST="$RUNNER_TEMP" PGDATABASE=postgres
+          initdb -D "$RUNNER_TEMP/pg" --auth-local=trust --auth-host=reject
+          pg_ctl -D "$RUNNER_TEMP/pg" -o "-k $PGHOST -c listen_addresses=''" -l "$RUNNER_TEMP/pg.log" start
+          trap 'pg_ctl -D "$RUNNER_TEMP/pg" stop' EXIT
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA sjm_ops;
+          CREATE TABLE sjm_ops.radar42_jobs(slot int, id int, created_at timestamptz, finished_at timestamptz, report jsonb);
+          CREATE TABLE sjm_ops.radar42_slots(slot int, region text, category text, enabled boolean);
+          CREATE TABLE sjm_ops.heartbeats(component text,last_seen timestamptz);
+          CREATE TABLE sjm_ops.c360_radar_directory_v1(radar_id int, scope_key text,execution_state text);
+          CREATE TABLE sjm_ops.factory360_worker_health_v1(last_tick_at timestamptz);
+          CREATE TABLE sjm_ops.factory360_stations_v1(id int);
+          INSERT INTO sjm_ops.radar42_slots VALUES(1,'lab','test',true);
+          INSERT INTO sjm_ops.radar42_jobs SELECT 1,i,now(),case when i<=5 then now() end,'{}'::jsonb FROM generate_series(1,7) AS i;
+          SQL
+          cd supercerebro360/work
+          node --test radar-private-handler.test.mjs
+          (echo 'BEGIN READ ONLY;'; cat radar_mundial_snapshot.sql; echo; echo 'ROLLBACK;') | psql -XAtq -v ON_ERROR_STOP=1 | python3 -c 'import sys,json; x=json.load(sys.stdin); assert x["jobs"]["finished"]==5 and x["jobs"]["total"]==7 and x["snapshot_at"]; print("PASS synthetic snapshot 5/7",x["snapshot_at"])'
