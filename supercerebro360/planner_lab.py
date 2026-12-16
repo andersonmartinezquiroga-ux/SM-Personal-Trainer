@@ -3,6 +3,21 @@ Only reviewed public instructions may use cloud. Never schedule a proposal here.
 """
 import json
 from motores_lab import answer, LOCAL, ROUTES
+from probe_local import request
+
+def structured_local(path, payload):
+    # Constrain syntax only. The planner still validates intent and permissions.
+    step = {'type':'object','required':['tool'],'properties':{
+        'tool':{'type':'string','enum':['calculator','static_page']},
+        'operation':{'type':'string','enum':['sum','multiply']},
+        'title':{'type':'string'},'description':{'type':'string'}},
+        'additionalProperties':False}
+    schema = {'type':'object','properties':{'steps':{
+        'type':'array','items':step,'maxItems':4}},
+        'required':['steps'],'additionalProperties':False}
+    return request(path,dict(payload,format=schema,think=False,
+                             options={'num_predict':384,'temperature':0,'num_ctx':2048}))
+
 from mission_planner import MissionPlanner, parse_plan, preserves_literals
 from mission_planner import explicit_calculator_intent, preserves_calculator_intent
 from bound_inputs import requested_literals
@@ -14,6 +29,7 @@ RULES = ('Return JSON only: {"steps":[...]}. Allowed steps are '
 
 
 def submit(worker, text, task='local', *, reviewed_public=False, **transports):
+    transports.setdefault('local',structured_local)
     trace = {}
 
     def propose(instruction):
