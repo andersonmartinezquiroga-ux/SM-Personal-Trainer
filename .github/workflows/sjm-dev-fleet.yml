@@ -1,0 +1,54 @@
+name: SJM lab fleet regression and repair
+on:
+  push:
+    branches: ['lab/sjm-ten-superbrains-20261215']
+    paths: ['supercerebro360/**', '.github/workflows/sjm-dev-fleet.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check source and propose bounded repair on failure
+        working-directory: supercerebro360
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+          python3 - <<'PY'
+          from superbrain_fleet import SuperbrainFleet, INSTANCE_IDS
+          from unittest.mock import Mock
+          f=SuperbrainFleet(Mock())
+          assert len(INSTANCE_IDS)==10
+          assert len({f.scope(u,i) for u in ('A','B') for i in INSTANCE_IDS})==20
+          try: f.scope('A','SC-99')
+          except ValueError: pass
+          else: raise AssertionError('unknown instance')
+          try: f.scope(' A ','SC-01')
+          except ValueError: pass
+          else: raise AssertionError('ambiguous owner whitespace')
+          PY
+          }
+          if ( set -e; check ); then
+            echo "Regression checks passed on unchanged source" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'FIX'
+          from pathlib import Path
+          p=Path("superbrain_fleet.py")
+          before="or not owner.strip() or"
+          after="or owner != owner.strip() or not owner.strip() or"
+          s=p.read_text()
+          if p.is_symlink() or s.count(before)!=1 or after in s:
+              raise SystemExit("No matching safe repair")
+          p.write_text(s.replace(before,after))
+          FIX
+          check
+          git diff --check
+          echo 'Tested candidate only. Branch unchanged. Review before applying.' >> "$GITHUB_STEP_SUMMARY"
+          git diff -- superbrain_fleet.py
+          exit 1
