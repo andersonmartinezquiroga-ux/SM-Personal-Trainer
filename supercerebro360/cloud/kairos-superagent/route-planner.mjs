@@ -2,7 +2,7 @@
 export function selectRoute(request, registry) {
   if (!request || typeof request.capability !== "string" || !request.capability.trim() || !["read_only","local_compute"].includes(request.mode) || request.authorized !== true) return {status:"blocked",reason:"authorization_or_scope"};
   if (!Array.isArray(registry)) return {status:"blocked",reason:"invalid_registry"};
-  const candidates = registry.filter(m => m && typeof m.id === "string" && m.id.trim() && m.available === true && m.costCop === 0 && m.lab === true && typeof m.evidence === "string" && m.evidence.trim() && Array.isArray(m.capabilities) && m.capabilities.includes(request.capability) && Array.isArray(m.modes) && m.modes.includes(request.mode));
+  const candidates = registry.filter(m => m && typeof m.id === "string" && m.id.trim() && m.id === m.id.trim() && m.available === true && m.costCop === 0 && m.lab === true && typeof m.evidence === "string" && m.evidence.trim() && Array.isArray(m.capabilities) && m.capabilities.includes(request.capability) && Array.isArray(m.modes) && m.modes.includes(request.mode));
   const ids = new Set(candidates.map(m=>m.id));
   if (ids.size !== candidates.length) return {status:"blocked",reason:"duplicate_model_id"};
   if (!candidates.length) return {status:"blocked",reason:"no_verified_free_route"};
