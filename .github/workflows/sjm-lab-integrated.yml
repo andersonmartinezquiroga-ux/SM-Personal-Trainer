@@ -56,8 +56,8 @@ jobs:
           mv source3/supercerebro360 lab3
       - name: Load temporary CPU model
         run: |
-          docker run -d --name sjm-model -p 127.0.0.1:11434:11434 ollama/ollama:0.11.10
-          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:11434/api/tags
+          docker run -d --name sjm-model -p 127.0.0.1:11434:11434 ollama/ollama@sha256:a5409cb903d30f9cd67e9f430dd336ddc9274e16fd78f75b675c42065991b4fd
+          curl --retry 15 --retry-delay 1 --retry-all-errors --max-time 4 -fsS http://127.0.0.1:11434/api/tags
           docker exec sjm-model ollama pull qwen3:4b
       - name: Check ten scoped requests with Qwen and offline panel state
         run: |
