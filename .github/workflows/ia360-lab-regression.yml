@@ -1,0 +1,26 @@
+name: IA360 laboratory regression
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'lab/ia360/**'
+      - '.github/workflows/ia360-lab-regression.yml'
+  push:
+    branches:
+      - 'lab/ia360-integration-20261215'
+    paths:
+      - 'lab/ia360/**'
+      - '.github/workflows/ia360-lab-regression.yml'
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run all IA360 laboratory tests
+        run: node --test lab/ia360/*.test.mjs
