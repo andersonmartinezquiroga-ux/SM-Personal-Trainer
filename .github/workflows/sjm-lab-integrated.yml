@@ -113,6 +113,33 @@ jobs:
               scopes.add(res['scope'])
               print(instance,app,hashlib.sha256(res['answer'].encode()).hexdigest(),flush=True)
           assert len(scopes)==10
+          # Generate boundary tests as data only. Never evaluate model output as code.
+          from unittest.mock import Mock
+          mock=Mock()
+          mock.run.return_value={'status':'ok'}
+          target=Gateway(mock,tokens)
+          cases=set()
+          for turn in range(3):
+              schema={'type':'object','properties':{'lengths':{'type':'array','items':{'type':'integer','minimum':0,'maximum':9000},'minItems':4,'maxItems':8}},'required':['lengths'],'additionalProperties':False}
+              prompt='Design a new set of boundary test lengths for ASCII chat text. Accept 1 through 1500 characters, body at most 8192 bytes with 12 bytes overhead. Choose 6 diverse nonnegative lengths including valid and invalid ones. Already tested: '+str(sorted(cases))
+              body=dict(model=route['modelId'],prompt=prompt,stream=False,think=False,format=schema,options=dict(num_predict=120,temperature=0.2,seed=turn))
+              req=urllib.request.Request('http://127.0.0.1:11434/api/generate',json.dumps(body).encode(),{'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=120) as f:
+                  result=json.load(f)
+              assert result['done'] and result['model']==route['modelId']
+              lengths=json.loads(result['response'])['lengths']
+              assert isinstance(lengths,list) and 4<=len(lengths)<=8
+              for size in lengths:
+                  assert type(size)==int and 0<=size<=9000
+                  if size in cases: continue
+                  cases.add(size)
+                  payload=json.dumps({'text':'a'*size}).encode()
+                  status=413 if len(payload)>8192 else 200 if 1<=size<=1500 else 400
+                  mock.reset_mock()
+                  actual=target.dispatch('POST','/v1/chat','Bearer '+tokens['ia360'],payload)[0]
+                  assert actual==status and mock.run.call_count==int(status==200),(size,status,actual)
+              print('Qwen test design round',turn+1,sorted(cases),flush=True)
+          assert any(1<=n<=1500 for n in cases) and any(n==0 or n>1500 for n in cases)
           json.dump({'jobs':{'total':len(scopes)}},open('result.json','w'))
           PY
           node <<'JS'
