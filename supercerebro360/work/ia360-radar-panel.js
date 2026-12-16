@@ -11,13 +11,54 @@ class SjmRadarPanel extends HTMLElement {
     this._snapshot = null;
     this._error = '';
   }
+  // Opt-in. The same-origin host verifies the owner session and supplies
+  // server credentials privately. Never store a service token in the DOM.
+  async refreshRadar() {
+    this._read?.abort();
+    const read = this._read = new AbortController();
+    const timeout = setTimeout(()=>read.abort(), 12000);
+    this._snapshot = null;
+    this._error = '';
+    this.render();
+    try {
+      const response = await fetch('/v1/radar/snapshot', {
+        method:'GET', credentials:'same-origin', mode:'same-origin',
+        cache:'no-store', redirect:'error', signal:read.signal
+      });
+      if (response.status !== 200) throw Error();
+      const {receipt_id, result} = await response.json();
+      const s = result?.snapshot;
+      const valid = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
+      if (!valid(receipt_id) || !valid(result?.id) || result.id === receipt_id ||
+          result.receipt_id !== receipt_id || typeof s?.snapshot_at !== 'string' ||
+          !Number.isFinite(Date.parse(s.snapshot_at)) ||
+          !Number.isSafeInteger(s.jobs?.finished) || !Number.isSafeInteger(s.jobs.total) ||
+          s.jobs.finished < 0 || s.jobs.finished > s.jobs.total) throw Error();
+      if (this._read !== read || read.signal.aborted) throw Error();
+      this.snapshot = s;
+      return {receiptId:receipt_id, resultId:result.id};
+    } catch {
+      if (this._read === read) this.error = 'No se pudo verificar Radar. Revise su sesión y vuelva a intentar.';
+      return null;
+    } finally {
+      clearTimeout(timeout);
+      if (this._read === read) this._read = null;
+    }
+  }
+  disconnectedCallback() {
+    this._read?.abort();
+    this._read = null;
+    this._snapshot = null;
+    this.shadowRoot.replaceChildren();
+  }
   connectedCallback() { this.render(); }
   set snapshot(value) {
+    this._read?.abort(); this._read = null;
     this._snapshot = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
     this._error = '';
     this.render();
   }
-  set error(value) { this._error = String(value || ''); if (this._error) this._snapshot = null; this.render(); }
+  set error(value) { this._read?.abort(); this._read = null; this._error = String(value || ''); if (this._error) this._snapshot = null; this.render(); }
   render() {
     const root = this.shadowRoot;
     const open = new Set(Array.from(root.querySelectorAll('details[open]')).map(x=>x.dataset.key));
@@ -41,7 +82,7 @@ class SjmRadarPanel extends HTMLElement {
     @media(prefers-reduced-motion:no-preference){button{transition:transform .12s}button:active{transform:scale(.97)}}`);
     const section=node('section'); node('h2','Radar Mundial',section);
     const refresh=node('button','Actualizar estado',section); refresh.type='button';
-    refresh.addEventListener('click',()=>this.dispatchEvent(new CustomEvent('radar-refresh',{bubbles:true,composed:true})));
+    refresh.addEventListener('click',()=>this.hasAttribute('authenticated-read') ? this.refreshRadar() : this.dispatchEvent(new CustomEvent('radar-refresh',{bubbles:true,composed:true})));
     if(this._error) { const e=node('p',this._error,section);e.setAttribute('role','alert'); }
     const s=this._snapshot;
     if(!s){ const e=node('p','Sin datos confirmados. Conecte la lectura autorizada del servidor.',section); e.setAttribute('role','status'); return; }
