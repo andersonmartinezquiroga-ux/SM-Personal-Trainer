@@ -1,0 +1,56 @@
+name: SJM lab central regression and repair
+on:
+  push:
+    branches: ['lab/sc360-central-auto-20261215']
+    paths: ['supercerebro360/**', '.github/workflows/sjm-dev-central.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check source and propose bounded repair on failure
+        working-directory: supercerebro360
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+          python3 - <<'PY'
+          from gateway import Gateway
+          from unittest.mock import Mock
+          service=Mock()
+          service.run.return_value={'status':'ok'}
+          g=Gateway(service,{'ia360':'x'*32,'kairos360':'y'*32})
+          def call(token,body):
+              return g.dispatch('POST','/v1/chat','Bearer '+token,body)[0]
+          assert call('wrong',b'{}')==401
+          assert call('x'*32,b'{"text":"a","owner":"fake"}')==400
+          assert call('x'*32,b'{"text":"a","text":"b"}')==400, 'duplicate fields accepted'
+          service.run.assert_not_called()
+          assert call('x'*32,b'{"text":"ok"}')==200
+          service.run.assert_called_once()
+          PY
+          }
+          if ( set -e; check ); then
+            echo "Regression checks passed on unchanged source" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'FIX'
+          from pathlib import Path
+          p=Path("gateway.py")
+          before="data = json.loads(body)"
+          after="def unique_fields(pairs):\n                fields = dict(pairs)\n                if len(fields) != len(pairs):\n                    raise ValueError('duplicate fields')\n                return fields\n            data = json.loads(body, object_pairs_hook=unique_fields)"
+          s=p.read_text()
+          if p.is_symlink() or s.count(before)!=1 or after in s:
+              raise SystemExit("No matching safe repair")
+          p.write_text(s.replace(before,after))
+          FIX
+          check
+          git diff --check
+          echo 'Tested candidate only. Branch unchanged. Review before applying.' >> "$GITHUB_STEP_SUMMARY"
+          git diff -- gateway.py
+          exit 1
