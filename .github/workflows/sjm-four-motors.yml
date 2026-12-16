@@ -1,0 +1,64 @@
+name: SJM four engine acceptance
+on:
+  push:
+    branches: ['lab/sc360-motores-20261215']
+    paths: ['supercerebro360/**', '.github/workflows/sjm-four-motors.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sjm-motors-lab
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: supercerebro360
+      - name: Offline contracts
+        working-directory: supercerebro360
+        run: |
+          export PYTHONPATH=work
+          python3 motores_lab.py
+          python3 planner_lab.py
+          python3 -m unittest acceptance_motores.Synthetic
+      - name: Load temporary CPU model
+        run: |
+          docker run -d --name sjm-model -p 127.0.0.1:11434:11434 ollama/ollama@sha256:a5409cb903d30f9cd67e9f430dd336ddc9274e16fd78f75b675c42065991b4fd
+          curl --retry 15 --retry-delay 1 --retry-all-errors --max-time 4 -fsS http://127.0.0.1:11434/api/tags
+          docker exec sjm-model ollama pull qwen3:4b
+      - name: Verify real local planning and three failovers
+        working-directory: supercerebro360
+        env:
+          HAS_GROQ: ${{ secrets.GROQ_API_KEY != '' }}
+          HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
+          FREE_GROQ: ${{ vars.SJM_FREE_GROQ == '1' }}
+          FREE_GEMINI: ${{ vars.SJM_FREE_GEMINI == '1' }}
+          FREE_CODE: ${{ vars.SJM_FREE_QWEN_27B == '1' }}
+        run: |
+          PYTHONPATH=work python3 -u - <<'PY'
+          import os
+          from acceptance_motores import check, ROUTES, LOCAL
+          for name in ('HAS_GROQ','HAS_GEMINI','FREE_GROQ','FREE_GEMINI','FREE_CODE'):
+              print(name,os.environ[name])
+          for task in ('local','quota_drill',*ROUTES):
+              row=check(task)
+              print(row)
+              if task in ROUTES:
+                  assert row['state']=='missing_key'
+                  env={'GROQ_API_KEY':'fixture','GEMINI_API_KEY':'fixture','SJM_FREE_GROQ':'1','SJM_FREE_GEMINI':'1','SJM_FREE_QWEN_27B':'1'}
+                  calls=[]
+                  def offline(url,key,payload):
+                      calls.append(payload['model'])
+                      raise TimeoutError()
+                  row=check(task,True,env=env,send=offline)
+                  print('simulated outage, real fallback',row)
+                  assert calls==[ROUTES[task][1]] and row['state']=='fallback' and row['model']==LOCAL
+              else:
+                  assert row['state']=='passed'
+          PY
+      - if: always()
+        run: docker rm -f sjm-model || true
