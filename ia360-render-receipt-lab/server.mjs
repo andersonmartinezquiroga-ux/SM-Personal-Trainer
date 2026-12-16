@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { createKairosRoute } from './kairos-route.mjs';
 import { authenticatedPreview } from './auth.mjs';
 const hash=(s)=>createHash('sha256').update(s).digest('hex');
 const schema=`CREATE TABLE IF NOT EXISTS render_pilot_order (
@@ -9,8 +10,9 @@ const schema=`CREATE TABLE IF NOT EXISTS render_pilot_order (
  CHECK((completed_at IS NULL) = (receipt IS NULL))
 )`;
 const where='WHERE slot=1 AND owner_hash=$1 AND order_id=$2';
-export async function start({db, env, clock=Date.now, verify=authenticatedPreview, port=0, host='127.0.0.1', auto=true}) {
+export async function start({db, env, clock=Date.now, verify=authenticatedPreview, port=0, host='127.0.0.1', auto=true, probeFetch}) {
  await db.exec(schema);
+ const kairos=await createKairosRoute({db,env,clock,verify,probeFetch});
  const owner=hash('render-pilot:'+env.VERCEL_TEAM_ID+':'+env.VERCEL_PROJECT_ID);
  const id='render-'+owner.slice(0,48);
  const read=async()=> (await db.query('SELECT * FROM render_pilot_order '+where,[owner,id])).rows[0];
@@ -29,6 +31,7 @@ export async function start({db, env, clock=Date.now, verify=authenticatedPrevie
  const server=createServer(async(req,res)=>{
    try{
      if(req.url==='/healthz' && req.method==='GET')return reply(res,200,{status:'ready'});
+     if(kairos && await kairos.handle(req,res,auto))return;
      if(req.url!=='/api/pilot')return reply(res,404,{state:'not_found'});
      if(!await verify({headers:{get:(key)=>req.headers[key]}},env))return reply(res,403,{state:'denied'});
      if(req.method==='POST'){
@@ -48,9 +51,10 @@ export async function start({db, env, clock=Date.now, verify=authenticatedPrevie
    }catch{return reply(res,503,{state:'unconfirmed'});}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,host,resolve);});
- const timer=auto?setInterval(kick,1000):null;
- if(auto)kick();
- return { url:'http://'+host+':'+server.address().port, drain, async close(){if(timer)clearInterval(timer);await new Promise(r=>server.close(r));while(busy)await new Promise(r=>setTimeout(r,10));}};
+ const wake=()=>{kick();kairos?.kick();};
+ const timer=auto?setInterval(wake,1000):null;
+ if(auto)wake();
+ return { url:'http://'+host+':'+server.address().port, drain, async close(){if(timer)clearInterval(timer);await new Promise(r=>server.close(r));await kairos?.wait();while(busy)await new Promise(r=>setTimeout(r,10));}};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  const env=process.env;

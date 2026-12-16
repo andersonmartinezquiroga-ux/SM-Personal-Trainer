@@ -42,3 +42,37 @@ test('expired preexisting row survives drain without reactivation',async()=>{
   assert.equal((await db.query('SELECT receipt FROM render_pilot_order')).rows[0].receipt,null);
  }finally{await app.close();await db.close();}
 });
+test('real Kairós source/journal receipt with separate durable auth, fixed checks, and untouched old receipt',async()=>{
+ const path=await mkdtemp(join(tmpdir(),'kairos-pilot-'));
+ let db,app;
+ const env={VERCEL_TEAM_ID:'team_synthetic',VERCEL_PROJECT_ID:'prj_synthetic',PILOT_EXPIRES_MS:'100000',VERCEL_DEPLOYMENT_ID:'dpl_old',KAIROS_EXPIRES_MS:'100000',KAIROS_VERCEL_DEPLOYMENT_ID:'dpl_kairos'};
+ const verify=async(req,c)=>req.headers.get('authorization')==='Bearer '+c.VERCEL_DEPLOYMENT_ID;
+ const calls=[];
+ const probeFetch=async(url,options)=>{ calls.push([url,options]); return new Response('',{status:url.endsWith('/healthz')?200:401}); };
+ const opts=(method='GET',id='dpl_kairos')=>({method,headers:{authorization:'Bearer '+id}});
+ try{
+ db=new PGlite(path);
+ app=await start({db,env,verify,clock:()=>100,probeFetch,auto:false});
+ const get=(route,opts)=>fetch(app.url+route,opts);
+ assert.equal((await get('/api/pilot',opts('POST','dpl_old'))).status,202); await app.drain();
+ const old=await (await get('/api/pilot',opts('GET','dpl_old'))).json();
+ assert.equal(old.state,'complete');
+ assert.equal((await get('/api/kairos-diagnostic',opts('POST','dpl_old'))).status,403);
+ const pair=await Promise.all([get('/api/kairos-diagnostic',opts('POST')),get('/api/kairos-diagnostic',opts('POST'))]);
+ assert.deepEqual(pair.map(x=>x.status),[202,202]);
+ const [a,b]=await Promise.all(pair.map(x=>x.json())); assert.equal(a.id,b.id);
+ await app.close();await db.close();
+ db=new PGlite(path);app=await start({db,env,verify,clock:()=>200,probeFetch});
+ let result;
+ for(let i=0;i<40;i++){result=await (await get('/api/kairos-diagnostic',opts())).json();if(result.state==='complete')break;await new Promise(r=>setTimeout(r,25));}
+ assert.equal(result.state,'complete'); assert.equal(result.id,a.id);
+ assert.equal(result.result.sourceIntegrity,'passed');assert.equal(result.result.dispatchAuthorized,false);
+ assert.match(result.result.original.fingerprint,/^[a-f0-9]{64}$/);
+ assert.deepEqual(result.result.checks.map(x=>x.status),[401,401,200]);
+ assert.equal(calls.length,3);assert.ok(calls.every(([,o])=>o.redirect==='manual'&&!o.headers&&!o.body));
+ assert.equal((await get('/api/kairos-diagnostic',opts('POST'))).status,200);
+ assert.deepEqual(await (await get('/api/kairos-diagnostic',opts())).json(),result);
+ assert.deepEqual(await (await get('/api/pilot',opts('GET','dpl_old'))).json(),old);
+ assert.equal(calls.length,3);
+ }finally{await app?.close();await db?.close();await rm(path,{force:true,recursive:true});}
+});
