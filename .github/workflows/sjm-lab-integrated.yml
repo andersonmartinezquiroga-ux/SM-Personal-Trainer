@@ -1,0 +1,133 @@
+name: SJM integrated local model test
+on:
+  push:
+    branches: ['lab/sc360-central-auto-20261215']
+    paths: ['supercerebro360/**', '.github/workflows/sjm-lab-integrated.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sjm-integration-central
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 'lab/ia360-radar-mundial-bridge-20261214'
+          path: source0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /supercerebro360/work/ia360-radar-panel.js
+      - run: |
+          git -C source0 rev-parse HEAD
+          mv source0/supercerebro360 lab0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: '${{ github.sha }}'
+          path: source1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /supercerebro360/gateway.py
+      - run: |
+          git -C source1 rev-parse HEAD
+          mv source1/supercerebro360 lab1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 'lab/sjm-ten-superbrains-20261215'
+          path: source2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /supercerebro360/superbrain_fleet.py
+      - run: |
+          git -C source2 rev-parse HEAD
+          mv source2/supercerebro360 lab2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 'lab/kairos-superagent-20261214'
+          path: source3
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /supercerebro360/cloud/kairos-superagent/route-planner.mjs
+      - run: |
+          git -C source3 rev-parse HEAD
+          mv source3/supercerebro360 lab3
+      - name: Load temporary CPU model
+        run: |
+          docker run -d --name sjm-model -p 127.0.0.1:11434:11434 ollama/ollama:0.11.10
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:11434/api/tags
+          docker exec sjm-model ollama pull qwen3:4b
+      - name: Check ten scoped requests with Qwen and offline panel state
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/lab1:$PWD/lab2"
+          node --input-type=module <<'JS'
+          import {selectRoute,selfTest} from './lab3/cloud/kairos-superagent/route-planner.mjs';
+          import {writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          selfTest();
+          const model='qwen3:4b';
+          const tags=await (await fetch('http://127.0.0.1:11434/api/tags')).json();
+          const local=tags.models.find(m=>m.name===model);
+          assert.ok(local?.digest);
+          const decision=selectRoute({mode:'local_compute',authorized:true,capability:'text'},[{id:model,local:true,lab:true,costCop:0,evidence:local.digest,available:true,capabilities:['text'],modes:['local_compute']}]);
+          assert.equal(decision.status,'planned');
+          assert.equal(decision.modelId,model);
+          writeFileSync('route.json',JSON.stringify(decision));
+          JS
+          python3 - <<'PY'
+          from gateway import Gateway
+          from superbrain_fleet import SuperbrainFleet, INSTANCE_IDS
+          import json, urllib.request, secrets, hashlib
+          route=json.load(open('route.json'))
+          class Local:
+              def run(self,scope,app,question,*,allow_external,private):
+                  assert private and not allow_external
+                  body=dict(model=route['modelId'],prompt=question,stream=False,think=False,options=dict(temperature=0,num_predict=48))
+                  req=urllib.request.Request('http://127.0.0.1:11434/api/generate',json.dumps(body).encode(),{'Content-Type':'application/json'})
+                  with urllib.request.urlopen(req,timeout=150) as f:
+                      data=json.load(f)
+                  answer=data['response'].strip()
+                  assert data['done'] and data['model']==route['modelId'] and answer
+                  return dict(status='ok',answer=answer,scope=scope)
+          fleet=SuperbrainFleet(Local())
+          class Adapter:
+              def __init__(self,instance): self.instance=instance
+              def run(self,owner,app,question,*,allow_external,private):
+                  assert private and not allow_external
+                  return fleet.run(owner,self.instance,app,question)
+          tokens={app:secrets.token_hex(32) for app in ['ia360','kairos360']}
+          scopes=set()
+          assert len(INSTANCE_IDS)==10
+          for n,instance in enumerate(INSTANCE_IDS):
+              app=['ia360','kairos360'][n%2]
+              gateway=Gateway(Adapter(instance),tokens)
+              auth='Bearer '+tokens[app]
+              assert gateway.dispatch('POST','/v1/chat',auth,b'{"text":"a","text":"b"}')[0]==400
+              prompt=f'Output just the number. What is {n+11} plus 1?'
+              code,res=gateway.dispatch('POST','/v1/chat',auth,json.dumps(dict(text=prompt)).encode())
+              assert code==200 and res['instance_id']==instance and not res['executed_actions'],(instance,code)
+              assert res['answer'].rstrip('.')==str(n+12),instance
+              scopes.add(res['scope'])
+              print(instance,app,hashlib.sha256(res['answer'].encode()).hexdigest(),flush=True)
+          assert len(scopes)==10
+          json.dump({'jobs':{'total':len(scopes)}},open('result.json','w'))
+          PY
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          global.HTMLElement=class {attachShadow(){this.shadowRoot={}}};
+          let Panel;
+          global.customElements={get(){},define(n,c){Panel=c}};
+          require('./lab0/work/ia360-radar-panel.js');
+          const panel=new Panel();
+          panel.render=()=>{};
+          panel.snapshot=require('./result.json');
+          assert.equal(panel._snapshot.jobs.total,10);
+          panel.error='offline';
+          assert.equal(panel._snapshot,null);
+          console.log('Panel state only: 10 synthetic checks, offline reset OK');
+          JS
+      - if: always()
+        run: docker rm -f sjm-model || true
