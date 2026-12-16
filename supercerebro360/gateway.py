@@ -24,7 +24,12 @@ class Gateway:
         if not isinstance(body, bytes) or len(body) > 8192:
             return 413, {'error': 'body_limit'}
         try:
-            data = json.loads(body)
+            def unique_fields(pairs):
+                fields = dict(pairs)
+                if len(fields) != len(pairs):
+                    raise ValueError('duplicate fields')
+                return fields
+            data = json.loads(body, object_pairs_hook=unique_fields)
             if not isinstance(data, dict) or set(data) != {'text'}:
                 raise ValueError()
             question = data['text']
