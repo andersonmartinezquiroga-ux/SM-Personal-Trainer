@@ -1,0 +1,100 @@
+name: IA360 owner read lab browser
+on:
+  push:
+    branches: ['lab/ia360-radar-mundial-bridge-20261214']
+    paths: ['.github/workflows/sjm-radar-browser.yml', 'supercerebro360/work/ia360-radar-panel.js', 'supercerebro360/work/radar_mundial_snapshot.sql']
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: supercerebro360/work
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8123b1eb122b6f06db6cfd0a2f0399c89a2a8fcd
+          path: central
+          persist-credentials: false
+          sparse-checkout: supercerebro360
+      - name: Read-only loopback, synthetic owner and data
+        run: |
+          set -euo pipefail
+          cp central/supercerebro360/gateway.py .
+          cp supercerebro360/work/ia360-radar-panel.js panel.js
+          python3 -m venv "$RUNNER_TEMP/browser"
+          source "$RUNNER_TEMP/browser/bin/activate"
+          python -m pip install --quiet playwright==1.51.0
+          python - <<'PY'
+          from gateway import Gateway
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          from http.client import HTTPConnection
+          import threading,secrets,json
+          from playwright.sync_api import sync_playwright
+          tokens={app:secrets.token_hex(32) for app in ['ia360','kairos360']}
+          calls=[]
+          def reader():
+              calls.append(1)
+              if len(calls)==2: raise TimeoutError("internal")
+              return dict(snapshot_at='2026-12-16T10:00:00Z',jobs=dict(total=7,finished=5))
+          g=Gateway(None,tokens,radar_reader=reader)
+          path='/v1/radar/snapshot'
+          def start(s):
+              threading.Thread(target=s.serve_forever,daemon=True).start()
+              return s.server_port
+          port=start(g.server())
+          def get(t,method='GET'):
+              conn=HTTPConnection('127.0.0.1',port,timeout=3)
+              conn.request(method,path,headers={'Authorization':'Bearer '+t})
+              r=conn.getresponse()
+              assert r.getheader('Cache-Control')=='no-store'
+              return r.status,r.read()
+          assert get('bad')[0]==401 and get(tokens['kairos360'])[0]==403
+          assert get(tokens['ia360'],'POST')[0]==404 and not calls
+          cookie='session='+secrets.token_hex(32)
+          class Host(BaseHTTPRequestHandler):
+              def log_message(self,*a): pass
+              def do_GET(self):
+                  if self.path=='/':
+                      self.send_response(200)
+                      self.send_header('Set-Cookie',cookie+'; HttpOnly; SameSite=Strict')
+                      self.send_header('Content-Type','text/html')
+                      self.end_headers()
+                      self.wfile.write(b'<sjm-radar-panel authenticated-read></sjm-radar-panel><script>'+open('panel.js','rb').read()+b'</script>')
+                  elif self.path==path and self.headers.get('Cookie')==cookie:
+                      code,body=get(tokens['ia360'])
+                      self.send_response(code)
+                      self.send_header('Content-Type','application/json')
+                      self.end_headers()
+                      self.wfile.write(body)
+                  else: self.send_error(401)
+          host=start(ThreadingHTTPServer(('127.0.0.1',0),Host))
+          with sync_playwright() as pw:
+              b=pw.chromium.launch(channel='chrome')
+              p=b.new_page(viewport={'width':360,'height':800})
+              p.goto('http://127.0.0.1:'+str(host))
+              p.evaluate("window.panel=document.querySelector('sjm-radar-panel');void 0")
+              def click(code):
+                  with p.expect_response(lambda r:r.url.endswith(path)) as resp:
+                      p.locator('button').first.click()
+                  assert resp.value.status==code
+                  p.wait_for_function('panel._read===null')
+                  return resp.value.json()
+              x=click(200)
+              assert x['receipt_id']!=x['result']['id'] and p.evaluate('panel._snapshot.jobs.finished')==5
+              y=click(503)
+              assert 'receipt_id' in y and 'result' not in y and 'internal' not in str(y) and p.evaluate('panel._snapshot===null')
+              assert click(200)['receipt_id']!=x['receipt_id']
+              x['result']['receipt_id']='x'
+              p.route('**/v1/radar/snapshot',lambda route:route.fulfill(json=x))
+              assert p.evaluate('panel.refreshRadar()') is None and p.evaluate('panel._snapshot===null')
+              p.unroute('**/v1/radar/snapshot')
+              p.context.clear_cookies()
+              assert p.evaluate('panel.refreshRadar()') is None and len(calls)==3
+              b.close()
+          print("OK auth, scope, read-only, browser 200/503/200, mismatch and session expiry")
+          PY
