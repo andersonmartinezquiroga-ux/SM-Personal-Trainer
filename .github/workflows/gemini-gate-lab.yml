@@ -1,0 +1,26 @@
+name: Gemini gateway lab safety gate
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'lab/sc360-motores-20261215'
+    paths:
+      - 'supercerebro360/gateway.py'
+      - 'supercerebro360/service.py'
+      - 'supercerebro360/providers.py'
+      - 'supercerebro360/core.py'
+      - 'supercerebro360/test_gemini_external_gate.py'
+      - '.github/workflows/gemini-gate-lab.yml'
+permissions:
+  contents: read
+jobs:
+  gateway-safety-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify external path remains blocked by default
+        run: python -m unittest discover -s supercerebro360 -p 'test_gemini_external_gate.py' -v
