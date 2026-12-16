@@ -85,11 +85,11 @@ jobs:
           class Local:
               def run(self,scope,app,question,*,allow_external,private):
                   assert private and not allow_external
-                  body=dict(model=route['modelId'],prompt=question,stream=False,think=False,options=dict(temperature=0,num_predict=48))
+                  body=dict(model=route['modelId'],prompt=question,stream=False,think=False,format={'type':'object','properties':{'answer':{'type':'integer'}},'required':['answer'],'additionalProperties':False},options=dict(temperature=0,num_predict=48))
                   req=urllib.request.Request('http://127.0.0.1:11434/api/generate',json.dumps(body).encode(),{'Content-Type':'application/json'})
                   with urllib.request.urlopen(req,timeout=150) as f:
                       data=json.load(f)
-                  answer=data['response'].strip()
+                  answer=str(json.loads(data['response'])['answer'])
                   assert data['done'] and data['model']==route['modelId'] and answer
                   return dict(status='ok',answer=answer,scope=scope)
           fleet=SuperbrainFleet(Local())
@@ -106,10 +106,10 @@ jobs:
               gateway=Gateway(Adapter(instance),tokens)
               auth='Bearer '+tokens[app]
               assert gateway.dispatch('POST','/v1/chat',auth,b'{"text":"a","text":"b"}')[0]==400
-              prompt=f'Output just the number. What is {n+11} plus 1?'
+              prompt=f'Return the sum as a JSON integer field named answer. What is {n+11} plus 1?'
               code,res=gateway.dispatch('POST','/v1/chat',auth,json.dumps(dict(text=prompt)).encode())
               assert code==200 and res['instance_id']==instance and not res['executed_actions'],(instance,code)
-              assert res['answer'].rstrip('.')==str(n+12),instance
+              assert res['answer'].rstrip('.')==str(n+12),(instance,res['answer'][:10])
               scopes.add(res['scope'])
               print(instance,app,hashlib.sha256(res['answer'].encode()).hexdigest(),flush=True)
           assert len(scopes)==10
