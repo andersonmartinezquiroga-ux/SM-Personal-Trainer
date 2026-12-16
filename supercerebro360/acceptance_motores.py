@@ -1,7 +1,7 @@
 """From supercerebro360: PYTHONPATH=work python3 acceptance_motores.py
 Add --free-cloud only for approved free projects with SJM_FREE_GROQ=1
 and/or SJM_FREE_GEMINI=1 and corresponding GROQ_API_KEY/GEMINI_API_KEY.
-Only synthetic text. Local Ollama must serve qwen3:4b. No job is approved.
+Code also requires SJM_FREE_QWEN_27B=1. Only synthetic text. Local Ollama must serve qwen3:4b. No job is approved.
 """
 import argparse
 import json
@@ -66,7 +66,7 @@ def _synthetic_routes():
     def send(url,key,data):
         return dict(model=data['model'],choices=[dict(message=msg,finish_reason='stop')])
     env = dict(GROQ_API_KEY='test', GEMINI_API_KEY='test', SJM_FREE_GROQ='1',
-               SJM_FREE_GEMINI='1')
+               SJM_FREE_GEMINI='1', SJM_FREE_QWEN_27B='1')
     for task in ('local', *ROUTES, 'quota_drill'):
         yield task, check(task,True,env=env,local=local,send=send)
 
