@@ -1,0 +1,19 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash,generateKeyPairSync,sign} from 'node:crypto';import {startNeonReadOnly,neonReadConfig} from './neon-readonly.mjs';
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});const jwk={...publicKey.export({format:'jwk'}),kid:'fixture',alg:'RS256',use:'sig'};
+const slug='synthetic',team='team_fixture',project='prj_fixture',name='fixture-project',current='dpl_current',legacy='dpl_legacy',panel='dpl_new_panel';
+const hash=createHash('sha256').update('fixture').digest('hex');
+const env={PILOT_STORAGE:'neon-readonly',PILOT_NEON_READONLY:'1',PILOT_ISOLATED:'1',NEON_PILOT_HOST:'ep-fixture.us-east-2.aws.neon.tech',NEON_PILOT_ROLE:'fixture_read',DATABASE_URL:'postgresql://fixture_read:synthetic@ep-fixture.us-east-2.aws.neon.tech/ia360_render_pilot?sslmode=require',NEON_ORIGINAL_DEPLOYMENT_ID:'dpl_source',NEON_RECEIPT_SHA256:hash,NEON_ARCHIVE_SHA256:hash,NEON_RADAR_AGGREGATE:'1',KAIROS_VERCEL_DEPLOYMENT_ID:current,NEON_LEGACY_RECEIPT_DEPLOYMENT_ID:legacy,NEON_RADAR_PANEL_DEPLOYMENT_ID:panel,VERCEL_TEAM_SLUG:slug,VERCEL_TEAM_ID:team,VERCEL_PROJECT_NAME:name,VERCEL_PROJECT_ID:project,VERCEL_ISSUER_MODE:'team',VERCEL_PINNED_JWKS:JSON.stringify({keys:[jwk]})};
+const token=(d,extra={})=>{const now=Math.floor(Date.now()/1000);const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');const p=b({alg:'RS256',typ:'JWT',kid:'fixture'})+'.'+b({iss:'https://oidc.vercel.com/'+slug,aud:'https://vercel.com/'+slug,sub:'owner:'+slug+':project:'+name+':environment:preview',owner_id:team,project_id:project,deployment_id:d,environment:'preview',iat:now-1,nbf:now-1,exp:now+60,...extra});return p+'.'+sign('RSA-SHA256',Buffer.from(p),privateKey).toString('base64url')};
+const summary={schema:1,source:'Airtable',historical_records:2,opportunities_total:3,opportunity_statuses:[{status:'Identificada',count:3}],scope:'aggregate_only',individual_receipts_verified:false,dispatchAuthorized:false};const payload=JSON.stringify(summary);
+test('optional panel pin must be exact, distinct and enabled',()=>{assert.equal(neonReadConfig(env).radarPanelAuthEnv.VERCEL_DEPLOYMENT_ID,panel);for(const change of [{NEON_RADAR_PANEL_DEPLOYMENT_ID:'*'},{NEON_RADAR_PANEL_DEPLOYMENT_ID:current},{NEON_RADAR_PANEL_DEPLOYMENT_ID:legacy},{NEON_RADAR_AGGREGATE:'0'}])assert.throws(()=>neonReadConfig({...env,...change}),/configuration invalid/);const copy={...env};delete copy.NEON_RADAR_PANEL_DEPLOYMENT_ID;assert.equal(neonReadConfig(copy).radarPanelAuthEnv,null);});
+test('signed identities: panel and current Radar only; panel never receipt; deny unrelated/expired/POST without DB',async()=>{
+ let calls=0;const pool={connect:async()=>{calls++;return{query:async sql=>{if(sql==='BEGIN READ ONLY'||sql==='ROLLBACK')return{rows:[]};assert.match(sql,/^SELECT snapshot_sha256,captured_at,payload FROM public\.radar_aggregate_snapshot_lab/);return{rows:[{payload,snapshot_sha256:createHash('sha256').update(payload).digest('hex'),captured_at:'2026-01-01T00:00:00Z'}]}},release:()=>{}}}};
+ const app=await startNeonReadOnly({pool,config:neonReadConfig(env)});
+ const route='/api/radar-aggregate',receipt='/api/kairos-diagnostic';const req=(path,t,method='GET')=>fetch(app.url+path,{method,headers:{authorization:'Bearer '+t}});
+ try{
+  for(const t of [token(legacy),token('dpl_foreign'),token(panel,{owner_id:'team_other'}),token(panel,{project_id:'prj_other'}),token(panel,{exp:1}),token(panel,{environment:'production'})])assert.equal((await req(route,t)).status,403);
+  assert.equal((await req(receipt,token(panel))).status,403);assert.equal((await req(route,token(panel),'POST')).status,405);assert.equal(calls,0);
+  for(const d of [current,panel]){const r=await req(route,token(d));assert.equal(r.status,200);assert.deepEqual((await r.json()).summary,summary);}
+  assert.equal(calls,2);
+ }finally{await app.close();}
+});
