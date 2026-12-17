@@ -1,0 +1,10 @@
+# Controlled Radar aggregate refresh — 17 Dec 2026
+
+Samuel explicitly approved a single maintenance update exclusively in the isolated Neon lab table, via the existing connector. No new key, grant, schedule, service, paid plan, production or main change.
+
+- Ran a fresh bounded Airtable observation: historical total before and after stable, 9 paginated status-only opportunity reads, unique source IDs internally, complete count, known statuses. Content digest exactly matched the prior stored aggregate; no business field changed.
+- Initial conditional UPDATE returned zero rows because the connector's ISO timestamp was rounded to milliseconds while the existing Postgres value kept microseconds. Read-only verification found exact timestamp text, same payload, same millisecond, correct digest, older capture. Retried only with the exact PostgreSQL timestamp guard and no newer stored observation. One row returned. Only captured_at changed; no INSERT or duplicate.
+- Independent SELECT as the existing reader confirmed the new capture time, identical hash, valid payload SHA, one total snapshot row, and no UPDATE or INSERT privilege. No owner credential was copied or delegated.
+- New capture was confirmed in Neon, but not in the user-facing preview during this intervention. Two manual requests returned the explicit unconfirmed state and hid older counts. One targeted direct endpoint diagnostic returned HTTP 503. Render service remained configured as free and not suspended; recent application logs and Vercel runtime logs did not identify an exact cause. No further automatic retries or deployment changes. Do not infer a cold start as the confirmed cause.
+
+The stored refresh is real, verified without duplication. Remote presentation remains temporarily unconfirmed, and automatic source-to-Neon updating is not activated. A runtime source credential and separately scoped writer/trigger remain separate requirements. No real private aggregate data, tokens or URLs recorded in this public repo.
