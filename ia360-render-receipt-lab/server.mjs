@@ -66,7 +66,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
    await startNeonReadOnly({pool,config,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
    // One read, on startup only, against the pinned public synthetic fixture.
    // No order, no private data, no retry, no periodic polling.
-   if(env.NEON_SYNTHETIC_FIXTURE==='1'){
+   if(env.NEON_SYNTHETIC_FIXTURE==='1' && env.NEON_STARTUP_PROOF==='1'){
      const check=await readNeonReceipt(pool,config);
      console.log(JSON.stringify({event:'neon_synthetic_readback',verified:!!check,...(check?{identity:check.id,receipt:check.receipt}:{})}));
    }
