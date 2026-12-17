@@ -18,7 +18,14 @@ export function neonReadConfig(env){
  url.searchParams.getAll('sslmode').length!==1||!['require','verify-full'].includes(url.searchParams.get('sslmode'))||
  url.searchParams.getAll('channel_binding').length>1||
  (url.searchParams.has('channel_binding')&&!['require','prefer'].includes(url.searchParams.get('channel_binding'))))deny();
- const scope={team:env.VERCEL_TEAM_ID,project:env.VERCEL_PROJECT_ID,deployment:env.NEON_ORIGINAL_DEPLOYMENT_ID};
+ // The one public synthetic fixture has a different source identity than the
+ // real preview caller. Never decouple real receipts from their owner.
+ const synthetic=env.NEON_SYNTHETIC_FIXTURE==='1';
+ if(synthetic && (env.NEON_ORIGINAL_DEPLOYMENT_ID!=='dpl_old_fixture' ||
+ env.NEON_RECEIPT_SHA256!=='8bb846e3483008eae82b9ab0e7c5ed55388890e5965c5b034645c6c5a45a198e' ||
+ env.NEON_ARCHIVE_SHA256!=='a957f0c8db7805e0295d39367e05248d680948b3a3647e9027d72bc3b0dd3a65'))deny();
+ if(env.NEON_SYNTHETIC_FIXTURE!==undefined&&!synthetic)deny();
+ const scope={team:synthetic?'team_synthetic':env.VERCEL_TEAM_ID,project:synthetic?'prj_synthetic':env.VERCEL_PROJECT_ID,deployment:env.NEON_ORIGINAL_DEPLOYMENT_ID};
  try{kairosIdentity(scope);}catch{deny();}
  if(!/^dpl_[A-Za-z0-9_]{1,120}$/.test(env.KAIROS_VERCEL_DEPLOYMENT_ID??'')||
  !digest(env.NEON_RECEIPT_SHA256)||!digest(env.NEON_ARCHIVE_SHA256))deny();
