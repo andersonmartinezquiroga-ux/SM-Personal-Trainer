@@ -24,7 +24,7 @@ export function postgresSuperbrainStore(db){
   async claim(workerId){
    const r=await db.query(`WITH candidate AS (
     SELECT id FROM ${table}
-    WHERE (status='queued' OR (status='running' AND lease_until < now()))
+    WHERE status='queued'
       AND approval_required=false AND attempt_count < max_attempts
     ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
    ) UPDATE ${table} t SET status='running',lease_owner=$1,
@@ -33,12 +33,12 @@ export function postgresSuperbrainStore(db){
     RETURNING t.id,t.owner_id AS "ownerId",t.intent,t.specialist,t.attempt_count AS "attemptCount"`,[workerId]);
    return r.rows[0]??null;
   },
-  // Recover expired leases whose retry budget is exhausted.
-  // Without this, a task can remain 'running' forever after worker crashes.
+  // Fail closed on ALL expired leases: previous handler may have completed an external action.
+  // Never automatically replay a potentially ambiguous external action.
   async reapExhausted(){
    const r=await db.query(`UPDATE ${table} SET status='failed',
-    error_code='RETRIES_EXHAUSTED',lease_owner=NULL,lease_until=NULL,updated_at=now()
-    WHERE status='running' AND lease_until < now() AND attempt_count >= max_attempts
+    error_code='LEASE_EXPIRED_REVIEW',lease_owner=NULL,lease_until=NULL,updated_at=now()
+    WHERE status='running' AND lease_until < now()
     RETURNING id`);
    return r.rowCount;
   },
