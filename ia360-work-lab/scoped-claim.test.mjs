@@ -52,3 +52,13 @@ test("scoped SQL binds owner separately from task ID and cannot claim a differen
  const store=postgresSuperbrainStore(db);
  assert.equal(await store.claim("worker",id,"synthetic-acceptance"),null);
 });
+
+test("scoped worker tick rejects non-synthetic owner before any SQL",async()=>{
+ let calls=0;
+ const db={query:async()=>{calls++;return {rows:[],rowCount:0};}};
+ await assert.rejects(()=>runLabWorkerTick({
+  db,handlers:{},workerId:"worker",maxTasks:1,
+  taskId:id,ownerId:"real-user"
+ }),/SCOPED_SYNTHETIC_OWNER_REQUIRED/);
+ assert.equal(calls,0);
+});
