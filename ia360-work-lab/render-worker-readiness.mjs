@@ -7,9 +7,12 @@ export function assessRenderWorkerReadiness({service,environmentKeys=[]}={}){
  if(!service||typeof service!=="object")throw Error("RENDER_SERVICE_REQUIRED");
  const keys=new Set(environmentKeys);
  const blockers=[];
- if(service.plan!=="free")blockers.push("NON_FREE_PLAN");
- if(service.runtime!=="node")blockers.push("NODE_RUNTIME_REQUIRED");
- if(service.autoDeploy!==false)blockers.push("AUTO_DEPLOY_MUST_BE_OFF");
+ const details=service.serviceDetails??service;
+ const runtime=details.runtime??details.env;
+ const autoDeploy=service.autoDeploy;
+ if(details.plan!=="free")blockers.push("NON_FREE_PLAN");
+ if(runtime!=="node")blockers.push("NODE_RUNTIME_REQUIRED");
+ if(autoDeploy!==false&&autoDeploy!=="no")blockers.push("AUTO_DEPLOY_MUST_BE_OFF");
  for(const key of ["IA360_SUPERBRAIN_LAB_DATABASE_URL","IA360_SUPERBRAIN_LAB_BRANCH",
   "IA360_SUPERBRAIN_LAB_ENABLED","IA360_SUPERBRAIN_LAB_WORKER_APPROVED"]){
   if(!keys.has(key))blockers.push("MISSING_"+key);
