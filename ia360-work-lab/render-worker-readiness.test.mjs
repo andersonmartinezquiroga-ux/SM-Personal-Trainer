@@ -28,3 +28,15 @@ test("nonfree, wrong runtime or autodeploy are blocked",()=>{
  });
  assert.deepEqual(report.blockers.slice(0,3),["NON_FREE_PLAN","NODE_RUNTIME_REQUIRED","AUTO_DEPLOY_MUST_BE_OFF"]);
 });
+
+test("actual Render API service shape is supported, but absent dedicated lab variables block activation",()=>{
+ const report=assessRenderWorkerReadiness({
+  service:{autoDeploy:"no",serviceDetails:{plan:"free",runtime:"node"}},
+  environmentKeys:["DATABASE_URL","PILOT_NEON_READONLY"]
+ });
+ assert.equal(report.readyForManualReview,false);
+ assert.equal(report.blockers.includes("NON_FREE_PLAN"),false);
+ assert.equal(report.blockers.includes("NODE_RUNTIME_REQUIRED"),false);
+ assert.equal(report.blockers.includes("AUTO_DEPLOY_MUST_BE_OFF"),false);
+ assert.ok(report.blockers.includes("MISSING_IA360_SUPERBRAIN_LAB_DATABASE_URL"));
+});
