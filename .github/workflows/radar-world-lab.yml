@@ -37,3 +37,5 @@ jobs:
         run: python radar-world-lab/test_run_existing_neon_worker.py
       - name: Render existing-service reuse preflight
         run: python radar-world-lab/render_reuse_preflight.py
+      - name: Render worker safe telemetry regression
+        run: python radar-world-lab/test_render_worker_telemetry.py
