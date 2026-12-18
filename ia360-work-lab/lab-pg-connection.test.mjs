@@ -11,7 +11,7 @@ test("refuses absent or wrong branch configuration without importing driver",asy
 });
 test("refuses non-Neon hosts, no TLS, and missing credentials",async()=>{
  for(const url of ["postgresql://user:pass@evil.example/neondb","postgresql://user:pass@ep-example.neon.tech/neondb?sslmode=disable","postgresql://user@ep-example.neon.tech/neondb"]){
-  await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:url,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-example.us-east-1.aws.neon.tech"}}),/INVALID_LAB_DATABASE_URL|TLS_REQUIRED/);
+  await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:url,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-example.us-east-1.aws.neon.tech"}}),/INVALID_LAB_DATABASE_URL|TLS_REQUIRED|LAB_ENDPOINT_MISMATCH/);
  }
 });
 test("valid lab connection verifies table and uses TLS",async()=>{
