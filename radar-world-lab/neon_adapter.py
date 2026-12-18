@@ -13,19 +13,24 @@ FINISH_SQL = "SELECT public.ia360_finish_task_lab(%s,%s,%s,%s,%s,%s,%s)"
 def claim_one(connection, owner_id, worker_id, lease_seconds=120):
     if not owner_id or not worker_id or not 30 <= lease_seconds <= 600:
         raise ValueError("invalid claim arguments")
-    with connection.cursor() as cur:
-        cur.execute(CLAIM_SQL, (owner_id, worker_id, lease_seconds))
-        row = cur.fetchone()
-    connection.commit()
-    if row is None:
-        return None
-    keys = ("id","owner_id","intent","specialist","approval_required","status","lease_token")
-    if len(row) != len(keys):
-        raise RuntimeError("invalid_claim_shape")
-    task = dict(zip(keys, row))
-    if task["owner_id"] != owner_id or task["status"] != "running" or not isinstance(task["lease_token"], int) or task["lease_token"] < 1:
-        raise RuntimeError("invalid_claim_scope_or_fencing")
-    return task
+    try:
+        with connection.cursor() as cur:
+            cur.execute(CLAIM_SQL, (owner_id, worker_id, lease_seconds))
+            row = cur.fetchone()
+        if row is None:
+            connection.commit()
+            return None
+        keys = ("id","owner_id","intent","specialist","approval_required","status","lease_token")
+        if len(row) != len(keys):
+            raise RuntimeError("invalid_claim_shape")
+        task = dict(zip(keys, row))
+        if task["owner_id"] != owner_id or task["status"] != "running" or not isinstance(task["lease_token"], int) or task["lease_token"] < 1:
+            raise RuntimeError("invalid_claim_scope_or_fencing")
+        connection.commit()
+        return task
+    except Exception:
+        connection.rollback()
+        raise
 
 def finish_one(connection, task, worker_id, status, result_ref=None, error_code=None):
     if status not in ("succeeded","failed","needs_approval"):
