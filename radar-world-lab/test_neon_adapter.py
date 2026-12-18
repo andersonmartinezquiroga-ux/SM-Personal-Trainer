@@ -31,7 +31,13 @@ def test():
         finish_one(db2,{"id":"x","owner_id":"owner","lease_token":1},"worker","submitted")
     except ValueError: pass
     else: raise AssertionError("unsafe terminal status accepted")
-    return {"status":"passed","checks":8}
+    for invalid in [("uuid-2","other-owner","search","radar",False,"running",1),
+                    ("uuid-3","owner","search","radar",False,"queued",1),
+                    ("uuid-4","owner","search","radar",False,"running",0)]:
+        try: claim_one(DB([invalid]),"owner","worker")
+        except RuntimeError as exc: assert str(exc)=="invalid_claim_scope_or_fencing"
+        else: raise AssertionError("unsafe claim accepted")
+    return {"status":"passed","checks":11}
 
 if __name__=="__main__":
     print(test())
