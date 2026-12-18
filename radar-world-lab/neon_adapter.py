@@ -2,12 +2,12 @@
 
 No automatic migration, network access or external submissions on import.
 Caller must supply an existing authenticated psycopg connection and owner id.
-Requires staged migration neon_reuse_existing_tasks_lab.sql applied separately.
+Requires radar-only claim function neon_radar_scoped_claim_staged.sql applied separately.
 """
 import json
 import uuid
 
-CLAIM_SQL = "SELECT id,owner_id,intent,specialist,approval_required,status,lease_token FROM public.ia360_claim_task_lab(%s,%s,%s)"
+CLAIM_SQL = "SELECT id,owner_id,intent,specialist,approval_required,status,lease_token FROM public.ia360_claim_radar_task_lab(%s,%s,%s)"
 FINISH_SQL = "SELECT public.ia360_finish_task_lab(%s,%s,%s,%s,%s,%s,%s)"
 
 def claim_one(connection, owner_id, worker_id, lease_seconds=120):
@@ -26,8 +26,8 @@ def claim_one(connection, owner_id, worker_id, lease_seconds=120):
         task = dict(zip(keys, row))
         if task["owner_id"] != owner_id or task["status"] != "running" or not isinstance(task["lease_token"], int) or task["lease_token"] < 1:
             raise RuntimeError("invalid_claim_scope_or_fencing")
-        # Shared claim SQL is not specialist-scoped. Roll back immediately rather
-        # than leasing a task owned by Súpercerebro, Kairós or another agent.
+        # Defense in depth: the SQL function is specialist-scoped, and any
+        # unexpected task is still rolled back before committing the lease.
         if task["specialist"] != "radar":
             raise RuntimeError("non_radar_task_claim_rolled_back")
         connection.commit()
