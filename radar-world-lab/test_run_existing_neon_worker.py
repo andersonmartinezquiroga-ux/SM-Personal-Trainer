@@ -1,0 +1,31 @@
+from run_existing_neon_worker import execute, configuration
+
+class Cursor:
+    def __init__(self,db):self.db=db
+    def __enter__(self):return self
+    def __exit__(self,*a):return False
+    def execute(self,sql,args):self.db.calls.append((sql,args))
+    def fetchone(self):return self.db.rows.pop(0)
+class DB:
+    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False
+    def cursor(self):return Cursor(self)
+    def commit(self):pass
+    def close(self):self.closed=True
+
+def test():
+    env={"RADAR_LAB_DATABASE_URL":"postgresql://user:fake@lab.example/neondb",
+         "RADAR_LAB_OWNER_ID":"owner","RADAR_LAB_ENABLE":"1"}
+    db=DB()
+    result=execute(env,lambda url:db)
+    assert db.closed and result["worked"] and result["persisted"]
+    assert result["submitted"] is False and result["receipt"] is None
+    assert result["status"]=="needs_approval" and len(db.calls)==2
+    assert db.calls[1][1][3]==11
+    for key in ("RADAR_LAB_ENABLE","RADAR_LAB_OWNER_ID","RADAR_LAB_DATABASE_URL"):
+        bad=dict(env);bad.pop(key)
+        try:configuration(bad)
+        except ValueError:pass
+        else:raise AssertionError("missing safety configuration allowed")
+    return "opt-in Neon worker: PASS"
+
+if __name__=="__main__":print(test())
