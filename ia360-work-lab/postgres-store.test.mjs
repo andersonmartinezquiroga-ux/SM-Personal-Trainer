@@ -18,6 +18,8 @@ test("claim atomically excludes tasks awaiting approval",async()=>{
  assert.equal(await postgresSuperbrainStore(db).claim("worker-1"),null);
  assert.match(sql,/approval_required=false/);
  assert.match(sql,/FOR UPDATE SKIP LOCKED/);
+ assert.match(sql,/WHERE status='queued'/);
+ assert.doesNotMatch(sql,/OR \(status='running'/);
 });
 test("finish requires active lease ownership",async()=>{
  let sql,params;
@@ -28,14 +30,14 @@ test("finish requires active lease ownership",async()=>{
  assert.deepEqual(params,["task1","w1","succeeded","receipt",null]);
 });
 
-test("expired leases beyond retry budget become failed",async()=>{
+test("all expired leases require review rather than automatic replay",async()=>{
  let sql;
  const db={async query(q){sql=q;return {rowCount:2};}};
  const n=await postgresSuperbrainStore(db).reapExhausted();
  assert.equal(n,2);
- assert.match(sql,/RETRIES_EXHAUSTED/);
+ assert.match(sql,/LEASE_EXPIRED_REVIEW/);
  assert.match(sql,/lease_until < now\(\)/);
- assert.match(sql,/attempt_count >= max_attempts/);
+ assert.doesNotMatch(sql,/attempt_count >= max_attempts/);
 });
 
 test("invalid finish status is rejected before database access",async()=>{
