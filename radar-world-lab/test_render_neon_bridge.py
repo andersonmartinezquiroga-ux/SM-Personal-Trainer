@@ -25,6 +25,9 @@ def test():
         try:inspect_exact_public_url(lambda *a:None,url, {"https://example.org/job"})
         except ValueError:pass
         else:raise AssertionError("unsafe URL allowed")
-    try:inspect_exact_public_url(lambda *a:None,"https://example.org/other",{"https://example.org/job"})\n    except ValueError:pass\n    else:raise AssertionError("unreviewed URL allowed")\n    return "Render bridge: PASS"
+    try:inspect_exact_public_url(lambda *a:None,"https://example.org/other",{"https://example.org/job"})
+    except ValueError:pass
+    else:raise AssertionError("unreviewed URL allowed")
+    return "Render bridge: PASS"
 
 if __name__=="__main__":print(test())
