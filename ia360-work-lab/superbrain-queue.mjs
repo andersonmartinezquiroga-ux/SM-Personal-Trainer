@@ -30,7 +30,7 @@ export class SuperbrainQueue {
   return {id:saved.id,status:saved.status,specialist:saved.specialist};
  }
  async status(ownerId,id){
-  const task=await this.store.get(id);
+  const task=await this.store.get(id,ownerId);
   if(!task||task.ownerId!==ownerId)return null; // avoid leaking cross-user tasks
   return {id:task.id,status:task.status,resultRef:task.resultRef??null,
     errorCode:task.errorCode??null};
