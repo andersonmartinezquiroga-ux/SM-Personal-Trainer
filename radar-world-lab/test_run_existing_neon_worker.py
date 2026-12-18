@@ -16,7 +16,7 @@ def test():
     env={"RADAR_LAB_DATABASE_URL":"postgresql://user:fake@lab.example/neondb",
          "RADAR_LAB_OWNER_ID":"owner","RADAR_LAB_ENABLE":"1"}
     db=DB()
-    result=execute(env,lambda url:db)
+    result=execute(env,lambda url,**kwargs:db)
     assert db.closed and result["worked"] and result["persisted"]
     assert result["submitted"] is False and result["receipt"] is None
     assert result["status"]=="needs_approval" and len(db.calls)==2
@@ -26,6 +26,12 @@ def test():
         try:configuration(bad)
         except ValueError:pass
         else:raise AssertionError("missing safety configuration allowed")
+    failed=DB()
+    failed.rows[-1]=(False,)
+    try:execute(env,lambda url,**kwargs:failed)
+    except RuntimeError as exc:assert str(exc)=="fenced_completion_not_persisted"
+    else:raise AssertionError("failed fenced completion was silently accepted")
+    assert failed.closed
     return "opt-in Neon worker: PASS"
 
 if __name__=="__main__":print(test())
