@@ -37,12 +37,19 @@ def finish_one(connection, task, worker_id, status, result_ref=None, error_code=
         raise ValueError("invalid status")
     if not task or not worker_id:
         raise ValueError("missing task/worker")
-    with connection.cursor() as cur:
-        cur.execute(FINISH_SQL, (task["id"], task["owner_id"], worker_id,
-                    task["lease_token"], status, result_ref, error_code))
-        row = cur.fetchone()
-    connection.commit()
-    return bool(row and row[0] is True)
+    try:
+        with connection.cursor() as cur:
+            cur.execute(FINISH_SQL, (task["id"], task["owner_id"], worker_id,
+                        task["lease_token"], status, result_ref, error_code))
+            row = cur.fetchone()
+        if not row or row[0] is not True:
+            connection.rollback()
+            return False
+        connection.commit()
+        return True
+    except Exception:
+        connection.rollback()
+        raise
 
 def prepare_only(connection, owner_id, worker_id):
     """Claim and persist a review-required result; never claim submission."""
