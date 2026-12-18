@@ -33,3 +33,5 @@ jobs:
         run: python radar-world-lab/test_render_neon_bridge.py
       - name: Render authenticated inspector transport regression
         run: python radar-world-lab/test_render_inspector_transport.py
+      - name: Existing Neon worker single-cycle regression
+        run: python radar-world-lab/test_run_existing_neon_worker.py
