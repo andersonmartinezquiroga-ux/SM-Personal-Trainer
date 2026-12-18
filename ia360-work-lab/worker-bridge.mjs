@@ -7,6 +7,8 @@ export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat
  if(!queue || typeof queue.claim!=="function" || typeof queue.finish!=="function")
   throw Error("QUEUE_REQUIRED");
  if(!handlers || typeof handlers!=="object")throw Error("HANDLERS_REQUIRED");
+ if(taskId!==null && (typeof ownerId!=="string" || !ownerId.startsWith("synthetic-")))
+  throw Error("SCOPED_SYNTHETIC_OWNER_REQUIRED");
  const task=await queue.claim(workerId,taskId,ownerId);
  if(!task)return {processed:false};
  const handler=Object.hasOwn(handlers,task.specialist)?handlers[task.specialist]:null;
