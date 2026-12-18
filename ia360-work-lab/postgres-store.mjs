@@ -21,19 +21,21 @@ export function postgresSuperbrainStore(db){
      error_code AS "errorCode" FROM ${table} WHERE id=$1`,[id]);
    return r.rows[0]??null;
   },
-  async claim(workerId,taskId=null){
+  async claim(workerId,taskId=null,ownerId=null){
+   if(taskId!==null && (typeof ownerId!=="string"||!ownerId.startsWith("synthetic-")))
+    throw Error('SCOPED_SYNTHETIC_OWNER_REQUIRED');
    if(taskId!==null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId))
     throw Error('INVALID_SCOPED_TASK_ID');
    const r=await db.query(`WITH candidate AS (
     SELECT id FROM ${table}
     WHERE status='queued'
-      AND ($2::uuid IS NULL OR id=$2::uuid)
+      AND ($2::uuid IS NULL OR (id=$2::uuid AND owner_id=$3))
       AND approval_required=false AND attempt_count < max_attempts
     ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
    ) UPDATE ${table} t SET status='running',lease_owner=$1,
     lease_until=now()+interval '5 minutes',attempt_count=t.attempt_count+1,updated_at=now()
     FROM candidate WHERE t.id=candidate.id
-    RETURNING t.id,t.owner_id AS "ownerId",t.intent,t.specialist,t.attempt_count AS "attemptCount"`,[workerId,taskId]);
+    RETURNING t.id,t.owner_id AS "ownerId",t.intent,t.specialist,t.attempt_count AS "attemptCount"`,[workerId,taskId,ownerId]);
    return r.rows[0]??null;
   },
   // Fail closed on ALL expired leases: previous handler may have completed an external action.
