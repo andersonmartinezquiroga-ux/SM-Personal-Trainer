@@ -15,14 +15,15 @@ class DB:
 
 def test():
     env={"RADAR_LAB_DATABASE_URL":"postgresql://user:fake@lab.example/neondb",
-         "RADAR_LAB_OWNER_ID":"owner","RADAR_LAB_ENABLE":"1"}
+         "RADAR_LAB_OWNER_ID":"owner","RADAR_LAB_ENABLE":"1",
+         "RADAR_LAB_BRANCH_VERIFIED":"br-long-poetry-aw1aojd0"}
     db=DB()
     result=execute(env,lambda url,**kwargs:db)
     assert db.closed and result["worked"] and result["persisted"]
     assert result["submitted"] is False and result["receipt"] is None
     assert result["status"]=="needs_approval" and len(db.calls)==2
     assert db.calls[1][1][3]==11
-    for key in ("RADAR_LAB_ENABLE","RADAR_LAB_OWNER_ID","RADAR_LAB_DATABASE_URL"):
+    for key in ("RADAR_LAB_ENABLE","RADAR_LAB_OWNER_ID","RADAR_LAB_DATABASE_URL","RADAR_LAB_BRANCH_VERIFIED"):
         bad=dict(env);bad.pop(key)
         try:configuration(bad)
         except ValueError:pass
