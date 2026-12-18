@@ -26,6 +26,10 @@ def claim_one(connection, owner_id, worker_id, lease_seconds=120):
         task = dict(zip(keys, row))
         if task["owner_id"] != owner_id or task["status"] != "running" or not isinstance(task["lease_token"], int) or task["lease_token"] < 1:
             raise RuntimeError("invalid_claim_scope_or_fencing")
+        # Shared claim SQL is not specialist-scoped. Roll back immediately rather
+        # than leasing a task owned by Súpercerebro, Kairós or another agent.
+        if task["specialist"] != "radar":
+            raise RuntimeError("non_radar_task_claim_rolled_back")
         connection.commit()
         return task
     except Exception:
