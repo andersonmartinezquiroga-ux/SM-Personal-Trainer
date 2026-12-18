@@ -1,16 +1,23 @@
-import {launchSuperbrainLab} from "./lab-launcher.mjs";
+import {preflightSuperbrainLab} from "./lab-preflight.mjs";
 import {createExecutorHealthHandler} from "./executor-health-bridge.mjs";
 
 /**
- * Safe starter wiring for the existing Render Playwright executor.
- * Read-only health handler only. Never submits jobs or changes external state.
- * No activation on import.
+ * Two independent read-only checks. Health checks are NOT task handlers:
+ * they do not produce durable task receipts and cannot mark work succeeded.
+ * No worker starts, no writes or external submissions.
  */
-export async function launchReadOnlyExecutorLab({
- env=process.env,fetchImpl=globalThis.fetch,launch=launchSuperbrainLab
+export async function checkExistingExecutorAndNeon({
+ env=process.env,fetchImpl=globalThis.fetch,
+ preflight=preflightSuperbrainLab
 }={}){
- const handlers={kairos:createExecutorHealthHandler({
-  baseUrl:"https://sjm-playwright-executor.onrender.com",fetchImpl
- })};
- return launch({env,handlers});
+ const neon=await preflight({env});
+ let executor={reachable:false,code:"EXECUTOR_UNAVAILABLE"};
+ try{
+  const health=createExecutorHealthHandler({
+   baseUrl:"https://sjm-playwright-executor.onrender.com",fetchImpl
+  });
+  const result=await health({id:"synthetic-readonly-check",ownerId:"lab"});
+  executor={reachable:result.reachable===true,code:result.reachable?"EXECUTOR_REACHABLE":"EXECUTOR_UNAVAILABLE"};
+ }catch{executor={reachable:false,code:"EXECUTOR_UNAVAILABLE"};}
+ return {neon,executor,workerStarted:false,externalActions:false};
 }
