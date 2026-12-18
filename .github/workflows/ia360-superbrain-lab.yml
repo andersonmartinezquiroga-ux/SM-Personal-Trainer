@@ -1,0 +1,22 @@
+name: IA360 Superbrain Lab Tests
+on:
+  push:
+    branches:
+      - lab/ia360-work-autonomo-1812
+    paths:
+      - 'ia360-work-lab/**'
+      - '.github/workflows/ia360-superbrain-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run isolated unit tests
+        run: node --test ia360-work-lab/*.test.mjs
