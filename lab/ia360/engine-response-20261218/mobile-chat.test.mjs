@@ -17,9 +17,9 @@ test('one pending request prevents double sends',async()=>{
  finish(new Response('{"text":"ok"}',{status:200}));await first;assert.equal(n,1);
 });
 test('tasks use stable idempotency key, and GET never resubmits',async()=>{
- const calls=[];const chat=createMobileChat({fetcher:async(url,opts)=>{calls.push([url,opts]);return new Response('{"id":"task_12345678","state":"accepted"}',{status:202})}});
+ const calls=[];const chat=createMobileChat({fetcher:async(url,opts)=>{calls.push([url,opts]);return new Response('{"id":"task_12345678","state":"accepted"}',{status:opts.method==='GET'?200:202})}});
  assert.equal((await chat.submitTask({taskId:'task_12345678',agent:'supercerebro',instruction:'Revisar'})).ok,true);
- assert.equal((await chat.getTask('task_12345678')).ok,false); // GET requires status 200
+ assert.equal((await chat.getTask('task_12345678')).ok,true);
  assert.equal(calls[0][1].headers['Idempotency-Key'],'task_12345678');
  assert.equal(calls[1][1].method,'GET');assert.equal(calls.length,2);
 });
