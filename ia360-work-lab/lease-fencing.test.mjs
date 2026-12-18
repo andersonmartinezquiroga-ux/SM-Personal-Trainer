@@ -10,6 +10,7 @@ test("each claimed task uses a fresh fencing identity even when worker name is r
    owners.push(params[0]);
    return {rows:owners.length<=2?[{id:"synthetic-"+owners.length,ownerId:"synthetic",intent:"test",specialist:"kairos"}]:[],rowCount:1};
   }
+  if(sql.includes("lease_owner=$2")&&sql.includes("lease_until=now()"))return {rowCount:1,rows:[{id:params[0]}]};
   if(sql.includes("SET status=$3"))return {rowCount:1,rows:[{id:params[0]}]};
   throw Error("UNEXPECTED_SQL");
  }};
