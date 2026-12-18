@@ -26,7 +26,7 @@ def prepare_task(payload, verified_owner):
 # Only the gateway, after authentication, may execute this parameterized SQL.
 # Never accept owner_id, status, or approval_required from a client request.
 INSERT_SQL = """INSERT INTO public.ia360_superbrain_tasks_lab
-(owner_id,idempotency_hash,intent,specialist,approval_required,status)
-VALUES (%(owner_id)s,%(idempotency_hash)s,%(intent)s,%(specialist)s,
+(id,owner_id,idempotency_hash,intent,specialist,approval_required,status)
+VALUES (gen_random_uuid(),%(owner_id)s,%(idempotency_hash)s,%(intent)s,%(specialist)s,
 %(approval_required)s,%(status)s)
 ON CONFLICT (owner_id,idempotency_hash) DO NOTHING RETURNING id"""
