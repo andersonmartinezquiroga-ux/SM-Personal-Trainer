@@ -12,9 +12,10 @@ class Cursor:
     def fetchone(self): return self.db.rows.pop(0)
 
 class DB:
-    def __init__(self, rows): self.rows=list(rows);self.calls=[];self.commits=0
+    def __init__(self, rows): self.rows=list(rows);self.calls=[];self.commits=0;self.rollbacks=0
     def cursor(self): return Cursor(self)
     def commit(self): self.commits+=1
+    def rollback(self): self.rollbacks+=1
 
 def test():
     db=DB([("uuid-1","owner","search","radar",True,"running",3),(True,)])
@@ -34,10 +35,12 @@ def test():
     for invalid in [("uuid-2","other-owner","search","radar",False,"running",1),
                     ("uuid-3","owner","search","radar",False,"queued",1),
                     ("uuid-4","owner","search","radar",False,"running",0)]:
-        try: claim_one(DB([invalid]),"owner","worker")
+        invalid_db=DB([invalid])
+        try: claim_one(invalid_db,"owner","worker")
         except RuntimeError as exc: assert str(exc)=="invalid_claim_scope_or_fencing"
         else: raise AssertionError("unsafe claim accepted")
-    return {"status":"passed","checks":11}
+        assert invalid_db.commits==0 and invalid_db.rollbacks==1
+    return {"status":"passed","checks":14}
 
 if __name__=="__main__":
     print(test())
