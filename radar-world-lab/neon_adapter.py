@@ -20,7 +20,12 @@ def claim_one(connection, owner_id, worker_id, lease_seconds=120):
     if row is None:
         return None
     keys = ("id","owner_id","intent","specialist","approval_required","status","lease_token")
-    return dict(zip(keys, row))
+    if len(row) != len(keys):
+        raise RuntimeError("invalid_claim_shape")
+    task = dict(zip(keys, row))
+    if task["owner_id"] != owner_id or task["status"] != "running" or not isinstance(task["lease_token"], int) or task["lease_token"] < 1:
+        raise RuntimeError("invalid_claim_scope_or_fencing")
+    return task
 
 def finish_one(connection, task, worker_id, status, result_ref=None, error_code=None):
     if status not in ("succeeded","failed","needs_approval"):
