@@ -24,6 +24,7 @@ def test():
     assert r["status"]=="needs_approval" and r["submitted"] is False
     assert r["receipt"] is None
     assert db.calls[0][1]==("owner","worker",120)
+    assert "ia360_claim_radar_task_lab" in db.calls[0][0]
     assert db.calls[1][1][3]==3
     assert db.commits==2
     db2=DB([None])
