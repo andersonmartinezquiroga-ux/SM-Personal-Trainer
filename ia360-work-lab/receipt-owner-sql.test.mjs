@@ -13,9 +13,9 @@ test("receipt lookup filters by owner in database query",async()=>{
  assert.deepEqual(params,["123e4567-e89b-42d3-a456-426614174000","owner-a"]);
 });
 test("receipt lookup does not return a mismatched owner even if store violates filter",async()=>{
- const store={insertIfAbsent:async()=>{},get:async()=>({id:"t",ownerId:"other",status:"succeeded",resultRef:"secret"}),
+ const store={insertIfAbsent:async()=>{},get:async()=>({id:"123e4567-e89b-42d3-a456-426614174000",ownerId:"other",status:"succeeded",resultRef:"secret"}),
   claim:async()=>null,finish:async()=>true};
- assert.equal(await new SuperbrainQueue(store).status("owner-a","t"),null);
+ assert.equal(await new SuperbrainQueue(store).status("owner-a","123e4567-e89b-42d3-a456-426614174000"),null);
 });
 
 test("receipt lookup rejects missing owner and task before database access",async()=>{
@@ -26,5 +26,14 @@ test("receipt lookup rejects missing owner and task before database access",asyn
   await assert.rejects(()=>queue.status(ownerId,"123e4567-e89b-42d3-a456-426614174000"),/OWNER_REQUIRED/);
  }
  await assert.rejects(()=>queue.status("owner-a",""),/TASK_ID_REQUIRED/);
+ assert.equal(queries,0);
+});
+
+test("invalid receipt task UUID is rejected without SQL",async()=>{
+ let queries=0;
+ const queue=new SuperbrainQueue(postgresSuperbrainStore({query:async()=>{queries++;return {rows:[]};}}));
+ for(const id of ["not-a-uuid","123", "00000000-0000-0000-0000-000000000000"]){
+  await assert.rejects(()=>queue.status("owner-a",id),/INVALID_TASK_ID/);
+ }
  assert.equal(queries,0);
 });
