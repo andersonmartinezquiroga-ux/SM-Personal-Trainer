@@ -16,9 +16,9 @@ export function postgresSuperbrainStore(db){
     [t.id,t.ownerId,t.idempotencyHash,t.intent,t.specialist,t.approvalRequired,t.status,t.attemptCount,t.maxAttempts,t.createdAt]);
    return r.rows[0];
   },
-  async get(id){
+  async get(id,ownerId=null){
    const r=await db.query(`SELECT id,owner_id AS "ownerId",status,result_ref AS "resultRef",
-     error_code AS "errorCode" FROM ${table} WHERE id=$1`,[id]);
+     error_code AS "errorCode" FROM ${table} WHERE id=$1 AND ($2::text IS NULL OR owner_id=$2)`,[id,ownerId]);
    return r.rows[0]??null;
   },
   async claim(workerId,taskId=null,ownerId=null){
