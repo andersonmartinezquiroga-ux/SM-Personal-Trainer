@@ -7,13 +7,13 @@ test("host cannot start without explicit opt-in",async()=>{
  assert.equal(connected,false);
 });
 test("host rejects absent reviewed handlers before connecting",async()=>{
- await assert.rejects(()=>startSuperbrainLabHost({env:{IA360_SUPERBRAIN_LAB_ENABLED:"true"},handlers:{}}),/REVIEWED_HANDLERS_REQUIRED/);
+ await assert.rejects(()=>startSuperbrainLabHost({env:{IA360_SUPERBRAIN_LAB_ENABLED:"true",IA360_SUPERBRAIN_LAB_WORKER_APPROVED:"true"},handlers:{}}),/REVIEWED_HANDLERS_REQUIRED/);
 });
 test("host starts existing scheduler and closes client on stop",async()=>{
  let started=0,stopped=0,closed=0;
  const db={end:async()=>{closed++;}};
  const host=await startSuperbrainLabHost({
-  env:{IA360_SUPERBRAIN_LAB_ENABLED:"true"},handlers:{kairos:async()=>({resultRef:"synthetic"})},
+  env:{IA360_SUPERBRAIN_LAB_ENABLED:"true",IA360_SUPERBRAIN_LAB_WORKER_APPROVED:"true"},handlers:{kairos:async()=>({resultRef:"synthetic"})},
   connect:async()=>db,diagnostic:async()=>({ready:true,byStatus:{}}),
   schedulerFactory:options=>{
    assert.equal(options.intervalMs,60000);
@@ -31,7 +31,7 @@ test("host starts existing scheduler and closes client on stop",async()=>{
 test("host closes database on failed readiness",async()=>{
  let closed=0;
  await assert.rejects(()=>startSuperbrainLabHost({
-  env:{IA360_SUPERBRAIN_LAB_ENABLED:"true"},handlers:{kairos:()=>{}},
+  env:{IA360_SUPERBRAIN_LAB_ENABLED:"true",IA360_SUPERBRAIN_LAB_WORKER_APPROVED:"true"},handlers:{kairos:()=>{}},
   connect:async()=>({end:async()=>{closed++;}}),diagnostic:async()=>({ready:false})
  }),/LAB_STORE_NOT_READY/);
  assert.equal(closed,1);
