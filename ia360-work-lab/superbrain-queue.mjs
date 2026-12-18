@@ -32,6 +32,8 @@ export class SuperbrainQueue {
  async status(ownerId,id){
   if(typeof ownerId!=="string" || !ownerId.trim())throw Error("OWNER_REQUIRED");
   if(typeof id!=="string" || !id.trim())throw Error("TASK_ID_REQUIRED");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
+   throw Error("INVALID_TASK_ID");
   const task=await this.store.get(id,ownerId);
   if(!task||task.ownerId!==ownerId)return null; // avoid leaking cross-user tasks
   return {id:task.id,status:task.status,resultRef:task.resultRef??null,
