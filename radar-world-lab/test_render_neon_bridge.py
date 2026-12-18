@@ -28,6 +28,11 @@ def test():
     try:inspect_exact_public_url(lambda *a:None,"https://example.org/other",{"https://example.org/job"})
     except ValueError:pass
     else:raise AssertionError("unreviewed URL allowed")
+    attempted=[]
+    try:inspect_exact_public_url(lambda *a:attempted.append(a),"https://example.org/other",{"https://example.org/job"})
+    except ValueError:pass
+    else:raise AssertionError("unreviewed URL allowed")
+    assert not attempted, "unreviewed URL reached transport"
     return "Render bridge: PASS"
 
 if __name__=="__main__":print(test())
