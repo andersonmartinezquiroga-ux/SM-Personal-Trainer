@@ -9,7 +9,7 @@ class Cursor:
         if self.db.calls[-1][0].startswith("SELECT current_user,"):return (self.db.role,self.db.branch_id)
         return self.db.rows.pop(0)
 class DB:
-    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0;self.role="ia360_lab_planner_writer";self.branch_id="br-long-poetry-aw1aojd0"
+    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0;self.role="ia360_radar_worker_lab_1812";self.branch_id="br-long-poetry-aw1aojd0"
     def cursor(self):return Cursor(self)
     def commit(self):pass
     def rollback(self):self.rollbacks+=1
