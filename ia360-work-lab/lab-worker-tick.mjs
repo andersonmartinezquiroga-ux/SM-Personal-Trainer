@@ -11,6 +11,8 @@ import {createLeaseHeartbeat} from "./lease-heartbeat.mjs";
  */
 export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5,taskId=null,ownerId=null}){
  if(taskId!==null && maxTasks!==1)throw Error('SCOPED_TICK_LIMIT_REQUIRED');
+ if(taskId!==null && (typeof ownerId!=="string" || !ownerId.startsWith("synthetic-")))
+  throw Error('SCOPED_SYNTHETIC_OWNER_REQUIRED');
  if(!Number.isSafeInteger(maxTasks)||maxTasks<1||maxTasks>25)
   throw Error("INVALID_TICK_LIMIT");
  if(typeof workerId!=="string"||!workerId.trim())throw Error("WORKER_REQUIRED");
