@@ -1,0 +1,25 @@
+name: Radar Mundial laboratory checks
+on:
+  push:
+    branches:
+      - lab/ia360-work-autonomo-1812
+    paths:
+      - radar-world-lab/**
+      - .github/workflows/radar-world-lab.yml
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Opportunity admission
+        run: python radar-world-lab/radar_admission.py --self-test
+      - name: Idempotent lease queue
+        run: python radar-world-lab/radar_queue.py
+      - name: Persisted worker lifecycle
+        run: python radar-world-lab/radar_worker.py --self-test
