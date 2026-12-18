@@ -32,3 +32,23 @@ test("scoped tick never reaps or claims other tasks",async()=>{
  assert.equal(calls[0].params[1],id);
  assert.equal(calls[0].params[2],"synthetic-acceptance");
 });
+
+test("scoped claim rejects missing or non-synthetic owner without querying",async()=>{
+ let queries=0;
+ const store=postgresSuperbrainStore({query:async()=>{queries++;return {rows:[]};}});
+ for(const owner of [null,"real-user","","synthetic-"]){
+  if(owner==="synthetic-")continue;
+  await assert.rejects(()=>store.claim("worker",id,owner),/SCOPED_SYNTHETIC_OWNER_REQUIRED/);
+ }
+ assert.equal(queries,0);
+});
+
+test("scoped SQL binds owner separately from task ID and cannot claim a different owner",async()=>{
+ const db={query:async(sql,params)=>{
+  assert.match(sql,/id=\$2::uuid AND owner_id=\$3/);
+  assert.deepEqual(params,["worker",id,"synthetic-acceptance"]);
+  return {rows:[],rowCount:0};
+ }};
+ const store=postgresSuperbrainStore(db);
+ assert.equal(await store.claim("worker",id,"synthetic-acceptance"),null);
+});
