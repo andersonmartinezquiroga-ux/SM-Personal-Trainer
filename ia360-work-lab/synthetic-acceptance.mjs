@@ -24,10 +24,7 @@ export async function runSyntheticAcceptance({db,ownerId="synthetic-acceptance",
  if(submitted.id!==repeated.id)throw Error("IDEMPOTENCY_FAILED");
  const before=await queue.status(ownerId,submitted.id);
  if(before?.status!=="queued")throw Error("SYNTHETIC_TASK_NOT_QUEUED");
- // The generic worker can claim unrelated queued tasks. Never invoke it from
- // synthetic acceptance until a database-enforced task-id claim scope exists.
- throw Error("SYNTHETIC_CLAIM_SCOPE_NOT_IMPLEMENTED");
- const tick=await runLabWorkerTick({db,handlers,workerId,maxTasks:1});
+ const tick=await runLabWorkerTick({db,handlers,workerId,maxTasks:1,taskId:submitted.id});
  const after=await queue.status(ownerId,submitted.id);
  if(after?.status!=="succeeded"||!after.resultRef)
   throw Error("SYNTHETIC_RECEIPT_MISSING");
