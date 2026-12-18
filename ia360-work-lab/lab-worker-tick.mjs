@@ -1,0 +1,24 @@
+import {postgresSuperbrainStore} from "./postgres-store.mjs";
+import {SuperbrainQueue} from "./superbrain-queue.mjs";
+import {runOneSuperbrainTask} from "./worker-bridge.mjs";
+
+/**
+ * One bounded execution tick, suitable for an external scheduler.
+ * No timers, credentials, network endpoints or production deployment here.
+ * The host must supply an authorized laboratory pg client and reviewed handlers.
+ */
+export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5}){
+ if(!Number.isSafeInteger(maxTasks)||maxTasks<1||maxTasks>25)
+  throw Error("INVALID_TICK_LIMIT");
+ if(typeof workerId!=="string"||!workerId.trim())throw Error("WORKER_REQUIRED");
+ const store=postgresSuperbrainStore(db);
+ const queue=new SuperbrainQueue(store);
+ const exhausted=await store.reapExhausted();
+ const outcomes=[];
+ for(let i=0;i<maxTasks;i++){
+  const result=await runOneSuperbrainTask(queue,handlers,workerId);
+  if(!result.processed)break;
+  outcomes.push(result);
+ }
+ return {exhausted,processed:outcomes.length,outcomes,liveSchedulerEnabled:false};
+}
