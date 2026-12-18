@@ -20,7 +20,7 @@ test("full synthetic queue lifecycle: idempotent submit, scoped claim, lease, re
   }
   if(sql.includes("LEASE_EXPIRED_REVIEW"))throw Error("SCOPED_TEST_MUST_NOT_REAP");
   if(sql.includes("SKIP LOCKED")){
-   assert.equal(params[1],id);
+   assert.equal(params[1],id);\n   assert.equal(params[2],"synthetic-acceptance");
    const t=tasks.get(id);
    if(t.status!=="queued")return {rows:[],rowCount:0};
    t.status="running";
