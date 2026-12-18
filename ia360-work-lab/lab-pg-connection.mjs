@@ -6,12 +6,14 @@
 export async function connectSuperbrainLab({env=process.env,loadPg=()=>import("pg")}={}){
  const url=env.IA360_SUPERBRAIN_LAB_DATABASE_URL;
  const expectedBranch=env.IA360_SUPERBRAIN_LAB_BRANCH;
- if(!url||expectedBranch!=="lab-kairos-admission-1612")throw Error("LAB_CONNECTION_NOT_CONFIGURED");
+ const pinnedHost=env.IA360_SUPERBRAIN_LAB_HOST;
+ if(!url||expectedBranch!=="lab-kairos-admission-1612"||!pinnedHost)throw Error("LAB_CONNECTION_NOT_CONFIGURED");
  let parsed;
  try{parsed=new URL(url);}catch{throw Error("INVALID_LAB_DATABASE_URL");}
  if(parsed.protocol!=="postgresql:"&&parsed.protocol!=="postgres:")throw Error("INVALID_LAB_DATABASE_URL");
  if(!parsed.hostname.endsWith(".neon.tech")||!parsed.username||!parsed.password||
     !parsed.pathname||parsed.pathname==="/")throw Error("INVALID_LAB_DATABASE_URL");
+ if(parsed.hostname!==pinnedHost)throw Error("LAB_ENDPOINT_MISMATCH");
  if(parsed.searchParams.get("sslmode")==="disable")throw Error("TLS_REQUIRED");
  const mod=await loadPg();
  const Client=mod.Client??mod.default?.Client;
