@@ -21,7 +21,7 @@ def test():
     result=inspect_exact_public_url(lambda path,data:{"submitted":False,"route":path},
                                     "https://example.org/job", {"https://example.org/job"})
     assert result["inspection"]["route"]=="/jobs/inspect"
-    for url in ("http://example.org","https://localhost/","https://host.internal/"):
+    for url in ("http://example.org","https://localhost/","https://host.internal/","https://127.0.0.1/","https://[::1]/","https://192.0.2.1/","https://example.org:8443/job","https://example.org/job#fragment","https://foo.localhost/job"):
         try:inspect_exact_public_url(lambda *a:None,url, {"https://example.org/job"})
         except ValueError:pass
         else:raise AssertionError("unsafe URL allowed")
