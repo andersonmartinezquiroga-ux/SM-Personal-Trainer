@@ -2,7 +2,7 @@
  * Safe worker bridge. The executor must supply explicit, reviewed handlers.
  * Never executes arbitrary commands, browser scripts or LLM-produced code.
  */
-export async function runOneSuperbrainTask(queue, handlers, workerId){
+export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat}={}){
  if(!queue || typeof queue.claim!=="function" || typeof queue.finish!=="function")
   throw Error("QUEUE_REQUIRED");
  if(!handlers || typeof handlers!=="object")throw Error("HANDLERS_REQUIRED");
@@ -16,7 +16,8 @@ export async function runOneSuperbrainTask(queue, handlers, workerId){
  }
  try{
   const result=await handler(Object.freeze({id:task.id,ownerId:task.ownerId,
-   intent:task.intent,specialist:task.specialist}));
+   intent:task.intent,specialist:task.specialist,
+   heartbeat:typeof heartbeat==="function"?async()=>heartbeat({workerId,taskId:task.id}):undefined}));
   if(!result || typeof result.resultRef!=="string" || !result.resultRef.trim())
    throw Error("RECEIPT_REQUIRED");
   const saved=await queue.finish(workerId,task.id,{status:"succeeded",resultRef:result.resultRef});
