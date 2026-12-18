@@ -43,6 +43,7 @@ export function postgresSuperbrainStore(db){
    return r.rowCount;
   },
   async finish(workerId,taskId,outcome){
+   if(!outcome || !['succeeded','failed'].includes(outcome.status))throw Error('INVALID_OUTCOME');
    const r=await db.query(`UPDATE ${table} SET status=$3,result_ref=$4,error_code=$5,
     lease_owner=NULL,lease_until=NULL,updated_at=now()
     WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_until>now()
