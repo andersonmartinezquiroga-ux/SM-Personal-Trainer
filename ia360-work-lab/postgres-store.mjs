@@ -33,6 +33,15 @@ export function postgresSuperbrainStore(db){
     RETURNING t.id,t.owner_id AS "ownerId",t.intent,t.specialist,t.attempt_count AS "attemptCount"`,[workerId]);
    return r.rows[0]??null;
   },
+  // Recover expired leases whose retry budget is exhausted.
+  // Without this, a task can remain 'running' forever after worker crashes.
+  async reapExhausted(){
+   const r=await db.query(`UPDATE ${table} SET status='failed',
+    error_code='RETRIES_EXHAUSTED',lease_owner=NULL,lease_until=NULL,updated_at=now()
+    WHERE status='running' AND lease_until < now() AND attempt_count >= max_attempts
+    RETURNING id`);
+   return r.rowCount;
+  },
   async finish(workerId,taskId,outcome){
    const r=await db.query(`UPDATE ${table} SET status=$3,result_ref=$4,error_code=$5,
     lease_owner=NULL,lease_until=NULL,updated_at=now()
