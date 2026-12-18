@@ -13,6 +13,8 @@ export async function startSuperbrainLabHost({
  diagnostic=inspectSuperbrainStore
 }={}){
  if(env.IA360_SUPERBRAIN_LAB_ENABLED!=="true")throw Error("LAB_HOST_NOT_ENABLED");
+ if(env.IA360_SUPERBRAIN_LAB_WORKER_APPROVED!=="true")
+  throw Error("LAB_WORKER_APPROVAL_REQUIRED");
  if(!handlers||typeof handlers!=="object"||Object.keys(handlers).length===0)
   throw Error("REVIEWED_HANDLERS_REQUIRED");
  const db=await connect({env});
