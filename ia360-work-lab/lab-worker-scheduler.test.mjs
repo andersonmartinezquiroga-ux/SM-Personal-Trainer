@@ -47,3 +47,33 @@ test("errors do not expose database details and future ticks can continue",async
  assert.equal(errors,1);
  assert.equal((await scheduler.tick()).processed,0);
 });
+
+test("scoped scheduler refuses cross-owner and multi-task runs before any SQL",()=>{
+ let queries=0;
+ const db={query:async()=>{queries++;return {rows:[],rowCount:0};}};
+ for(const opts of [{taskId:"synthetic-id",ownerId:"real-user",maxTasks:1},
+  {taskId:"synthetic-id",ownerId:"synthetic-owner",maxTasks:5}]){
+  assert.throws(()=>createLabWorkerScheduler({db,handlers:{},workerId:"lab",...opts}),
+   /SCOPED_SCHEDULER_REQUIRES_SYNTHETIC_OWNER_AND_SINGLE_TASK/);
+ }
+ assert.equal(queries,0);
+});
+test("scoped scheduler does not reap unrelated leases or claim unrelated tasks",async()=>{
+ let claims=0,reaps=0;
+ const id="123e4567-e89b-42d3-a456-426614174000";
+ const db={query:async(sql,params)=>{
+  if(sql.includes("LEASE_EXPIRED_REVIEW")){reaps++;throw Error("UNRELATED_REAP");}
+  if(sql.includes("SKIP LOCKED")){
+   claims++;
+   assert.deepEqual(params.slice(1),[id,"synthetic-owner"]);
+   return {rows:[],rowCount:0};
+  }
+  throw Error("UNEXPECTED_SQL");
+ }};
+ const scheduler=createLabWorkerScheduler({db,handlers:{},workerId:"lab",
+  taskId:id,ownerId:"synthetic-owner",maxTasks:1});
+ const result=await scheduler.tick();
+ assert.equal(result.processed,0);
+ assert.equal(reaps,0);
+ assert.equal(claims,1);
+});
