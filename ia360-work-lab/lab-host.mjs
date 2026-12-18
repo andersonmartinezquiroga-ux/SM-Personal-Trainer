@@ -1,0 +1,40 @@
+import {connectSuperbrainLab} from "./lab-pg-connection.mjs";
+import {createLabWorkerScheduler} from "./lab-worker-scheduler.mjs";
+import {inspectSuperbrainStore} from "./store-diagnostic.mjs";
+
+/**
+ * Explicit opt-in bootstrap for a laboratory Node host.
+ * No process starts on import. Caller supplies reviewed handlers.
+ * Never installs packages, writes secrets or deploys itself.
+ */
+export async function startSuperbrainLabHost({
+ env=process.env,handlers,workerId="ia360-lab-host",
+ connect=connectSuperbrainLab,schedulerFactory=createLabWorkerScheduler,
+ diagnostic=inspectSuperbrainStore
+}={}){
+ if(env.IA360_SUPERBRAIN_LAB_ENABLED!=="true")throw Error("LAB_HOST_NOT_ENABLED");
+ if(!handlers||typeof handlers!=="object"||Object.keys(handlers).length===0)
+  throw Error("REVIEWED_HANDLERS_REQUIRED");
+ const db=await connect({env});
+ try{
+  const check=await diagnostic(db);
+  if(!check.ready)throw Error("LAB_STORE_NOT_READY");
+  const scheduler=schedulerFactory({db,handlers,workerId,maxTasks:5,intervalMs:60_000});
+  if(!scheduler.start())throw Error("LAB_SCHEDULER_NOT_STARTED");
+  let stopped=false;
+  return {ready:true,diagnostic:check,
+   tick:()=>scheduler.tick(),
+   async stop(){
+    if(stopped)return false;
+    stopped=true;
+    scheduler.stop();
+    // In-flight handler may still be running: do not close its DB connection.
+    while(scheduler.running)await new Promise(resolve=>setTimeout(resolve,100));
+    await db.end();
+    return true;
+   }};
+ }catch(error){
+  await db.end();
+  throw error;
+ }
+}
