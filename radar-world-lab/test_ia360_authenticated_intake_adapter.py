@@ -16,21 +16,26 @@ P={"specialist":"radar","intent":"Synthetic intake","idempotency_key":"unique-12
 class Tests(unittest.TestCase):
     def test_new(self):
         c=Conn([("test-id",)])
-        r=enqueue_authenticated(c,P,"session-owner")
+        r=enqueue_authenticated(c,P,"session-owner","session-owner")
         self.assertTrue(r["created"]);self.assertEqual(c.commits,1)
         self.assertEqual(c.cur.calls[0][1]["owner_id"],"session-owner")
     def test_duplicate(self):
         c=Conn([None,("existing-id",)])
-        r=enqueue_authenticated(c,P,"session-owner")
+        r=enqueue_authenticated(c,P,"session-owner","session-owner")
         self.assertFalse(r["created"]);self.assertEqual(r["id"],"existing-id")
         self.assertEqual(c.cur.calls[1][1][0],"session-owner")
     def test_missing_duplicate_fails_closed(self):
         c=Conn([None,None])
-        with self.assertRaises(RuntimeError):enqueue_authenticated(c,P,"session-owner")
+        with self.assertRaises(RuntimeError):enqueue_authenticated(c,P,"session-owner","session-owner")
         self.assertEqual(c.rollbacks,1)
+    def test_worker_owner_mismatch_rejected(self):
+        c=Conn([])
+        with self.assertRaises(PermissionError):
+            enqueue_authenticated(c,P,"different-owner","session-owner")
+        self.assertEqual(len(c.cur.calls),0)
     def test_untrusted_owner_rejected(self):
         c=Conn([])
         with self.assertRaises(ValueError):
-            enqueue_authenticated(c,{**P,"owner_id":"attacker"},"session-owner")
+            enqueue_authenticated(c,{**P,"owner_id":"attacker"},"session-owner","session-owner")
         self.assertEqual(c.commits,0)
 if __name__=="__main__":unittest.main()
