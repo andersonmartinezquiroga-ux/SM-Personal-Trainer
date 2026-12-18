@@ -19,7 +19,7 @@ def prepare_task(payload, verified_owner):
         raise ValueError("invalid_intent")
     if not isinstance(key,str) or not 8<=len(key)<=128 or not all(c.isascii() and (c.isalnum() or c in "-_") for c in key):
         raise ValueError("invalid_idempotency_key")
-    digest=hashlib.sha256((verified_owner+"\\0"+key).encode("utf-8")).hexdigest()
+    digest=hashlib.sha256((verified_owner+"|"+key).encode("utf-8")).hexdigest()
     return {"owner_id":verified_owner,"idempotency_hash":digest,"intent":intent,
             "specialist":"radar","approval_required":True,"status":"queued"}
 
