@@ -23,3 +23,5 @@ jobs:
         run: python radar-world-lab/radar_queue.py
       - name: Persisted worker lifecycle
         run: python radar-world-lab/radar_worker.py --self-test
+      - name: Existing Neon contract static check
+        run: python radar-world-lab/test_neon_contract.py
