@@ -12,7 +12,7 @@ export function createExecutorHealthHandler({baseUrl,fetchImpl=fetch}){
  if(typeof fetchImpl!=="function")throw Error("FETCH_REQUIRED");
  return async function executorHealth(task){
   if(!task || !task.id || !task.ownerId)throw Error("TASK_IDENTITY_REQUIRED");
-  const response=await fetchImpl("https://sjm-playwright-executor.onrender.com/health",{
+  const response=await fetchImpl("https://sjm-playwright-executor.onrender.com/healthz",{
    method:"GET",redirect:"error",headers:{"accept":"application/json"},
    signal:AbortSignal.timeout(15000)
   });
