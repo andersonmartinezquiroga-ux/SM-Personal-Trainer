@@ -3,11 +3,11 @@ import {withLeaseGuard} from "./lease-guard.mjs";
  * Safe worker bridge. The executor must supply explicit, reviewed handlers.
  * Never executes arbitrary commands, browser scripts or LLM-produced code.
  */
-export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat,db}={}){
+export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat,db,taskId=null}={}){
  if(!queue || typeof queue.claim!=="function" || typeof queue.finish!=="function")
   throw Error("QUEUE_REQUIRED");
  if(!handlers || typeof handlers!=="object")throw Error("HANDLERS_REQUIRED");
- const task=await queue.claim(workerId);
+ const task=await queue.claim(workerId,taskId);
  if(!task)return {processed:false};
  const handler=Object.hasOwn(handlers,task.specialist)?handlers[task.specialist]:null;
  if(typeof handler!=="function"){
