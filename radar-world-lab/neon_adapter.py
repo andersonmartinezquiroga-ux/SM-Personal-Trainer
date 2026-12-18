@@ -1,0 +1,51 @@
+"""Neon adapter for the existing IA360 laboratory task contract.
+
+No automatic migration, network access or external submissions on import.
+Caller must supply an existing authenticated psycopg connection and owner id.
+Requires staged migration neon_reuse_existing_tasks_lab.sql applied separately.
+"""
+import json
+import uuid
+
+CLAIM_SQL = "SELECT id,owner_id,intent,specialist,approval_required,status,lease_token FROM public.ia360_claim_task_lab(%s,%s,%s)"
+FINISH_SQL = "SELECT public.ia360_finish_task_lab(%s,%s,%s,%s,%s,%s,%s)"
+
+def claim_one(connection, owner_id, worker_id, lease_seconds=120):
+    if not owner_id or not worker_id or not 30 <= lease_seconds <= 600:
+        raise ValueError("invalid claim arguments")
+    with connection.cursor() as cur:
+        cur.execute(CLAIM_SQL, (owner_id, worker_id, lease_seconds))
+        row = cur.fetchone()
+    connection.commit()
+    if row is None:
+        return None
+    keys = ("id","owner_id","intent","specialist","approval_required","status","lease_token")
+    return dict(zip(keys, row))
+
+def finish_one(connection, task, worker_id, status, result_ref=None, error_code=None):
+    if status not in ("succeeded","failed","needs_approval"):
+        raise ValueError("invalid status")
+    if not task or not worker_id:
+        raise ValueError("missing task/worker")
+    with connection.cursor() as cur:
+        cur.execute(FINISH_SQL, (task["id"], task["owner_id"], worker_id,
+                    task["lease_token"], status, result_ref, error_code))
+        row = cur.fetchone()
+    connection.commit()
+    return bool(row and row[0] is True)
+
+def prepare_only(connection, owner_id, worker_id):
+    """Claim and persist a review-required result; never claim submission."""
+    task = claim_one(connection, owner_id, worker_id)
+    if task is None:
+        return {"worked": False}
+    if task["approval_required"]:
+        status = "needs_approval"
+        reason = "owner_review_required"
+    else:
+        status = "needs_approval"
+        reason = "external_dispatch_not_configured"
+    finished = finish_one(connection, task, worker_id, status,
+                          result_ref=None, error_code=reason)
+    return {"worked": True, "persisted": finished, "task_id": str(task["id"]),
+            "status": status, "submitted": False, "receipt": None}
