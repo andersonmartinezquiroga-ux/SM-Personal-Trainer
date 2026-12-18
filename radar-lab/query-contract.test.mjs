@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {authorizeRadarQuery,normalizeRadarReadResult,radarServiceFailure} from "./query-contract.mjs";
+const req={version:1,operation:"cases.list",ownerId:"a"};
+test("unauthenticated blocked",()=>assert.equal(authorizeRadarQuery(req,null).httpStatus,401));
+test("cross-owner blocked",()=>assert.equal(authorizeRadarQuery(req,{authenticated:true,subject:"b"}).httpStatus,403));
+test("unknown operation blocked",()=>assert.equal(authorizeRadarQuery({...req,operation:"cases.delete"},{authenticated:true,subject:"a"}).httpStatus,400));
+test("limit bounded",()=>assert.equal(authorizeRadarQuery({...req,limit:101},{authenticated:true,subject:"a"}).httpStatus,400));
+test("authorized read scoped",()=>assert.equal(authorizeRadarQuery(req,{authenticated:true,subject:"a"}).scope.ownerId,"a"));
+test("foreign database row rejected",()=>assert.equal(normalizeRadarReadResult({rows:[{ownerId:"b"}]},{ownerId:"a",operation:"cases.list"}).code,"SOURCE_SCOPE_MISMATCH"));
+test("401 distinct from 503",()=>{assert.equal(radarServiceFailure(401).retry,false);assert.equal(radarServiceFailure(503).retry,true)});
