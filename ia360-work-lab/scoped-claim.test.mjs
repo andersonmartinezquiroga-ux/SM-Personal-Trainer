@@ -7,7 +7,7 @@ test("scoped claim includes exact task id in atomic SQL",async()=>{
  let sql,params;
  const store=postgresSuperbrainStore({query:async(s,p)=>{sql=s;params=p;return {rows:[]};}});
  await store.claim("synthetic-worker",id,"synthetic-acceptance");
- assert.match(sql,/\(\$2::uuid IS NULL OR id=\$2::uuid\)/);
+ assert.match(sql,/\(\$2::uuid IS NULL OR \(id=\$2::uuid AND owner_id=\$3\)\)/);
  assert.deepEqual(params,["synthetic-worker",id,"synthetic-acceptance"]);
 });
 test("scoped claim rejects invalid ids before SQL",async()=>{
