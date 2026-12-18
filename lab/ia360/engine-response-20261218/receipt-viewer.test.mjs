@@ -21,3 +21,9 @@ test('rejects invalid receipts',async()=>{
  const v=createReceiptViewer({fetcher:async()=>res(200,{id:'abc',state:'complete'})});
  assert.equal((await v.refresh()).kind,'invalid');assert.equal(v.active,null);
 });
+
+test('late response cannot restore receipt after session reset',async()=>{
+ let finish;const v=createReceiptViewer({fetcher:()=>new Promise(resolve=>{finish=resolve})});
+ const pending=v.refresh();v.reset();finish(res(200,{id:'old',state:'complete',receipt:'private'}));
+ assert.equal((await pending).kind,'stale');assert.equal(v.active,null);
+});
