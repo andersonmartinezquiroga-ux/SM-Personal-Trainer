@@ -1,4 +1,4 @@
-from render_inspector_transport import make_inspector_transport
+from render_inspector_transport import make_inspector_transport, _NoRedirect
 
 class Response:
     status=200
@@ -25,6 +25,7 @@ def test():
     try:make_inspector_transport("http://example.org","token")
     except ValueError:pass
     else:raise AssertionError("non HTTPS accepted")
+    assert _NoRedirect().redirect_request(None,None,302,"redirect",{},"https://evil.example/") is None
     return "Render inspector transport: PASS"
 
 if __name__=="__main__":print(test())
