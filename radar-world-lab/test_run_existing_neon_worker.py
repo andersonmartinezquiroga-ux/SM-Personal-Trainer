@@ -6,10 +6,10 @@ class Cursor:
     def __exit__(self,*a):return False
     def execute(self,sql,args=None):self.db.calls.append((sql,args))
     def fetchone(self):
-        if self.db.calls[-1][0]=="SELECT current_user":return (self.db.role,)
+        if self.db.calls[-1][0].startswith("SELECT current_user,"):return (self.db.role,self.db.branch_id)
         return self.db.rows.pop(0)
 class DB:
-    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0;self.role="ia360_lab_planner_writer"
+    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0;self.role="ia360_lab_planner_writer";self.branch_id="br-long-poetry-aw1aojd0"
     def cursor(self):return Cursor(self)
     def commit(self):pass
     def rollback(self):self.rollbacks+=1
@@ -44,6 +44,12 @@ def test():
     except RuntimeError as exc:assert str(exc)=="restricted_neon_writer_identity_required"
     else:raise AssertionError("admin account allowed to claim tasks")
     assert admin.closed and len(admin.calls)==1 and admin.rollbacks==1
+    wrong_branch=DB()
+    wrong_branch.branch_id="br-muddy-river-aw5z7fdv"
+    try:execute(env,lambda url,**kwargs:wrong_branch)
+    except RuntimeError as exc:assert str(exc)=="isolated_neon_lab_branch_required"
+    else:raise AssertionError("production branch was allowed")
+    assert wrong_branch.closed and len(wrong_branch.calls)==1 and wrong_branch.rollbacks==1
     failed=DB()
     failed.rows[-1]=(False,)
     try:execute(env,lambda url,**kwargs:failed)
