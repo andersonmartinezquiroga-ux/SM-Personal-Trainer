@@ -3,38 +3,37 @@
   "jobs": {
     "render-executor-health": {
       "outcome": "needs_review",
-      "http_status": 200,
-      "evidence_sha256": "374a3e2b9a6ca7bee7043213887d9248a756bc4ba38c7f9d97d8091baa9e24fd",
-      "detail": "Executor version or ready status differs",
-      "checks_attempted": 4,
-      "checked_utc": "2026-12-18T14:06:07Z",
-      "next_due": "2026-12-18T15:06:07Z",
+      "http_status": 503,
+      "detail": "Read-only check failed: HTTPError; still unavailable after extended retries",
+      "checks_attempted": 8,
+      "checked_utc": "2026-12-18T19:03:44Z",
+      "next_due": "2026-12-18T20:03:44Z",
       "kind": "executor_health",
       "url": "https://sjm-playwright-executor.onrender.com/healthz",
-      "attempts": 131
+      "attempts": 132
     },
     "europe-eic-official": {
       "outcome": "checked_ok",
       "http_status": 200,
       "evidence_sha256": "4329fc9cf6533921a286903cc27dfd93f4035b5cf5b5ec3e9042b87fc288af08",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-18T06:47:43Z",
-      "next_due": "2026-12-18T18:47:43Z",
+      "checked_utc": "2026-12-18T19:03:44Z",
+      "next_due": "2026-12-19T07:03:44Z",
       "kind": "official_page",
       "url": "https://eic.ec.europa.eu/",
-      "attempts": 69
+      "attempts": 70
     },
     "awesome-foundation-official": {
       "outcome": "checked_ok",
       "http_status": 200,
-      "evidence_sha256": "9067e2513a7af89e1b31a25ccbd8de6aec9b29ff86b0ca4aced8a3f1b4d3d76b",
+      "evidence_sha256": "bd0f434e2aa29ef8ed28907a523009ebad66f0aa46844f529bc0e0b505be8eb5",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-18T06:47:43Z",
-      "next_due": "2026-12-18T18:47:43Z",
+      "checked_utc": "2026-12-18T19:03:44Z",
+      "next_due": "2026-12-19T07:03:44Z",
       "kind": "official_page",
       "url": "https://www.awesomefoundation.org/en",
-      "attempts": 69
+      "attempts": 70
     }
   },
-  "last_cycle": "2026-12-18T14:06:07Z"
+  "last_cycle": "2026-12-18T19:03:44Z"
 }
