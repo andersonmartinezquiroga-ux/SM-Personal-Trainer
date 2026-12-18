@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {postgresSuperbrainStore} from "./postgres-store.mjs";
 import {SuperbrainQueue} from "./superbrain-queue.mjs";
 import {runOneSuperbrainTask} from "./worker-bridge.mjs";
+import {createLeaseHeartbeat} from "./lease-heartbeat.mjs";
 
 /**
  * One bounded execution tick, suitable for an external scheduler.
@@ -16,8 +17,9 @@ export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5}){
  const queue=new SuperbrainQueue(store);
  const exhausted=await store.reapExhausted();
  const outcomes=[];
+ const heartbeat=createLeaseHeartbeat(db);
  for(let i=0;i<maxTasks;i++){
-  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`);
+  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`,{heartbeat});
   if(!result.processed)break;
   outcomes.push(result);
  }
