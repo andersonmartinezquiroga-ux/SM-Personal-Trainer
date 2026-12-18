@@ -28,6 +28,14 @@ def test():
         try:configuration(bad)
         except ValueError:pass
         else:raise AssertionError("missing safety configuration allowed")
+    # Configuration failures must never attempt a database connection.
+    attempts=[]
+    for key in ("RADAR_LAB_ENABLE","RADAR_LAB_BRANCH_VERIFIED"):
+        bad=dict(env);bad[key]="wrong"
+        try:execute(bad,lambda *a,**kw:attempts.append((a,kw)))
+        except ValueError:pass
+        else:raise AssertionError("unsafe configuration reached connection")
+    assert not attempts
     failed=DB()
     failed.rows[-1]=(False,)
     try:execute(env,lambda url,**kwargs:failed)
