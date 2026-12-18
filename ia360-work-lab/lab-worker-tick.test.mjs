@@ -12,7 +12,7 @@ test("reaps expired leases and safely exits empty queue",async()=>{
  assert.equal(result.exhausted,2);
  assert.equal(result.processed,0);
  assert.equal(result.liveSchedulerEnabled,false);
- assert.match(queries[0],/RETRIES_EXHAUSTED/);
+ assert.match(queries[0],/LEASE_EXPIRED_REVIEW/);
  assert.match(queries[1],/SKIP LOCKED/);
 });
 test("executes reviewed handler and verifies receipt was saved",async()=>{
