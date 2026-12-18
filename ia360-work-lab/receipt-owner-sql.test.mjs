@@ -17,3 +17,14 @@ test("receipt lookup does not return a mismatched owner even if store violates f
   claim:async()=>null,finish:async()=>true};
  assert.equal(await new SuperbrainQueue(store).status("owner-a","t"),null);
 });
+
+test("receipt lookup rejects missing owner and task before database access",async()=>{
+ let queries=0;
+ const db={query:async()=>{queries++;return {rows:[]};}};
+ const queue=new SuperbrainQueue(postgresSuperbrainStore(db));
+ for(const ownerId of [null,undefined,"","   "]){
+  await assert.rejects(()=>queue.status(ownerId,"123e4567-e89b-42d3-a456-426614174000"),/OWNER_REQUIRED/);
+ }
+ await assert.rejects(()=>queue.status("owner-a",""),/TASK_ID_REQUIRED/);
+ assert.equal(queries,0);
+});
