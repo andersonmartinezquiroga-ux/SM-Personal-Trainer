@@ -27,3 +27,13 @@ test("finish requires active lease ownership",async()=>{
  assert.match(sql,/lease_until>now\(\)/);
  assert.deepEqual(params,["task1","w1","succeeded","receipt",null]);
 });
+
+test("expired leases beyond retry budget become failed",async()=>{
+ let sql;
+ const db={async query(q){sql=q;return {rowCount:2};}};
+ const n=await postgresSuperbrainStore(db).reapExhausted();
+ assert.equal(n,2);
+ assert.match(sql,/RETRIES_EXHAUSTED/);
+ assert.match(sql,/lease_until < now\(\)/);
+ assert.match(sql,/attempt_count >= max_attempts/);
+});
