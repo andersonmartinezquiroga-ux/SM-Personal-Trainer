@@ -4,10 +4,12 @@ class Cursor:
     def __init__(self,db):self.db=db
     def __enter__(self):return self
     def __exit__(self,*a):return False
-    def execute(self,sql,args):self.db.calls.append((sql,args))
-    def fetchone(self):return self.db.rows.pop(0)
+    def execute(self,sql,args=None):self.db.calls.append((sql,args))
+    def fetchone(self):
+        if self.db.calls[-1][0]=="SELECT current_user":return (self.db.role,)
+        return self.db.rows.pop(0)
 class DB:
-    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0
+    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0;self.role="ia360_lab_planner_writer"
     def cursor(self):return Cursor(self)
     def commit(self):pass
     def rollback(self):self.rollbacks+=1
@@ -21,8 +23,8 @@ def test():
     result=execute(env,lambda url,**kwargs:db)
     assert db.closed and result["worked"] and result["persisted"]
     assert result["submitted"] is False and result["receipt"] is None
-    assert result["status"]=="needs_approval" and len(db.calls)==2
-    assert db.calls[1][1][3]==11
+    assert result["status"]=="needs_approval" and len(db.calls)==3
+    assert db.calls[2][1][3]==11
     for key in ("RADAR_LAB_ENABLE","RADAR_LAB_OWNER_ID","RADAR_LAB_DATABASE_URL","RADAR_LAB_BRANCH_VERIFIED"):
         bad=dict(env);bad.pop(key)
         try:configuration(bad)
@@ -36,6 +38,12 @@ def test():
         except ValueError:pass
         else:raise AssertionError("unsafe configuration reached connection")
     assert not attempts
+    admin=DB()
+    admin.role="neondb_owner"
+    try:execute(env,lambda url,**kwargs:admin)
+    except RuntimeError as exc:assert str(exc)=="restricted_neon_writer_identity_required"
+    else:raise AssertionError("admin account allowed to claim tasks")
+    assert admin.closed and len(admin.calls)==1 and admin.rollbacks==1
     failed=DB()
     failed.rows[-1]=(False,)
     try:execute(env,lambda url,**kwargs:failed)
