@@ -9,7 +9,7 @@ import {createLeaseHeartbeat} from "./lease-heartbeat.mjs";
  * No timers, credentials, network endpoints or production deployment here.
  * The host must supply an authorized laboratory pg client and reviewed handlers.
  */
-export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5,taskId=null}){
+export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5,taskId=null,ownerId=null}){
  if(taskId!==null && maxTasks!==1)throw Error('SCOPED_TICK_LIMIT_REQUIRED');
  if(!Number.isSafeInteger(maxTasks)||maxTasks<1||maxTasks>25)
   throw Error("INVALID_TICK_LIMIT");
@@ -21,7 +21,7 @@ export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5,taskId=n
  const outcomes=[];
  const heartbeat=createLeaseHeartbeat(db);
  for(let i=0;i<maxTasks;i++){
-  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`,{heartbeat,db,taskId});
+  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`,{heartbeat,db,taskId,ownerId});
   if(!result.processed)break;
   outcomes.push(result);
  }
