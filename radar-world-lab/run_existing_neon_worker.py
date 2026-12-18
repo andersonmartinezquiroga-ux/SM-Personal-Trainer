@@ -31,6 +31,13 @@ def execute(env, connect):
     url,owner,worker=configuration(env)
     connection=connect(url, connect_timeout=10)
     try:
+        # Authenticate the effective database role; reject administrative accounts.
+        with connection.cursor() as cur:
+            cur.execute("SELECT current_user")
+            identity = cur.fetchone()
+        connection.rollback()
+        if not identity or identity[0] != "ia360_lab_planner_writer":
+            raise RuntimeError("restricted_neon_writer_identity_required")
         # No external HTTP transport for unstructured intents.
         result=run_one(connection,owner,worker,transport=None)
         if result.get("worked") and not result.get("persisted"):
