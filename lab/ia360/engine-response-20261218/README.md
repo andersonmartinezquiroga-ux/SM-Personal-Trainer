@@ -16,3 +16,6 @@ Ejecutar `node --test lab/ia360/engine-response-20261218/*.test.mjs` en un clon 
 
 ## Integración
 No editar archivos de Cloud, Kairós, Radar ni producción. Solicitar al coordinador contrato real y realizar una integración en la misma rama aislada antes de cualquier propuesta de promoción.
+
+## Prueba local del bloque móvil — 2026-12-17/18
+Se reconstruyeron localmente los contenidos de `engine-response.mjs`, `mobile-chat.mjs` y `mobile-chat.test.mjs` (incluida la corrección del mock GET), y se ejecutó `node --test mobile-chat.test.mjs` en Node v22.16.0. Resultado TAP: **5 tests, 5 pass, 0 fail**, duración 230.712839 ms. No se clonó el repositorio debido a limitación de DNS; la prueba es de copia local del código inspeccionado, no de CI ni de Android real. Quedan pendientes integración y validación en Motorola.
