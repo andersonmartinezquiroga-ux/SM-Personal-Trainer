@@ -19,12 +19,12 @@ def test():
     assert result["submitted"] is False and result["receipt"] is None
     assert db.calls[1][1][3]==9
     result=inspect_exact_public_url(lambda path,data:{"submitted":False,"route":path},
-                                    "https://example.org/job")
+                                    "https://example.org/job", {"https://example.org/job"})
     assert result["inspection"]["route"]=="/jobs/inspect"
     for url in ("http://example.org","https://localhost/","https://host.internal/"):
-        try:inspect_exact_public_url(lambda *a:None,url)
+        try:inspect_exact_public_url(lambda *a:None,url, {"https://example.org/job"})
         except ValueError:pass
         else:raise AssertionError("unsafe URL allowed")
-    return "Render bridge: PASS"
+    try:inspect_exact_public_url(lambda *a:None,"https://example.org/other",{"https://example.org/job"})\n    except ValueError:pass\n    else:raise AssertionError("unreviewed URL allowed")\n    return "Render bridge: PASS"
 
 if __name__=="__main__":print(test())
