@@ -39,3 +39,5 @@ jobs:
         run: python radar-world-lab/render_reuse_preflight.py
       - name: Render worker safe telemetry regression
         run: python radar-world-lab/test_render_worker_telemetry.py
+      - name: IA360 authenticated intake contract regression
+        run: python radar-world-lab/test_ia360_authenticated_intake_contract.py
