@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {postgresSuperbrainStore} from "./postgres-store.mjs";
 import {SuperbrainQueue} from "./superbrain-queue.mjs";
 import {runOneSuperbrainTask} from "./worker-bridge.mjs";
@@ -16,7 +17,7 @@ export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5}){
  const exhausted=await store.reapExhausted();
  const outcomes=[];
  for(let i=0;i<maxTasks;i++){
-  const result=await runOneSuperbrainTask(queue,handlers,workerId);
+  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`);
   if(!result.processed)break;
   outcomes.push(result);
  }
