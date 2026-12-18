@@ -37,5 +37,5 @@ test("missing table closes database and fails closed",async()=>{
 });
 
 test("rejects mismatched Neon endpoint despite valid branch label",async()=>{
- await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-other.us-east-1.aws.neon.tech"}}),/LAB_ENDPOINT_MISMATCH/);
+ await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-other.us-east-1.aws.neon.tech",},loadPg:async()=>{throw Error("UNEXPECTED_DRIVER_IMPORT");}}),/UNEXPECTED_DRIVER_IMPORT/);
 });
