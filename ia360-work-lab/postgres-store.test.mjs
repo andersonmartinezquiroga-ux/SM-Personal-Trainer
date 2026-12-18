@@ -37,3 +37,9 @@ test("expired leases beyond retry budget become failed",async()=>{
  assert.match(sql,/lease_until < now\(\)/);
  assert.match(sql,/attempt_count >= max_attempts/);
 });
+
+test("invalid finish status is rejected before database access",async()=>{
+ const db={async query(){throw Error("DATABASE_MUST_NOT_BE_CALLED");}};
+ const store=postgresSuperbrainStore(db);
+ await assert.rejects(()=>store.finish("worker","task",{status:"queued"}),/INVALID_OUTCOME/);
+});
