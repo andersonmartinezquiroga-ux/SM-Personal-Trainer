@@ -6,28 +6,28 @@ const id="123e4567-e89b-42d3-a456-426614174000";
 test("scoped claim includes exact task id in atomic SQL",async()=>{
  let sql,params;
  const store=postgresSuperbrainStore({query:async(s,p)=>{sql=s;params=p;return {rows:[]};}});
- await store.claim("synthetic-worker",id);
+ await store.claim("synthetic-worker",id,"synthetic-acceptance");
  assert.match(sql,/\(\$2::uuid IS NULL OR id=\$2::uuid\)/);
- assert.deepEqual(params,["synthetic-worker",id]);
+ assert.deepEqual(params,["synthetic-worker",id,"synthetic-acceptance"]);
 });
 test("scoped claim rejects invalid ids before SQL",async()=>{
  let queries=0;
  const store=postgresSuperbrainStore({query:async()=>{queries++;return {rows:[]};}});
- await assert.rejects(()=>store.claim("worker","not-a-uuid"),/INVALID_SCOPED_TASK_ID/);
+ await assert.rejects(()=>store.claim("worker","not-a-uuid","synthetic-acceptance"),/INVALID_SCOPED_TASK_ID/);
  assert.equal(queries,0);
 });
 test("scoped tick refuses processing more than one task",async()=>{
  await assert.rejects(()=>runLabWorkerTick({db:{query:async()=>({rows:[]})},
-  handlers:{},workerId:"worker",taskId:id,maxTasks:2}),/SCOPED_TICK_LIMIT_REQUIRED/);
+  handlers:{},workerId:"worker",taskId:id,ownerId:"synthetic-acceptance",maxTasks:2}),/SCOPED_TICK_LIMIT_REQUIRED/);
 });
 
 test("scoped tick never reaps or claims other tasks",async()=>{
  const calls=[];
  const db={query:async(sql,params)=>{calls.push({sql,params});return {rows:[],rowCount:0};}};
- const result=await runLabWorkerTick({db,handlers:{},workerId:"synthetic-worker",taskId:id,maxTasks:1});
+ const result=await runLabWorkerTick({db,handlers:{},workerId:"synthetic-worker",taskId:id,ownerId:"synthetic-acceptance",maxTasks:1});
  assert.equal(result.exhausted,0);
  assert.equal(result.processed,0);
  assert.equal(calls.length,1);
  assert.match(calls[0].sql,/SKIP LOCKED/);
- assert.equal(calls[0].params[1],id);
+ assert.equal(calls[0].params[1],id);\n assert.equal(calls[0].params[2],"synthetic-acceptance");
 });
