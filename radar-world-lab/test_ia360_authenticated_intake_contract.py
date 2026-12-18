@@ -1,6 +1,6 @@
 """Offline authenticated intake contract regression tests."""
 import unittest
-from ia360_authenticated_intake_contract import prepare_task
+from ia360_authenticated_intake_contract import prepare_task, INSERT_SQL
 
 class IntakeTests(unittest.TestCase):
     def setUp(self):
@@ -10,6 +10,9 @@ class IntakeTests(unittest.TestCase):
         self.assertTrue(result["approval_required"])
         self.assertEqual(result["status"],"queued")
         self.assertEqual(len(result["idempotency_hash"]),64)
+    def test_required_uuid_generated_by_sql(self):
+        self.assertIn('gen_random_uuid()',INSERT_SQL)
+        self.assertIn('ON CONFLICT (owner_id,idempotency_hash) DO NOTHING',INSERT_SQL)
     def test_idempotency(self):
         self.assertEqual(prepare_task(self.payload,"owner-1")["idempotency_hash"],
                          prepare_task(self.payload,"owner-1")["idempotency_hash"])
