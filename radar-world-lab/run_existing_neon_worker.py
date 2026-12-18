@@ -17,8 +17,12 @@ def configuration(env):
     parsed=urlsplit(url)
     if parsed.scheme not in ("postgresql","postgres") or not parsed.hostname or parsed.username is None or parsed.password is None or parsed.fragment:
         raise ValueError("existing_lab_postgres_url_required")
-    if not owner or len(owner)>128 or not worker or len(worker)>128:
+    if not owner or owner != owner.strip() or len(owner)>128 or not worker or worker != worker.strip() or len(worker)>128:
         raise ValueError("explicit_lab_owner_required")
+    # A database URL alone cannot prove the correct isolated Neon branch.
+    # This explicit operator-verified gate must be supplied separately.
+    if env.get("RADAR_LAB_BRANCH_VERIFIED")!="br-long-poetry-aw1aojd0":
+        raise ValueError("verified_neon_lab_branch_required")
     if env.get("RADAR_LAB_ENABLE")!="1":
         raise ValueError("explicit_lab_enable_required")
     return url,owner,worker
