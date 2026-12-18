@@ -27,11 +27,21 @@ def run_one(connection, owner_id, worker_id, transport):
 def inspect_exact_public_url(transport, url, allowed_urls):
     """Separate explicit operation. Transport must enforce authentication and timeout."""
     from urllib.parse import urlsplit
+    from ipaddress import ip_address
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("public_https_url_required")
-    if parsed.hostname in ("localhost",) or parsed.hostname.endswith((".local", ".internal")):
+    host = parsed.hostname.lower().rstrip(".")
+    if host in ("localhost",) or host.endswith((".localhost", ".local", ".internal")):
         raise ValueError("private_host_blocked")
+    if parsed.fragment or parsed.port not in (None, 443):
+        raise ValueError("noncanonical_url")
+    try:
+        ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("ip_literal_blocked")
     # Exact reviewed URL allowlist prevents arbitrary URL input and SSRF.
     if not isinstance(allowed_urls, (set, frozenset)) or url not in allowed_urls:
         raise ValueError("url_not_reviewed")
