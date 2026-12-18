@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import {SuperbrainQueue} from "./superbrain-queue.mjs";
 import {postgresSuperbrainStore} from "./postgres-store.mjs";
 import {runLabWorkerTick} from "./lab-worker-tick.mjs";
@@ -8,7 +9,7 @@ import {runLabWorkerTick} from "./lab-worker-tick.mjs";
  * Never dispatches a real user task or a third-party submission.
  */
 export async function runSyntheticAcceptance({db,ownerId="synthetic-acceptance",
- idempotencyKey="synthetic-acceptance-once",intent="synthetic kairos health check",
+ idempotencyKey=`synthetic-acceptance-${randomUUID()}`,intent="synthetic kairos health check",
  handlers,workerId="synthetic-acceptance-worker"}={}){
  if(!db||typeof db.query!=="function")throw Error("DB_CLIENT_REQUIRED");
  if(!handlers||typeof handlers!=="object"||typeof handlers.kairos!=="function")
