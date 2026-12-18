@@ -15,13 +15,18 @@ export async function startSuperbrainLabHost({
  if(env.IA360_SUPERBRAIN_LAB_ENABLED!=="true")throw Error("LAB_HOST_NOT_ENABLED");
  if(env.IA360_SUPERBRAIN_LAB_WORKER_APPROVED!=="true")
   throw Error("LAB_WORKER_APPROVAL_REQUIRED");
+ if(env.IA360_SUPERBRAIN_LAB_TASK_ID===undefined ||
+    typeof env.IA360_SUPERBRAIN_LAB_OWNER_ID!=="string" ||
+    !env.IA360_SUPERBRAIN_LAB_OWNER_ID.startsWith("synthetic-"))
+  throw Error("SCOPED_LAB_TASK_REQUIRED");
  if(!handlers||typeof handlers!=="object"||Object.keys(handlers).length===0)
   throw Error("REVIEWED_HANDLERS_REQUIRED");
  const db=await connect({env});
  try{
   const check=await diagnostic(db);
   if(!check.ready)throw Error("LAB_STORE_NOT_READY");
-  const scheduler=schedulerFactory({db,handlers,workerId,maxTasks:5,intervalMs:60_000});
+  const scheduler=schedulerFactory({db,handlers,workerId,maxTasks:1,intervalMs:60_000,
+   taskId:env.IA360_SUPERBRAIN_LAB_TASK_ID,ownerId:env.IA360_SUPERBRAIN_LAB_OWNER_ID});
   if(!scheduler.start())throw Error("LAB_SCHEDULER_NOT_STARTED");
   let stopped=false;
   return {ready:true,diagnostic:check,
