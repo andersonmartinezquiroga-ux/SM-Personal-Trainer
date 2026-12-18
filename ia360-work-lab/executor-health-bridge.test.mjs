@@ -16,6 +16,7 @@ test("uses read-only GET and never claims persisted receipt",async()=>{
  });
  const result=await handler({id:"synthetic",ownerId:"synthetic"});
  assert.equal(request.options.method,"GET");
+ assert.equal(request.url,"https://sjm-playwright-executor.onrender.com/healthz");
  assert.equal(request.options.redirect,"error");
  assert.equal(result.receiptPersisted,false);
 });
