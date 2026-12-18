@@ -29,3 +29,5 @@ jobs:
         run: python radar-world-lab/test_neon_adapter.py
       - name: Neon schema probe offline regression
         run: python radar-world-lab/test_neon_schema_probe.py
+      - name: Render Neon bridge offline regression
+        run: python radar-world-lab/test_render_neon_bridge.py
