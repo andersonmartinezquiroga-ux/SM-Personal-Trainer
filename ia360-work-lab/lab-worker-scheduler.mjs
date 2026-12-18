@@ -7,7 +7,9 @@ import {runLabWorkerTick} from "./lab-worker-tick.mjs";
  * Stop cancels future ticks; it does not interrupt an in-flight external action.
  */
 export function createLabWorkerScheduler({db,handlers,workerId,maxTasks=5,
- intervalMs=60_000,timers={setInterval,clearInterval},onResult=()=>{},onError=()=>{}}){
+ intervalMs=60_000,taskId=null,ownerId=null,timers={setInterval,clearInterval},onResult=()=>{},onError=()=>{}}){
+ if(taskId!==null && (maxTasks!==1 || typeof ownerId!=="string" || !ownerId.startsWith("synthetic-")))
+  throw Error("SCOPED_SCHEDULER_REQUIRES_SYNTHETIC_OWNER_AND_SINGLE_TASK");
  if(!Number.isSafeInteger(intervalMs)||intervalMs<10_000||intervalMs>3_600_000)
   throw Error("INVALID_INTERVAL");
  if(!db||typeof db.query!=="function")throw Error("DB_CLIENT_REQUIRED");
@@ -19,7 +21,7 @@ export function createLabWorkerScheduler({db,handlers,workerId,maxTasks=5,
   if(running)return {skipped:true,reason:"TICK_IN_PROGRESS"};
   running=true;
   try{
-   const result=await runLabWorkerTick({db,handlers,workerId,maxTasks});
+   const result=await runLabWorkerTick({db,handlers,workerId,maxTasks,taskId,ownerId});
    await onResult(result);
    return result;
   }catch(error){
