@@ -15,6 +15,11 @@ export async function launchSuperbrainLab({
  if(env.IA360_SUPERBRAIN_LAB_ENABLED!=="true"||
     env.IA360_SUPERBRAIN_LAB_WORKER_APPROVED!=="true")
   throw Error("LAB_WORKER_APPROVAL_REQUIRED");
+ if(typeof env.IA360_SUPERBRAIN_LAB_TASK_ID!=="string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(env.IA360_SUPERBRAIN_LAB_TASK_ID) ||
+    typeof env.IA360_SUPERBRAIN_LAB_OWNER_ID!=="string" ||
+    !env.IA360_SUPERBRAIN_LAB_OWNER_ID.startsWith("synthetic-"))
+  throw Error("SCOPED_LAB_TASK_REQUIRED");
  if(!handlers||typeof handlers!=="object"||Object.keys(handlers).length===0)
   throw Error("REVIEWED_HANDLERS_REQUIRED");
  const report=await preflight({env});
