@@ -29,5 +29,6 @@ test("scoped tick never reaps or claims other tasks",async()=>{
  assert.equal(result.processed,0);
  assert.equal(calls.length,1);
  assert.match(calls[0].sql,/SKIP LOCKED/);
- assert.equal(calls[0].params[1],id);\n assert.equal(calls[0].params[2],"synthetic-acceptance");
+ assert.equal(calls[0].params[1],id);
+ assert.equal(calls[0].params[2],"synthetic-acceptance");
 });
