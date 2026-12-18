@@ -13,12 +13,17 @@ export async function runSyntheticAcceptance({db,ownerId="synthetic-acceptance",
  if(!db||typeof db.query!=="function")throw Error("DB_CLIENT_REQUIRED");
  if(!handlers||typeof handlers!=="object"||typeof handlers.kairos!=="function")
   throw Error("SYNTHETIC_HANDLER_REQUIRED");
- if(!ownerId.startsWith("synthetic-"))throw Error("SYNTHETIC_OWNER_REQUIRED");
+ if(typeof ownerId!=="string"||!ownerId.startsWith("synthetic-"))throw Error("SYNTHETIC_OWNER_REQUIRED");
+ if(typeof intent!=="string"||!intent.startsWith("synthetic ")||!intent.toLowerCase().includes("kairos"))
+  throw Error("SYNTHETIC_INTENT_REQUIRED");
+ if(typeof idempotencyKey!=="string"||!idempotencyKey.startsWith("synthetic-"))
+  throw Error("SYNTHETIC_IDEMPOTENCY_REQUIRED");
  const queue=new SuperbrainQueue(postgresSuperbrainStore(db));
  const submitted=await queue.submit({ownerId,intent,idempotencyKey});
  const repeated=await queue.submit({ownerId,intent,idempotencyKey});
  if(submitted.id!==repeated.id)throw Error("IDEMPOTENCY_FAILED");
  const before=await queue.status(ownerId,submitted.id);
+ if(before?.status!=="queued")throw Error("SYNTHETIC_TASK_NOT_QUEUED");
  const tick=await runLabWorkerTick({db,handlers,workerId,maxTasks:1});
  const after=await queue.status(ownerId,submitted.id);
  if(after?.status!=="succeeded"||!after.resultRef)
