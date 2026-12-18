@@ -35,10 +35,10 @@ export class SuperbrainQueue {
   return {id:task.id,status:task.status,resultRef:task.resultRef??null,
     errorCode:task.errorCode??null};
  }
- async claim(workerId){
+ async claim(workerId,taskId=null){
   if(!workerId||typeof workerId!=="string")throw Error("WORKER_REQUIRED");
   // Store MUST atomically claim only approved queued tasks with a time-limited lease.
-  return this.store.claim(workerId);
+  return this.store.claim(workerId,taskId);
  }
  async finish(workerId,taskId,outcome){
   if(!workerId||!taskId||!["succeeded","failed"].includes(outcome?.status))
