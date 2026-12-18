@@ -1,0 +1,37 @@
+"""Offline adapter regression: checks SQL parameterization and fencing."""
+from neon_adapter import claim_one, finish_one, prepare_only
+
+class Cursor:
+    def __init__(self, db): self.db=db
+    def __enter__(self): return self
+    def __exit__(self,*args): return False
+    def execute(self, sql, params):
+        assert "%s" in sql
+        assert isinstance(params, tuple)
+        self.db.calls.append((sql,params))
+    def fetchone(self): return self.db.rows.pop(0)
+
+class DB:
+    def __init__(self, rows): self.rows=list(rows);self.calls=[];self.commits=0
+    def cursor(self): return Cursor(self)
+    def commit(self): self.commits+=1
+
+def test():
+    db=DB([("uuid-1","owner","search","radar",True,"running",3),(True,)])
+    r=prepare_only(db,"owner","worker")
+    assert r["worked"] and r["persisted"]
+    assert r["status"]=="needs_approval" and r["submitted"] is False
+    assert r["receipt"] is None
+    assert db.calls[0][1]==("owner","worker",120)
+    assert db.calls[1][1][3]==3
+    assert db.commits==2
+    db2=DB([None])
+    assert claim_one(db2,"owner","worker") is None
+    try:
+        finish_one(db2,{"id":"x","owner_id":"owner","lease_token":1},"worker","submitted")
+    except ValueError: pass
+    else: raise AssertionError("unsafe terminal status accepted")
+    return {"status":"passed","checks":8}
+
+if __name__=="__main__":
+    print(test())
