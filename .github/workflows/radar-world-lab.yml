@@ -31,3 +31,5 @@ jobs:
         run: python radar-world-lab/test_neon_schema_probe.py
       - name: Render Neon bridge offline regression
         run: python radar-world-lab/test_render_neon_bridge.py
+      - name: Render authenticated inspector transport regression
+        run: python radar-world-lab/test_render_inspector_transport.py
