@@ -11,7 +11,7 @@ test("refuses absent or wrong branch configuration without importing driver",asy
 });
 test("refuses non-Neon hosts, no TLS, and missing credentials",async()=>{
  for(const url of ["postgresql://user:pass@evil.example/neondb","postgresql://user:pass@ep-example.neon.tech/neondb?sslmode=disable","postgresql://user@ep-example.neon.tech/neondb"]){
-  await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:url,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612"}}),/INVALID_LAB_DATABASE_URL|TLS_REQUIRED/);
+  await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:url,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-example.us-east-1.aws.neon.tech"}}),/INVALID_LAB_DATABASE_URL|TLS_REQUIRED/);
  }
 });
 test("valid lab connection verifies table and uses TLS",async()=>{
@@ -22,7 +22,7 @@ test("valid lab connection verifies table and uses TLS",async()=>{
   async query(sql){events.push(["query",sql]);return {rows:[{table_name:"ia360_superbrain_tasks_lab"}]};}
   async end(){events.push(["end"]);}
  }
- const db=await connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612"},loadPg:async()=>({Client})});
+ const db=await connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-example.us-east-1.aws.neon.tech"},loadPg:async()=>({Client})});
  assert.ok(db);
  assert.equal(events[0][1].ssl.rejectUnauthorized,true);
  assert.equal(events[1][0],"connect");
@@ -32,6 +32,10 @@ test("valid lab connection verifies table and uses TLS",async()=>{
 test("missing table closes database and fails closed",async()=>{
  let closed=false;
  class Client{async connect(){}async query(){return {rows:[{table_name:null}]};}async end(){closed=true;}}
- await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612"},loadPg:async()=>({Client})}),/LAB_TABLE_MISSING/);
+ await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-example.us-east-1.aws.neon.tech"},loadPg:async()=>({Client})}),/LAB_TABLE_MISSING/);
  assert.equal(closed,true);
+});
+
+test("rejects mismatched Neon endpoint despite valid branch label",async()=>{
+ await assert.rejects(()=>connectSuperbrainLab({env:{IA360_SUPERBRAIN_LAB_DATABASE_URL:valid,IA360_SUPERBRAIN_LAB_BRANCH:"lab-kairos-admission-1612",IA360_SUPERBRAIN_LAB_HOST:"ep-other.us-east-1.aws.neon.tech"}}),/LAB_ENDPOINT_MISMATCH/);
 });
