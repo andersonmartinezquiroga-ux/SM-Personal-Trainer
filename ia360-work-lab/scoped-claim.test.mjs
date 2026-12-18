@@ -20,3 +20,14 @@ test("scoped tick refuses processing more than one task",async()=>{
  await assert.rejects(()=>runLabWorkerTick({db:{query:async()=>({rows:[]})},
   handlers:{},workerId:"worker",taskId:id,maxTasks:2}),/SCOPED_TICK_LIMIT_REQUIRED/);
 });
+
+test("scoped tick never reaps or claims other tasks",async()=>{
+ const calls=[];
+ const db={query:async(sql,params)=>{calls.push({sql,params});return {rows:[],rowCount:0};}};
+ const result=await runLabWorkerTick({db,handlers:{},workerId:"synthetic-worker",taskId:id,maxTasks:1});
+ assert.equal(result.exhausted,0);
+ assert.equal(result.processed,0);
+ assert.equal(calls.length,1);
+ assert.match(calls[0].sql,/SKIP LOCKED/);
+ assert.equal(calls[0].params[1],id);
+});
