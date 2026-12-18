@@ -36,7 +36,7 @@ def execute(env, connect):
             cur.execute("SELECT current_user, current_setting('neon.branch_id', true)")
             identity = cur.fetchone()
         connection.rollback()
-        if not identity or identity[0] != "ia360_lab_planner_writer":
+        if not identity or identity[0] != "ia360_radar_worker_lab_1812":
             raise RuntimeError("restricted_neon_writer_identity_required")
         if len(identity) < 2 or identity[1] != "br-long-poetry-aw1aojd0":
             raise RuntimeError("isolated_neon_lab_branch_required")
