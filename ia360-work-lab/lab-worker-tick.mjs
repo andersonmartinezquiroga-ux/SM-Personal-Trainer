@@ -19,7 +19,7 @@ export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5}){
  const outcomes=[];
  const heartbeat=createLeaseHeartbeat(db);
  for(let i=0;i<maxTasks;i++){
-  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`,{heartbeat});
+  const result=await runOneSuperbrainTask(queue,handlers,`${workerId}:${randomUUID()}`,{heartbeat,db});
   if(!result.processed)break;
   outcomes.push(result);
  }
