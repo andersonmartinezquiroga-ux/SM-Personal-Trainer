@@ -15,7 +15,7 @@ def configuration(env):
     owner=env.get("RADAR_LAB_OWNER_ID","")
     worker=env.get("RADAR_LAB_WORKER_ID","radar-lab-worker")
     parsed=urlsplit(url)
-    if parsed.scheme not in ("postgresql","postgres") or not parsed.hostname:
+    if parsed.scheme not in ("postgresql","postgres") or not parsed.hostname or parsed.username is None or parsed.password is None or parsed.fragment:
         raise ValueError("existing_lab_postgres_url_required")
     if not owner or len(owner)>128 or not worker or len(worker)>128:
         raise ValueError("explicit_lab_owner_required")
@@ -25,10 +25,13 @@ def configuration(env):
 
 def execute(env, connect):
     url,owner,worker=configuration(env)
-    connection=connect(url)
+    connection=connect(url, connect_timeout=10)
     try:
         # No external HTTP transport for unstructured intents.
-        return run_one(connection,owner,worker,transport=None)
+        result=run_one(connection,owner,worker,transport=None)
+        if result.get("worked") and not result.get("persisted"):
+            raise RuntimeError("fenced_completion_not_persisted")
+        return result
     finally:
         connection.close()
 
