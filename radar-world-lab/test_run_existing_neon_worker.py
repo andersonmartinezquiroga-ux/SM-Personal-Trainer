@@ -7,9 +7,10 @@ class Cursor:
     def execute(self,sql,args):self.db.calls.append((sql,args))
     def fetchone(self):return self.db.rows.pop(0)
 class DB:
-    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False
+    def __init__(self):self.rows=[("task-id","owner","synthetic intent","radar",True,"running",11),(True,)];self.calls=[];self.closed=False;self.rollbacks=0
     def cursor(self):return Cursor(self)
     def commit(self):pass
+    def rollback(self):self.rollbacks+=1
     def close(self):self.closed=True
 
 def test():
@@ -31,7 +32,7 @@ def test():
     try:execute(env,lambda url,**kwargs:failed)
     except RuntimeError as exc:assert str(exc)=="fenced_completion_not_persisted"
     else:raise AssertionError("failed fenced completion was silently accepted")
-    assert failed.closed
+    assert failed.closed and failed.rollbacks==1
     return "opt-in Neon worker: PASS"
 
 if __name__=="__main__":print(test())
