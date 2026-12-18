@@ -40,7 +40,11 @@ def test():
         except RuntimeError as exc: assert str(exc)=="invalid_claim_scope_or_fencing"
         else: raise AssertionError("unsafe claim accepted")
         assert invalid_db.commits==0 and invalid_db.rollbacks==1
-    return {"status":"passed","checks":14}
+    rejected=DB([(False,)])
+    assert finish_one(rejected,{"id":"x","owner_id":"owner","lease_token":1},
+                      "worker","needs_approval") is False
+    assert rejected.rollbacks==1 and rejected.commits==0
+    return {"status":"passed","checks":15}
 
 if __name__=="__main__":
     print(test())
