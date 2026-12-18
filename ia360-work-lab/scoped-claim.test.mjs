@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {postgresSuperbrainStore} from "./postgres-store.mjs";
+import {runLabWorkerTick} from "./lab-worker-tick.mjs";
+const id="123e4567-e89b-42d3-a456-426614174000";
+test("scoped claim includes exact task id in atomic SQL",async()=>{
+ let sql,params;
+ const store=postgresSuperbrainStore({query:async(s,p)=>{sql=s;params=p;return {rows:[]};}});
+ await store.claim("synthetic-worker",id);
+ assert.match(sql,/\(\$2::uuid IS NULL OR id=\$2::uuid\)/);
+ assert.deepEqual(params,["synthetic-worker",id]);
+});
+test("scoped claim rejects invalid ids before SQL",async()=>{
+ let queries=0;
+ const store=postgresSuperbrainStore({query:async()=>{queries++;return {rows:[]};}});
+ await assert.rejects(()=>store.claim("worker","not-a-uuid"),/INVALID_SCOPED_TASK_ID/);
+ assert.equal(queries,0);
+});
+test("scoped tick refuses processing more than one task",async()=>{
+ await assert.rejects(()=>runLabWorkerTick({db:{query:async()=>({rows:[]})},
+  handlers:{},workerId:"worker",taskId:id,maxTasks:2}),/SCOPED_TICK_LIMIT_REQUIRED/);
+});
