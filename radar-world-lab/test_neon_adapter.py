@@ -40,6 +40,11 @@ def test():
         except RuntimeError as exc: assert str(exc)=="invalid_claim_scope_or_fencing"
         else: raise AssertionError("unsafe claim accepted")
         assert invalid_db.commits==0 and invalid_db.rollbacks==1
+    foreign=DB([("uuid-5","owner","search","kairos",False,"running",1)])
+    try: claim_one(foreign,"owner","worker")
+    except RuntimeError as exc: assert str(exc)=="non_radar_task_claim_rolled_back"
+    else: raise AssertionError("other specialist lease committed")
+    assert foreign.commits==0 and foreign.rollbacks==1
     rejected=DB([(False,)])
     assert finish_one(rejected,{"id":"x","owner_id":"owner","lease_token":1},
                       "worker","needs_approval") is False
