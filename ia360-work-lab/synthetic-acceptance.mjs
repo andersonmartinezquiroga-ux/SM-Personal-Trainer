@@ -24,7 +24,7 @@ export async function runSyntheticAcceptance({db,ownerId="synthetic-acceptance",
  if(submitted.id!==repeated.id)throw Error("IDEMPOTENCY_FAILED");
  const before=await queue.status(ownerId,submitted.id);
  if(before?.status!=="queued")throw Error("SYNTHETIC_TASK_NOT_QUEUED");
- const tick=await runLabWorkerTick({db,handlers,workerId,maxTasks:1,taskId:submitted.id});
+ const tick=await runLabWorkerTick({db,handlers,workerId,maxTasks:1,taskId:submitted.id,ownerId});
  const after=await queue.status(ownerId,submitted.id);
  if(after?.status!=="succeeded"||!after.resultRef)
   throw Error("SYNTHETIC_RECEIPT_MISSING");
