@@ -24,7 +24,10 @@ export function connectIa360LabOrders({
       : result.status === 401 ? "Sesión vencida. Inicie sesión; no se reenvió la orden."
       : result.status === 503 ? "Servicio no disponible. Consulte el recibo antes de volver a enviar."
       : "No se pudo procesar la solicitud.";
-    receiptView.textContent = label + (result.id ? " ID: " + result.id : "");
+    const state = operation === "receipt" && typeof result.state === "string"
+      ? " Estado: " + result.state.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)
+      : "";
+    receiptView.textContent = label + state + (result.id ? " ID: " + result.id : "");
     receiptView.dataset.status = String(result.status);
     receiptView.dataset.taskId = result.id || "";
     if (result.ok && result.id) remember(result.id);
