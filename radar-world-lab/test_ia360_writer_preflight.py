@@ -15,6 +15,7 @@ class Cursor:
     def execute(self, sql):
         assert sql.strip().upper().startswith("SELECT ")
         assert "has_table_privilege" in sql
+        assert sql.count("has_column_privilege") == 7
         self.executed.append(sql)
     def fetchone(self):
         return (self.role, *self.privileges)
