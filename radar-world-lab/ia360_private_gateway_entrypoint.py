@@ -22,7 +22,14 @@ def configured_application(env=None):
         raise RuntimeError("private_gateway_configuration_incomplete:" + ",".join(missing))
     if env.get("IA360_PRIVATE_GATEWAY_ENABLED") != "true":
         raise PermissionError("private_gateway_disabled")
-    # Host readiness is not inferred from environment variable presence.
+    # Reject unverified private hosting and mismatched auth before any DB access.
+    prerequisites = (
+        "IA360_PRIVATE_HOST_VERIFIED", "IA360_UI_AUTH_MATCH_VERIFIED",
+        "IA360_OWNER_MATCH_VERIFIED", "IA360_EXTERNAL_ACTIONS_DISABLED",
+        "IA360_APPROVAL_REQUIRED",
+    )
+    if any(env.get(key) != "true" for key in prerequisites):
+        raise PermissionError("private_gateway_host_not_verified")
     # Verify the restricted writer against Neon with a read-only SQL preflight.
     from ia360_private_app_composition import assemble_private_lab_app
     from ia360_writer_preflight import writer_preflight
