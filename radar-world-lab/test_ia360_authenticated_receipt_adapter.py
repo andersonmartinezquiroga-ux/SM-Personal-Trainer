@@ -12,10 +12,12 @@ class Conn:
     def cursor(self):return self.cur
 class Tests(unittest.TestCase):
     def test_persistent_readback(self):
-        c=Conn((ID,"needs_approval",1,1,None,"owner_approval_required"))
+        c=Conn((ID,"needs_approval",1,None,"owner_approval_required"))
         r=read_authenticated_receipt(c,ID,"lab-owner","lab-owner")
         self.assertEqual(r["state"],"needs_approval")
         self.assertEqual(c.cur.calls[0][1],(ID,"lab-owner"))
+        self.assertNotIn("lease_token",c.cur.calls[0][0])
+        self.assertNotIn("lease_token",r)
     def test_not_found_is_private(self):
         self.assertEqual(read_authenticated_receipt(Conn(None),ID,"lab-owner","lab-owner"),{"state":"not_found"})
     def test_other_owner_never_queries(self):
