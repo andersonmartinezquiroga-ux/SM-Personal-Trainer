@@ -21,6 +21,10 @@ def main():
         preflight.return_value={"ready":False}
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==503
         submit.assert_not_called()
+        for malformed in (None, False, [], {"ready": "true"}, {"ready": 1}):
+            preflight.return_value=malformed
+            assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==503
+            submit.assert_not_called()
         preflight.side_effect=RuntimeError("database_unavailable")
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
             "http_status":503,"body":{"error":"writer_preflight_unavailable","resubmit":False}}
