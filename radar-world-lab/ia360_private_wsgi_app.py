@@ -19,16 +19,26 @@ def _unique_json_object(pairs):
     return result
 
 
-def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
+def make_private_wsgi_app(connection_factory, submit, read, *, verify_session, allowed_origin=None):
     """Build WSGI callable; trusted host owns authentication and network policy."""
     if (not callable(connection_factory) or not callable(submit) or not callable(read)
             or not callable(verify_session)):
         raise ValueError("invalid_private_gateway_dependencies")
 
+    if allowed_origin is not None and (not isinstance(allowed_origin, str) or
+            not allowed_origin.startswith("https://") or
+            allowed_origin.endswith("/") or " " in allowed_origin):
+        raise ValueError("invalid_private_allowed_origin")
+
     def app(environ, start_response):
         method = environ.get("REQUEST_METHOD", "")
         path = environ.get("PATH_INFO", "")
-        if method not in ("POST", "GET"):
+        # Origin enforcement for browser POSTs; deny mismatches before parsing,
+        # authenticating or connecting to Neon. No wildcard CORS.
+        origin = environ.get("HTTP_ORIGIN", "")
+        if allowed_origin is not None and method == "POST" and origin != allowed_origin:
+            result = {"http_status": 403, "body": {"error": "origin_not_allowed", "resubmit": False}}
+        elif method not in ("POST", "GET"):
             result = {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
         elif method == "POST" and path == "/lab/tasks" and environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
             result = {"http_status": 400, "body": {"error": "invalid_content_type", "resubmit": False}}
@@ -57,7 +67,7 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
         response = json.dumps(result["body"], separators=(",", ":")).encode("utf-8")
         start_response(str(code) + " " + {
             200: "OK", 201: "Created", 400: "Bad Request",
-            401: "Unauthorized", 404: "Not Found", 503: "Service Unavailable"
+            401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 503: "Service Unavailable"
         }.get(code, "Error"), [
             ("Content-Type", "application/json; charset=utf-8"),
             ("Content-Length", str(len(response))),
