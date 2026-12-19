@@ -17,10 +17,19 @@ def main():
         preflight.return_value={"ready":False}
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==503
         submit.assert_not_called()
+        preflight.side_effect=RuntimeError("database_unavailable")
+        assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
+            "http_status":503,"body":{"error":"writer_preflight_unavailable","resubmit":False}}
+        submit.assert_not_called()
+        preflight.side_effect=None
         preflight.return_value={"ready":True}
         submit.return_value={"id":"synthetic-id","created":True,"receipt":{"state":"queued"},"external_submission":False}
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==201
         assert submit.call_count==1
+        submit.side_effect=RuntimeError("commit_status_unknown")
+        assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
+            "http_status":503,"body":{"error":"task_commit_unconfirmed","resubmit":False}}
+        submit.side_effect=None
         submit.return_value["created"]=False
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==200
     print("fail-closed intake gateway: OK")
