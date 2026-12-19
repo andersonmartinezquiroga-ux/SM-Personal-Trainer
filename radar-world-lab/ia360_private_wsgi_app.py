@@ -57,8 +57,10 @@ def make_private_wsgi_app(connection_factory, submit, read):
 def _dispatch(method, path, environ, payload, connection_factory, submit, read):
     # The verifier validates the bearer with Supabase; never accept owner headers.
     authorization = environ.get("HTTP_AUTHORIZATION", "")
-    if (not isinstance(authorization, str) or not authorization.startswith("Bearer ")
-            or len(authorization) > 4103 or any(ch in authorization for ch in "\r\n")):
+    token = authorization[7:] if isinstance(authorization, str) and authorization.startswith("Bearer ") else ""
+    if (not 16 <= len(token) <= 4096
+            or any(ord(ch) <= 32 or ord(ch) == 127 for ch in token)
+            or len(authorization) > 4103):
         return {"http_status": 401, "body": {"error": "session_required", "resubmit": False}}
     # Validate exact routes and task identifiers before opening a DB connection.
     if method == "POST" and path == "/lab/tasks":
