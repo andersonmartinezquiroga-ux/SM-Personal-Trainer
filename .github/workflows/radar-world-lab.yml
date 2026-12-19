@@ -61,6 +61,8 @@ jobs:
         run: python radar-world-lab/test_ia360_http_to_receipt_end_to_end.py
       - name: IA360 private WSGI host adapter smoke checks
         run: python radar-world-lab/test_ia360_private_wsgi_app.py
+      - name: IA360 restricted Neon writer grants regression
+        run: python radar-world-lab/test_ia360_writer_grants_audit.py
       - name: IA360 synthetic Supabase to persistent receipt integration
         run: python radar-world-lab/test_ia360_supabase_to_receipt_synthetic.py
       - name: Authenticated intake adapter regression
