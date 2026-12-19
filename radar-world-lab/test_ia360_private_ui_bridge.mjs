@@ -54,7 +54,7 @@ test("reopening UI retrieves receipt by GET, never resubmits", async () => {
     form, receiptView, recoveryStore,
     fetchImpl: async (_url, options) => {
       calls.push(options.method);
-      return { ok: true, status: 200, json: async () => ({ id: recoveryStore.last }) };
+      return { ok: true, status: 200, json: async () => ({ state: "pending", message: "processing", resubmit: false }) };
     }
   });
   await ui.recoverLast();
