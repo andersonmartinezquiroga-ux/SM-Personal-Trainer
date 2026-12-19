@@ -91,6 +91,34 @@ class WsgiTests(unittest.TestCase):
         self.assertEqual(json.loads(response[0])["error"], "invalid_task_id")
         self.assertEqual(calls, [])
 
+    def test_invalid_verified_session_never_opens_database(self):
+        calls = []
+        app = make_private_wsgi_app(
+            lambda: calls.append(1), lambda *_: None, lambda *_: None,
+            verify_session=lambda request: None)
+        statuses = []
+        app({"REQUEST_METHOD": "GET",
+             "PATH_INFO": "/lab/tasks/00000000-0000-4000-8000-000000000001/receipt",
+             "HTTP_AUTHORIZATION": "Bearer synthetic"},
+            lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("401"))
+        self.assertEqual(calls, [])
+
+    def test_unavailable_verifier_never_opens_database(self):
+        calls = []
+        def unavailable(request):
+            raise RuntimeError("auth unavailable")
+        app = make_private_wsgi_app(
+            lambda: calls.append(1), lambda *_: None, lambda *_: None,
+            verify_session=unavailable)
+        statuses = []
+        app({"REQUEST_METHOD": "GET",
+             "PATH_INFO": "/lab/tasks/00000000-0000-4000-8000-000000000001/receipt",
+             "HTTP_AUTHORIZATION": "Bearer synthetic"},
+            lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("503"))
+        self.assertEqual(calls, [])
+
     def test_malformed_uuid_shaped_receipt_id_does_not_open_database(self):
         calls = []
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
