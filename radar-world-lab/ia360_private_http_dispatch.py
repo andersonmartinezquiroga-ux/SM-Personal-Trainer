@@ -6,7 +6,7 @@ starts a listener, reads credentials or sends external actions.
 """
 import re
 
-TASK_ID = re.compile(r"^[0-9a-fA-F-]{36}$")
+TASK_ID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 
 def dispatch_lab_request(method, path, request, body, submit, read, connection):
