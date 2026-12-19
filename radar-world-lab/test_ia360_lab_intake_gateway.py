@@ -29,6 +29,12 @@ def main():
         submit.side_effect=RuntimeError("commit_status_unknown")
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
             "http_status":503,"body":{"error":"task_commit_unconfirmed","resubmit":False}}
+        submit.side_effect=PermissionError("session_expired")
+        assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
+            "http_status":401,"body":{"error":"session_required","resubmit":False}}
+        submit.side_effect=ValueError("invalid_task")
+        assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)=={
+            "http_status":400,"body":{"error":"invalid_task","resubmit":False}}
         submit.side_effect=None
         submit.return_value["created"]=False
         assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,OWNER)["http_status"]==200
