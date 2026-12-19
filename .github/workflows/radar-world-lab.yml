@@ -17,6 +17,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: IA360 authenticated browser task client regression
+        run: node --test radar-world-lab/test_ia360_private_task_client.mjs
       - name: Opportunity admission
         run: python radar-world-lab/radar_admission.py --self-test
       - name: Idempotent lease queue
