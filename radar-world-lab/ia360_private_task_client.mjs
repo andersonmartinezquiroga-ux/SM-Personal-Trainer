@@ -11,7 +11,9 @@ export function makeLabTaskClient({ gatewayOrigin, getAccessToken, fetchImpl = f
   }
   const root = url.origin;
   async function request(method, path, payload) {
-    const token = await getAccessToken();
+    let token;
+    try { token = await getAccessToken(); }
+    catch (_) { return { ok: false, status: 503, error: "session_verification_unavailable", resubmit: false }; }
     if (typeof token !== "string" || token.length < 16 ||
         token.length > 4096 || /[\s\x00-\x1f\x7f]/.test(token)) {
       return { ok: false, status: 401, error: "session_required", resubmit: false };
