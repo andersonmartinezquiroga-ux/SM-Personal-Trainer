@@ -32,3 +32,34 @@ test("UI sends strict Radar contract once and blocks same-intent duplicate", asy
   ui.dispose();
   assert.equal(handlers.size, 0);
 });
+
+
+test("reopening UI retrieves receipt by GET, never resubmits", async () => {
+  const handlers = new Map();
+  const form = {
+    elements: { namedItem: () => ({ value: "Radar" }) },
+    addEventListener: (event, handler) => handlers.set(event, handler),
+    removeEventListener: (event) => handlers.delete(event)
+  };
+  const receiptView = { textContent: "", dataset: {} };
+  const calls = [];
+  const recoveryStore = {
+    save(id) { this.last = id; },
+    load() { return this.last; },
+    last: "00000000-0000-4000-8000-000000000001"
+  };
+  const ui = connectIa360LabOrders({
+    gatewayOrigin: "https://private.example.test/",
+    getAccessToken: async () => "synthetic-bearer-token-123456",
+    form, receiptView, recoveryStore,
+    fetchImpl: async (_url, options) => {
+      calls.push(options.method);
+      return { ok: true, status: 200, json: async () => ({ id: recoveryStore.last }) };
+    }
+  });
+  await ui.recoverLast();
+  assert.deepEqual(calls, ["GET"]);
+  assert.match(receiptView.textContent, /Recibo recuperado/);
+  assert.equal(receiptView.dataset.taskId, recoveryStore.last);
+  ui.dispose();
+});
