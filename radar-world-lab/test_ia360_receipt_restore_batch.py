@@ -22,6 +22,7 @@ def main():
         assert batch.restore_receipts(object(), ids, "other", owner)["http_status"] == 401
         assert batch.restore_receipts(object(), [], owner, owner)["http_status"] == 400
         assert batch.restore_receipts(object(), ids * 11, owner, owner)["http_status"] == 400
+        assert batch.restore_receipts(object(), [ids[0], "invalid-uuid"], owner, owner)["http_status"] == 400
         read.assert_not_called()
     with patch.object(batch, "recover_http_receipt", side_effect=[
         {"http_status": 200, "body": {"state": "pending"}},
