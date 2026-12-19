@@ -7,6 +7,8 @@ from ia360_private_gateway_readiness import assess_private_gateway_config
 from ia360_supabase_authenticated_gateway import make_authenticated_lab_gateway
 from ia360_private_wsgi_app import make_private_wsgi_app
 from ia360_writer_preflight import writer_preflight
+from ia360_supabase_auth_getuser import make_supabase_get_user
+from ia360_supabase_session_adapter import make_session_verifier
 
 
 def assemble_private_lab_app(readiness, connection_factory, project_url,
@@ -35,4 +37,8 @@ def assemble_private_lab_app(readiness, connection_factory, project_url,
                 close()
             raise
 
-    return make_private_wsgi_app(verified_connection_factory, submit, read)
+    verifier = make_session_verifier(
+        make_supabase_get_user(project_url, publishable_key, opener=opener),
+        allowed_user_id, lab_owner)
+    return make_private_wsgi_app(verified_connection_factory, submit, read,
+                                 verify_session=verifier)
