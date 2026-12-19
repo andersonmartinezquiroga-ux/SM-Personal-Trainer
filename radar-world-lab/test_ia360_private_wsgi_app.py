@@ -70,6 +70,23 @@ class WsgiTests(unittest.TestCase):
         self.assertFalse(json.loads(response[0])["resubmit"])
         self.assertEqual(calls, [])
 
+    def test_duplicate_json_keys_rejected_before_auth_or_database(self):
+        calls = []
+        app = make_private_wsgi_app(
+            lambda: calls.append("db"), lambda *_: None, lambda *_: None,
+            verify_session=lambda request: calls.append("auth"))
+        payload = b'{"intent":"safe","intent":"overridden"}'
+        statuses = []
+        response = app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
+            "HTTP_AUTHORIZATION": "Bearer synthetic",
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("400"))
+        self.assertEqual(json.loads(response[0])["error"], "invalid_task")
+        self.assertFalse(json.loads(response[0])["resubmit"])
+        self.assertEqual(calls, [])
+
     def test_oversized_body_rejected_before_database(self):
         calls = []
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
