@@ -5,7 +5,7 @@ The host injects a restricted lab DB connection factory and verified Supabase
 gateway callbacks. Never use a deployment identity as end-user authentication.
 """
 import json
-from ia360_private_http_dispatch import dispatch_lab_request
+from ia360_private_http_dispatch import dispatch_lab_request, TASK_ID
 
 MAX_BODY = 16384
 
@@ -59,10 +59,14 @@ def _dispatch(method, path, environ, payload, connection_factory, submit, read):
     authorization = environ.get("HTTP_AUTHORIZATION", "")
     if not isinstance(authorization, str) or not authorization.startswith("Bearer "):
         return {"http_status": 401, "body": {"error": "session_required", "resubmit": False}}
-    # Avoid opening a DB connection for unknown routes.
-    if not (method == "POST" and path == "/lab/tasks") and not (
-        method == "GET" and path.startswith("/lab/tasks/") and path.endswith("/receipt")
-    ):
+    # Validate exact routes and task identifiers before opening a DB connection.
+    if method == "POST" and path == "/lab/tasks":
+        pass
+    elif method == "GET" and path.startswith("/lab/tasks/") and path.endswith("/receipt"):
+        task_id = path[len("/lab/tasks/"):-len("/receipt")]
+        if not TASK_ID.fullmatch(task_id):
+            return {"http_status": 400, "body": {"error": "invalid_task_id", "resubmit": False}}
+    else:
         return {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
     try:
         connection = connection_factory()
