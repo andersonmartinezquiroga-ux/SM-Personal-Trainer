@@ -30,6 +30,8 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
         path = environ.get("PATH_INFO", "")
         if method not in ("POST", "GET"):
             result = {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
+        elif method == "POST" and path == "/lab/tasks" and environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower() != "application/json":
+            result = {"http_status": 400, "body": {"error": "invalid_content_type", "resubmit": False}}
         elif method == "POST" and path == "/lab/tasks":
             try:
                 length = int(environ.get("CONTENT_LENGTH", "-1"))
