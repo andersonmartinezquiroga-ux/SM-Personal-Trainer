@@ -32,6 +32,7 @@ class WsgiTests(unittest.TestCase):
         payload = b'{"intent":"test"}'
         response = app({
             "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
             "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
             "HTTP_AUTHORIZATION": "Bearer synthetic"
         }, lambda status, headers: statuses.append((status, headers)))
@@ -53,11 +54,30 @@ class WsgiTests(unittest.TestCase):
         payload = b'{"intent":"test"}'
         response = app({
             "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
             "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
             "HTTP_AUTHORIZATION": "Bearer synthetic",
         }, lambda status, headers: statuses.append(status))
         self.assertTrue(statuses[0].startswith("201"))
         self.assertEqual(json.loads(response[0])["id"], "synthetic-receipt")
+
+    def test_non_json_content_type_rejected_before_auth_and_db(self):
+        calls = []
+        app = make_private_wsgi_app(
+            lambda: calls.append("db"), lambda *_: None, lambda *_: None,
+            verify_session=lambda request: calls.append("auth"))
+        payload = b'{"intent":"test"}'
+        for media_type in ("text/plain", "application/x-www-form-urlencoded", ""):
+            statuses = []
+            response = app({
+                "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+                "CONTENT_TYPE": media_type,
+                "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
+                "HTTP_AUTHORIZATION": "Bearer synthetic",
+            }, lambda status, headers: statuses.append(status))
+            self.assertTrue(statuses[0].startswith("400"))
+            self.assertEqual(json.loads(response[0])["error"], "invalid_content_type")
+        self.assertEqual(calls, [])
 
     def test_no_token_no_database(self):
         calls = []
@@ -81,6 +101,7 @@ class WsgiTests(unittest.TestCase):
         statuses = []
         response = app({
             "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
             "CONTENT_LENGTH": "12", "wsgi.input": InterruptedStream(),
             "HTTP_AUTHORIZATION": "Bearer synthetic",
         }, lambda status, headers: statuses.append(status))
@@ -98,6 +119,7 @@ class WsgiTests(unittest.TestCase):
         statuses = []
         response = app({
             "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
             "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
             "HTTP_AUTHORIZATION": "Bearer synthetic",
         }, lambda status, headers: statuses.append(status))
@@ -111,6 +133,7 @@ class WsgiTests(unittest.TestCase):
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         app({"REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
              "CONTENT_LENGTH": "999999", "wsgi.input": io.BytesIO(b"")},
             lambda status, headers: statuses.append(status))
         self.assertTrue(statuses[0].startswith("400"))
@@ -130,6 +153,7 @@ class WsgiTests(unittest.TestCase):
         payload = b'{"intent":"test"}'
         response = app({
             "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_TYPE": "application/json",
             "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
             "HTTP_AUTHORIZATION": "Bearer synthetic"
         }, lambda status, headers: statuses.append(status))
