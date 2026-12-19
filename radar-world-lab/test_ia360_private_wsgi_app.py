@@ -51,6 +51,25 @@ class WsgiTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertFalse(json.loads(response[0])["resubmit"])
 
+    def test_interrupted_body_read_fails_closed_without_database(self):
+        class InterruptedStream:
+            def read(self, _length):
+                raise OSError("synthetic client disconnect")
+        calls = []
+        app = make_private_wsgi_app(
+            lambda: calls.append("db"), lambda *_: None, lambda *_: None,
+            verify_session=lambda request: calls.append("auth"))
+        statuses = []
+        response = app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_LENGTH": "12", "wsgi.input": InterruptedStream(),
+            "HTTP_AUTHORIZATION": "Bearer synthetic",
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("400"))
+        self.assertEqual(json.loads(response[0])["error"], "invalid_task")
+        self.assertFalse(json.loads(response[0])["resubmit"])
+        self.assertEqual(calls, [])
+
     def test_oversized_body_rejected_before_database(self):
         calls = []
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
