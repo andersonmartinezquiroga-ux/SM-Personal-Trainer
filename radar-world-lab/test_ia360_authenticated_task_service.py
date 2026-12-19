@@ -46,8 +46,30 @@ def test_invalid_owner_does_not_call_receipt():
         read.assert_not_called()
 
 
+def test_http_recovery_without_resubmission():
+    with patch.object(svc, "enqueue_authenticated") as submit, patch.object(
+        svc, "reopen_receipt", return_value={"state": "needs_approval"}
+    ) as read:
+        result = svc.recover_http_receipt(object(), "task-1", "owner", "owner")
+        assert result["http_status"] == 200
+        assert result["body"]["state"] == "needs_approval"
+        assert result["body"]["resubmit"] is False
+        assert read.call_count == 1
+        submit.assert_not_called()
+    with patch.object(svc, "reopen_receipt") as read:
+        assert svc.recover_http_receipt(object(), "task-1", "", "owner")["http_status"] == 401
+        read.assert_not_called()
+    with patch.object(svc, "reopen_receipt", side_effect=RuntimeError("db down")):
+        result = svc.recover_http_receipt(object(), "task-1", "owner", "owner")
+        assert result["http_status"] == 503
+        assert result["body"]["resubmit"] is False
+    with patch.object(svc, "reopen_receipt", side_effect=ValueError("invalid_task_id")):
+        assert svc.recover_http_receipt(object(), "bad", "owner", "owner")["http_status"] == 400
+
+
 if __name__ == "__main__":
     test_submit_and_reopen()
     test_missing_receipt_fails_closed()
     test_invalid_owner_does_not_call_receipt()
+    test_http_recovery_without_resubmission()
     print("authenticated task composition: OK")
