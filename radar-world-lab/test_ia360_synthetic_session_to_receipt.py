@@ -87,7 +87,7 @@ class SyntheticEndToEndTests(unittest.TestCase):
         reopened = read_from_verified_session(db, {}, task_id,
                                               lambda _: OWNER, OWNER)
         self.assertEqual(reopened["http_status"], 200)
-        self.assertEqual(reopened["body"]["receipt"]["state"] if "receipt" in reopened["body"] else reopened["body"].get("state"), "queued")
+        self.assertEqual(reopened["body"]["state"], "pending")
         self.assertEqual(len(db.rows), 1)
         self.assertEqual(db.commits, 2)
 
