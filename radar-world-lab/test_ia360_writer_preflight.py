@@ -6,8 +6,9 @@ from ia360_writer_preflight import writer_preflight, preflight_payload
 
 
 class Cursor:
-    def __init__(self, privileges):
+    def __init__(self, privileges, role="existing_role"):
         self.privileges = privileges
+        self.role = role
         self.executed = []
     def __enter__(self): return self
     def __exit__(self, *args): return False
@@ -16,12 +17,12 @@ class Cursor:
         assert "has_table_privilege" in sql
         self.executed.append(sql)
     def fetchone(self):
-        return ("existing_role", *self.privileges)
+        return (self.role, *self.privileges)
 
 
 class Connection:
-    def __init__(self, privileges):
-        self.c = Cursor(privileges)
+    def __init__(self, privileges, role="existing_role"):
+        self.c = Cursor(privileges, role)
     def cursor(self): return self.c
 
 
@@ -34,6 +35,9 @@ def main():
     assert writer_preflight(db, owner, owner)["ready"] is False
     db = Connection((True, False))
     assert writer_preflight(db, owner, owner)["ready"] is False
+    for administrative_role in ("neondb_owner", "cloud_admin", "neon_service"):
+        db = Connection((True, True), administrative_role)
+        assert writer_preflight(db, owner, owner)["ready"] is False
     db = Connection((True, True))
     try:
         writer_preflight(db, "other", owner)
