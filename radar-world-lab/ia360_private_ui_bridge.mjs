@@ -12,6 +12,7 @@ export function connectIa360LabOrders({
   }
   const client = makeLabTaskClient({ gatewayOrigin, getAccessToken, fetchImpl });
   let busy = false;
+  let lastAttempt = null;
   const render = (result) => {
     const label = result.ok
       ? "Orden registrada. Guarde el identificador y consulte el recibo."
@@ -30,8 +31,18 @@ export function connectIa360LabOrders({
       render({ ok: false, status: 400 });
       return;
     }
+    if (lastAttempt?.intent === intent) {
+      receiptView.textContent = "Esta orden ya se intentó enviar. Consulte su recibo antes de reenviarla.";
+      return;
+    }
+    const idempotencyKey = globalThis.crypto?.randomUUID?.();
+    if (!idempotencyKey) {
+      render({ ok: false, status: 503 });
+      return;
+    }
+    lastAttempt = { intent, idempotencyKey };
     busy = true;
-    try { render(await client.submit({ intent })); }
+    try { render(await client.submit({ specialist: "radar", intent, idempotency_key: idempotencyKey })); }
     catch (_) { render({ ok: false, status: 503 }); }
     finally { busy = false; }
   };
