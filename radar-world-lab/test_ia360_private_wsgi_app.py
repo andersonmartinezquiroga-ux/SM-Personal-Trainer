@@ -91,5 +91,19 @@ class WsgiTests(unittest.TestCase):
         self.assertEqual(json.loads(response[0])["error"], "invalid_task_id")
         self.assertEqual(calls, [])
 
+    def test_invalid_authorization_headers_never_open_database(self):
+        for token in ("Bearer " + "x" * 5000, "Bearer synthetic\\r\\nInjected: yes"):
+            with self.subTest(length=len(token)):
+                calls = []
+                app = make_private_wsgi_app(lambda: calls.append(1),
+                                            lambda *_: None, lambda *_: None)
+                statuses = []
+                app({"REQUEST_METHOD": "GET",
+                     "PATH_INFO": "/lab/tasks/12345678-1234-1234-1234-123456789abc/receipt",
+                     "HTTP_AUTHORIZATION": token},
+                    lambda status, headers: statuses.append(status))
+                self.assertTrue(statuses[0].startswith("401"))
+                self.assertEqual(calls, [])
+
 if __name__ == "__main__":
     unittest.main()
