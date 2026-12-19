@@ -1,0 +1,33 @@
+"""Fail-closed preflight for the existing laboratory task writer.
+
+This performs no SQL writes, credential reads or grants. Call it only after
+the gateway has independently authenticated the end-user and resolved an
+existing database connection. It must not be exposed as a public auth check.
+"""
+from ia360_authenticated_intake_contract import prepare_task
+
+REQUIRED_TABLE_PRIVILEGES = ("INSERT", "SELECT")
+
+
+def writer_preflight(connection, verified_session_owner, configured_lab_owner):
+    if (not isinstance(verified_session_owner, str)
+            or not verified_session_owner
+            or verified_session_owner != configured_lab_owner):
+        raise PermissionError("lab_owner_mismatch")
+    # Verify that the connection's CURRENT_USER already has table privileges.
+    # Never grant or assume privileges based on the configured username.
+    with connection.cursor() as cur:
+        cur.execute("""SELECT current_user,
+                       has_table_privilege(current_user,
+                         'public.ia360_superbrain_tasks_lab','INSERT'),
+                       has_table_privilege(current_user,
+                         'public.ia360_superbrain_tasks_lab','SELECT')""")
+        row = cur.fetchone()
+    if not row or row[1] is not True or row[2] is not True:
+        return {"ready": False, "reason": "existing_writer_role_not_authorized"}
+    return {"ready": True, "reason": "existing_writer_role_authorized"}
+
+
+def preflight_payload(payload, verified_session_owner):
+    """Reuse the strict intake validator without inserting any task."""
+    return prepare_task(payload, verified_session_owner)
