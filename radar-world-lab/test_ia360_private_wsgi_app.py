@@ -92,7 +92,7 @@ class WsgiTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
     def test_invalid_authorization_headers_never_open_database(self):
-        for token in ("Bearer " + "x" * 5000, "Bearer synthetic\\r\\nInjected: yes"):
+        for token in ("Bearer " + "x" * 5000, "Bearer synthetic\r\nInjected: yes"):
             with self.subTest(length=len(token)):
                 calls = []
                 app = make_private_wsgi_app(lambda: calls.append(1),
