@@ -83,6 +83,22 @@ def main():
     assert receipt["body"]["state"] == "pending"
     assert receipt["body"]["resubmit"] is False
     assert len(db.records) == 1
+    # Simulate the Render worker persisting a hold-for-approval state.
+    stored = next(iter(db.records.values()))
+    stored[1] = "needs_approval"
+    stored[2] = 1
+    stored[3] = 1
+    stored[5] = "owner_approval_required"
+    reopened = recover_http_receipt(db, first["id"], owner, owner)
+    assert reopened["http_status"] == 200
+    assert reopened["body"]["state"] == "needs_approval"
+    assert reopened["body"]["resubmit"] is False
+    assert len(db.records) == 1
+    # A finished task must also be recoverable without resubmission.
+    stored[1] = "succeeded"
+    completed = recover_http_receipt(db, first["id"], owner, owner)
+    assert completed["body"]["state"] == "complete"
+    assert completed["body"]["resubmit"] is False
     assert recover_http_receipt(db, first["id"], "other", owner)["http_status"] == 401
     assert recover_http_receipt(db, "bad-uuid", owner, owner)["http_status"] == 400
     assert recover_http_receipt(db, str(uuid.uuid4()), owner, owner)["http_status"] == 404
