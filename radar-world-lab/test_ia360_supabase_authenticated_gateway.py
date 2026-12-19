@@ -1,5 +1,6 @@
 """Offline composed Supabase Auth -> session -> intake/receipt tests."""
 import json
+import urllib.error
 import unittest
 from unittest.mock import patch
 from ia360_supabase_authenticated_gateway import make_authenticated_lab_gateway
@@ -60,6 +61,40 @@ class ComposedGatewayTests(unittest.TestCase):
                                 {})["http_status"], 401)
         self.assertEqual(read(object(), {"authorization": "Bearer " + TOKEN},
                               "synthetic-id")["http_status"], 401)
+
+
+    def test_provider_outage_returns_503_for_submit_and_read(self):
+        def unavailable(req, timeout):
+            raise TimeoutError("synthetic timeout")
+        submit, read = make_authenticated_lab_gateway(
+            "https://example.supabase.co", "test-key", USER_ID, OWNER,
+            opener=unavailable
+        )
+        request = {"authorization": "Bearer " + TOKEN}
+        with patch("ia360_private_session_boundary.accept_lab_task") as intake, \
+             patch("ia360_private_session_boundary.recover_http_receipt") as receipt:
+            for result in (submit(object(), request, {}),
+                           read(object(), request, "synthetic-id")):
+                self.assertEqual(result["http_status"], 503)
+                self.assertEqual(result["body"]["error"], "session_verification_unavailable")
+                self.assertFalse(result["body"]["resubmit"])
+            intake.assert_not_called()
+            receipt.assert_not_called()
+
+    def test_invalid_supabase_token_returns_401_without_database(self):
+        def unauthorized(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
+        submit, read = make_authenticated_lab_gateway(
+            "https://example.supabase.co", "test-key", USER_ID, OWNER,
+            opener=unauthorized
+        )
+        request = {"authorization": "Bearer " + TOKEN}
+        with patch("ia360_private_session_boundary.accept_lab_task") as intake, \
+             patch("ia360_private_session_boundary.recover_http_receipt") as receipt:
+            self.assertEqual(submit(object(), request, {})["http_status"], 401)
+            self.assertEqual(read(object(), request, "synthetic-id")["http_status"], 401)
+            intake.assert_not_called()
+            receipt.assert_not_called()
 
 
 if __name__ == "__main__":
