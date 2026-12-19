@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '22'
       - name: IA360 authenticated browser task client regression
-        run: node --test radar-world-lab/test_ia360_private_task_client.mjs
+        run: node --test radar-world-lab/test_ia360_private_task_client.mjs radar-world-lab/test_ia360_private_ui_bridge.mjs
       - name: Opportunity admission
         run: python radar-world-lab/radar_admission.py --self-test
       - name: Idempotent lease queue
