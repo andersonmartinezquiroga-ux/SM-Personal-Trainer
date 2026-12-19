@@ -30,3 +30,24 @@ def reopen_receipt(connection, task_id, verified_session_owner, lab_owner):
     return read_authenticated_receipt(
         connection, task_id, verified_session_owner, lab_owner
     )
+
+
+def recover_http_receipt(connection, task_id, verified_session_owner, lab_owner):
+    """Authenticated gateway-only readback with fail-closed HTTP semantics.
+
+    The caller MUST validate the session independently. A missing/invalid
+    session owner is rejected before any database read; an unavailable
+    dependency never causes automatic resubmission.
+    """
+    from ia360_recovery_http_contract import recovery_response
+    if (not isinstance(verified_session_owner, str)
+            or not verified_session_owner
+            or verified_session_owner != lab_owner):
+        return recovery_response(authenticated=False, dependency_available=False)
+    try:
+        receipt = reopen_receipt(connection, task_id, verified_session_owner, lab_owner)
+    except ValueError:
+        return {"http_status": 400, "body": {"error": "invalid_task_id", "resubmit": False}}
+    except Exception:
+        return recovery_response(authenticated=True, dependency_available=False)
+    return recovery_response(authenticated=True, dependency_available=True, receipt=receipt)
