@@ -11,6 +11,10 @@ PAYLOAD={"specialist":"radar","intent":"synthetic no external actions","idempote
 def main():
     with patch.object(gateway,"writer_preflight") as preflight, patch.object(gateway,"submit_and_read_receipt") as submit:
         assert gateway.accept_lab_task(object(),PAYLOAD,"unverified",OWNER)["http_status"]==401
+        assert gateway.accept_lab_task(object(),PAYLOAD,"",OWNER)["http_status"]==401
+        assert gateway.accept_lab_task(object(),PAYLOAD,None,OWNER)["http_status"]==401
+        assert gateway.accept_lab_task(object(),PAYLOAD,{"owner_id":OWNER},OWNER)["http_status"]==401
+        assert gateway.accept_lab_task(object(),PAYLOAD,OWNER,"other-lab-owner")["http_status"]==401
         assert gateway.accept_lab_task(object(),{"owner_id":OWNER},OWNER,OWNER)["http_status"]==400
         preflight.assert_not_called()
         submit.assert_not_called()
