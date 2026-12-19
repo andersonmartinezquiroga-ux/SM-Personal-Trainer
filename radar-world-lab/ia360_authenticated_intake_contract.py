@@ -7,8 +7,10 @@ import hashlib
 import json
 
 def prepare_task(payload, verified_owner):
-    if not isinstance(payload, dict) or not isinstance(verified_owner, str) or verified_owner != verified_owner.strip() or not verified_owner or len(verified_owner)>128
-            or any(ord(ch)<33 or ord(ch)==127 for ch in verified_owner):
+    if (not isinstance(payload, dict) or not isinstance(verified_owner, str)
+            or verified_owner != verified_owner.strip() or not verified_owner
+            or len(verified_owner)>128
+            or any(ord(ch)<33 or ord(ch)==127 for ch in verified_owner)):
         raise ValueError("authenticated_owner_required")
     if set(payload) != {"specialist", "intent", "idempotency_key"}:
         raise ValueError("strict_payload_required")
