@@ -79,6 +79,21 @@ class WsgiTests(unittest.TestCase):
             self.assertEqual(json.loads(response[0])["error"], "invalid_content_type")
         self.assertEqual(calls, [])
 
+    def test_post_to_receipt_route_never_opens_auth_or_database(self):
+        calls = []
+        app = make_private_wsgi_app(
+            lambda: calls.append("db"), lambda *_: None, lambda *_: None,
+            verify_session=lambda request: calls.append("auth"))
+        statuses = []
+        response = app({
+            "REQUEST_METHOD": "POST",
+            "PATH_INFO": "/lab/tasks/00000000-0000-4000-8000-000000000001/receipt",
+            "HTTP_AUTHORIZATION": "Bearer synthetic",
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("404"))
+        self.assertEqual(json.loads(response[0])["error"], "route_not_found")
+        self.assertEqual(calls, [])
+
     def test_no_token_no_database(self):
         calls = []
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
