@@ -22,7 +22,7 @@ class Cursor:
 
 
 class Connection:
-    def __init__(self, privileges, role="existing_role"):
+    def __init__(self, privileges, role="ia360_lab_planner_writer"):
         self.c = Cursor(privileges, role)
     def cursor(self): return self.c
 
