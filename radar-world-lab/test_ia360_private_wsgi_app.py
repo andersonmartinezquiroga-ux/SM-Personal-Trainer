@@ -1,0 +1,62 @@
+"""Offline WSGI smoke tests; no listener, secrets or database writes."""
+import io
+import json
+import unittest
+from ia360_private_wsgi_app import make_private_wsgi_app
+
+
+class Connection:
+    def __init__(self):
+        self.closed = False
+    def close(self):
+        self.closed = True
+
+
+class WsgiTests(unittest.TestCase):
+    def test_authenticated_post_and_cleanup(self):
+        opened = []
+        def factory():
+            db = Connection()
+            opened.append(db)
+            return db
+        def submit(db, request, body):
+            self.assertEqual(request["authorization"], "Bearer synthetic")
+            self.assertEqual(body["intent"], "test")
+            return {"http_status": 201, "body": {"id": "synthetic", "resubmit": False}}
+        app = make_private_wsgi_app(factory, submit, lambda *_: None)
+        statuses = []
+        payload = b'{"intent":"test"}'
+        response = app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
+            "HTTP_AUTHORIZATION": "Bearer synthetic"
+        }, lambda status, headers: statuses.append((status, headers)))
+        self.assertTrue(statuses[0][0].startswith("201"))
+        self.assertEqual(json.loads(response[0])["id"], "synthetic")
+        self.assertTrue(opened[0].closed)
+        self.assertIn(("Cache-Control", "no-store"), statuses[0][1])
+
+    def test_no_token_no_database(self):
+        calls = []
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        statuses = []
+        response = app({"REQUEST_METHOD": "GET",
+                        "PATH_INFO": "/lab/tasks/12345678-1234-1234-1234-123456789abc/receipt"},
+                       lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("401"))
+        self.assertEqual(calls, [])
+        self.assertFalse(json.loads(response[0])["resubmit"])
+
+    def test_oversized_body_rejected_before_database(self):
+        calls = []
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        statuses = []
+        app({"REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+             "CONTENT_LENGTH": "999999", "wsgi.input": io.BytesIO(b"")},
+            lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("400"))
+        self.assertEqual(calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
