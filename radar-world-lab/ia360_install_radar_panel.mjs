@@ -18,6 +18,8 @@ export function installRadarIntoIa360({
   // Session provider comes from the existing UI's authenticated Supabase
   // client, not from arbitrary window globals, URL parameters or localStorage.
   const getAccessToken = accessTokenFromSupabaseClient(supabase);
+  // A browser-level Supabase session is not proof that the private host,
+  // gateway, or lab owner match. All three host gates remain mandatory.
   const recoveryStore = {
     // Never persist a cross-user task ID to browser storage. A receipt ID
     // remains in memory only; user can enter it manually after a full reload.
