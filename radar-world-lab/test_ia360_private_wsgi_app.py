@@ -78,5 +78,18 @@ class WsgiTests(unittest.TestCase):
         self.assertFalse(json.loads(response[0])["resubmit"])
         self.assertTrue(opened[0].closed)
 
+    def test_invalid_receipt_id_does_not_open_database(self):
+        calls = []
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        statuses = []
+        response = app({
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": "/lab/tasks/not-a-uuid/receipt",
+            "HTTP_AUTHORIZATION": "Bearer synthetic"
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("400"))
+        self.assertEqual(json.loads(response[0])["error"], "invalid_task_id")
+        self.assertEqual(calls, [])
+
 if __name__ == "__main__":
     unittest.main()
