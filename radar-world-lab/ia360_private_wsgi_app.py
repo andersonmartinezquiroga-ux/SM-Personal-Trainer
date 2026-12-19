@@ -10,9 +10,10 @@ from ia360_private_http_dispatch import dispatch_lab_request, TASK_ID
 MAX_BODY = 16384
 
 
-def make_private_wsgi_app(connection_factory, submit, read):
+def make_private_wsgi_app(connection_factory, submit, read, *, verify_session=None):
     """Build WSGI callable; trusted host owns authentication and network policy."""
-    if not callable(connection_factory) or not callable(submit) or not callable(read):
+    if (not callable(connection_factory) or not callable(submit) or not callable(read)
+            or (verify_session is not None and not callable(verify_session))):
         raise ValueError("invalid_private_gateway_dependencies")
 
     def app(environ, start_response):
@@ -35,7 +36,7 @@ def make_private_wsgi_app(connection_factory, submit, read):
                 result = {"http_status": 400, "body": {"error": "invalid_task", "resubmit": False}}
             else:
                 result = _dispatch(method, path, environ, payload,
-                                   connection_factory, submit, read)
+                                   connection_factory, submit, read, verify_session)
         else:
             result = _dispatch(method, path, environ, None,
                                connection_factory, submit, read)
@@ -54,7 +55,7 @@ def make_private_wsgi_app(connection_factory, submit, read):
     return app
 
 
-def _dispatch(method, path, environ, payload, connection_factory, submit, read):
+def _dispatch(method, path, environ, payload, connection_factory, submit, read, verify_session=None):
     # The verifier validates the bearer with Supabase; never accept owner headers.
     authorization = environ.get("HTTP_AUTHORIZATION", "")
     token = authorization[7:] if isinstance(authorization, str) and authorization.startswith("Bearer ") else ""
@@ -71,6 +72,13 @@ def _dispatch(method, path, environ, payload, connection_factory, submit, read):
             return {"http_status": 400, "body": {"error": "invalid_task_id", "resubmit": False}}
     else:
         return {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
+    if verify_session is not None:
+        try:
+            owner = verify_session({"authorization": authorization})
+        except Exception:
+            return {"http_status": 503, "body": {"error": "session_verification_unavailable", "resubmit": False}}
+        if not isinstance(owner, str) or not owner:
+            return {"http_status": 401, "body": {"error": "session_required", "resubmit": False}}
     try:
         connection = connection_factory()
     except Exception:
