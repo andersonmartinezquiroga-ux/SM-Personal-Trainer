@@ -3,6 +3,7 @@
 Gateway-only: caller authenticates the end-user and derives owner server-side.
 No task submission, retry, approval, SQL writes or external actions.
 """
+import uuid
 from ia360_authenticated_task_service import recover_http_receipt
 
 MAX_RECEIPTS = 20
@@ -15,8 +16,13 @@ def restore_receipts(connection, task_ids, verified_session_owner, lab_owner):
         return {"http_status": 400, "body": {"error": "invalid_receipt_list", "resubmit": False}}
     if any(not isinstance(i, str) or len(i) > 64 for i in task_ids):
         return {"http_status": 400, "body": {"error": "invalid_receipt_list", "resubmit": False}}
-    # Deduplicate locally, preserving display order, without re-enqueueing.
-    ids = list(dict.fromkeys(task_ids))
+    # Validate the entire request before any database read. Canonicalize UUIDs
+    # so alternate spellings cannot bypass deduplication or cause partial reads.
+    try:
+        normalized = [str(uuid.UUID(i)) for i in task_ids]
+    except (ValueError, TypeError, AttributeError):
+        return {"http_status": 400, "body": {"error": "invalid_receipt_list", "resubmit": False}}
+    ids = list(dict.fromkeys(normalized))
     receipts = []
     for task_id in ids:
         result = recover_http_receipt(connection, task_id, verified_session_owner, lab_owner)
