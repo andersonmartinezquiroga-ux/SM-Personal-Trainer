@@ -48,6 +48,8 @@ def recover_http_receipt(connection, task_id, verified_session_owner, lab_owner)
         receipt = reopen_receipt(connection, task_id, verified_session_owner, lab_owner)
     except ValueError:
         return {"http_status": 400, "body": {"error": "invalid_task_id", "resubmit": False}}
+    except PermissionError:
+        return recovery_response(authenticated=False, dependency_available=False)
     except Exception:
         return recovery_response(authenticated=True, dependency_available=False)
     return recovery_response(authenticated=True, dependency_available=True, receipt=receipt)
