@@ -59,6 +59,10 @@ def test_http_recovery_without_resubmission():
     with patch.object(svc, "reopen_receipt") as read:
         assert svc.recover_http_receipt(object(), "task-1", "", "owner")["http_status"] == 401
         read.assert_not_called()
+    with patch.object(svc, "reopen_receipt", side_effect=PermissionError("lab_owner_mismatch")):
+        result = svc.recover_http_receipt(object(), "task-1", "owner", "owner")
+        assert result["http_status"] == 401
+        assert result["body"]["resubmit"] is False
     with patch.object(svc, "reopen_receipt", side_effect=RuntimeError("db down")):
         result = svc.recover_http_receipt(object(), "task-1", "owner", "owner")
         assert result["http_status"] == 503
