@@ -58,3 +58,6 @@ jobs:
 
       - name: Existing writer privilege preflight offline
         run: python radar-world-lab/test_ia360_writer_preflight.py
+
+      - name: Observed Neon receipts offline replay
+        run: python radar-world-lab/test_ia360_observed_neon_receipts.py
