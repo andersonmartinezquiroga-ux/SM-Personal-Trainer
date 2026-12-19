@@ -64,3 +64,6 @@ jobs:
 
       - name: Authenticated receipt restore batch
         run: python radar-world-lab/test_ia360_receipt_restore_batch.py
+
+      - name: Fail-closed lab intake gateway
+        run: python radar-world-lab/test_ia360_lab_intake_gateway.py
