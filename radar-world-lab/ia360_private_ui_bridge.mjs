@@ -13,9 +13,9 @@ export function connectIa360LabOrders({
   const client = makeLabTaskClient({ gatewayOrigin, getAccessToken, fetchImpl });
   let busy = false;
   let lastAttempt = null;
-  const render = (result) => {
+  const render = (result, operation = "submit") => {
     const label = result.ok
-      ? "Orden registrada. Guarde el identificador y consulte el recibo."
+      ? operation === "receipt" ? "Recibo recuperado." : "Orden registrada. Guarde el identificador y consulte el recibo."
       : result.status === 401 ? "Sesión vencida. Inicie sesión; no se reenvió la orden."
       : result.status === 503 ? "Servicio no disponible. Consulte el recibo antes de volver a enviar."
       : "No se pudo procesar la solicitud.";
@@ -51,7 +51,7 @@ export function connectIa360LabOrders({
     recover: async (taskId) => {
       if (busy) return;
       busy = true;
-      try { render(await client.receipt(taskId)); }
+      try { render(await client.receipt(taskId), "receipt"); }
       catch (_) { render({ ok: false, status: 503 }); }
       finally { busy = false; }
     },
