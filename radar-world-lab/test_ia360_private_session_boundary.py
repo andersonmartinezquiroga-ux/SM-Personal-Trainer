@@ -23,7 +23,8 @@ class SessionBoundaryTests(unittest.TestCase):
             raise RuntimeError("session_backend_unavailable")
         with patch("ia360_private_session_boundary.recover_http_receipt") as receipt:
             result = read_from_verified_session(object(), {}, "task-id", invalid, OWNER)
-            self.assertEqual(result["http_status"], 401)
+            self.assertEqual(result["http_status"], 503)
+            self.assertFalse(result["body"]["resubmit"])
             receipt.assert_not_called()
 
     def test_verified_session_is_only_owner_source(self):
