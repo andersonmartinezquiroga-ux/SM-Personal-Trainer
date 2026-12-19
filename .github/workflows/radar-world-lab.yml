@@ -52,3 +52,6 @@ jobs:
 
       - name: Authenticated task composition and reopen regression
         run: python radar-world-lab/test_ia360_authenticated_task_service.py
+
+      - name: Stateful authenticated task integration offline
+        run: python radar-world-lab/test_ia360_task_integration_offline.py
