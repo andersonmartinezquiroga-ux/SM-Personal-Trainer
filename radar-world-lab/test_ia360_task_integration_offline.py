@@ -102,6 +102,21 @@ def main():
     assert recover_http_receipt(db, first["id"], "other", owner)["http_status"] == 401
     assert recover_http_receipt(db, "bad-uuid", owner, owner)["http_status"] == 400
     assert recover_http_receipt(db, str(uuid.uuid4()), owner, owner)["http_status"] == 404
+    # Exercise status aliases emitted by independent cloud workers.
+    for worker_state, expected in (
+        ("leased", "pending"),
+        ("running", "pending"),
+        ("approval_required", "needs_approval"),
+        ("completed", "complete"),
+        ("failed", "failed"),
+        ("dead_letter", "failed"),
+    ):
+        stored[1] = worker_state
+        status = recover_http_receipt(db, first["id"], owner, owner)
+        assert status["http_status"] == 200
+        assert status["body"]["state"] == expected
+        assert status["body"]["resubmit"] is False
+    assert len(db.records) == 1
     print("authenticated real-adapter offline integration: OK")
 
 
