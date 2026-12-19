@@ -5,7 +5,7 @@
 import { makeLabTaskClient } from "./ia360_private_task_client.mjs";
 
 export function connectIa360LabOrders({
-  gatewayOrigin, getAccessToken, form, receiptView, fetchImpl
+  gatewayOrigin, getAccessToken, form, receiptView, fetchImpl, recoveryStore = null
 }) {
   if (!form || !receiptView || typeof form.addEventListener !== "function") {
     throw new Error("invalid_lab_ui_mount");
@@ -13,6 +13,11 @@ export function connectIa360LabOrders({
   const client = makeLabTaskClient({ gatewayOrigin, getAccessToken, fetchImpl });
   let busy = false;
   let lastAttempt = null;
+  // Persist only a task UUID, never the bearer token, request body or user identity.
+  const remember = (taskId) => {
+    if (!recoveryStore || typeof taskId !== "string") return;
+    try { recoveryStore.save(taskId); } catch (_) { /* optional persistence */ }
+  };
   const render = (result, operation = "submit") => {
     const label = result.ok
       ? operation === "receipt" ? "Recibo recuperado." : "Orden registrada. Guarde el identificador y consulte el recibo."
@@ -22,6 +27,7 @@ export function connectIa360LabOrders({
     receiptView.textContent = label + (result.id ? " ID: " + result.id : "");
     receiptView.dataset.status = String(result.status);
     receiptView.dataset.taskId = result.id || "";
+    if (result.ok && result.id) remember(result.id);
   };
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -49,6 +55,17 @@ export function connectIa360LabOrders({
   form.addEventListener("submit", onSubmit);
   return Object.freeze({
     recover: async (taskId) => {
+      if (busy) return;
+      busy = true;
+      try { render(await client.receipt(taskId), "receipt"); }
+      catch (_) { render({ ok: false, status: 503 }); }
+      finally { busy = false; }
+    },
+    recoverLast: async () => {
+      if (!recoveryStore || typeof recoveryStore.load !== "function") return;
+      let taskId;
+      try { taskId = recoveryStore.load(); } catch (_) { return; }
+      if (typeof taskId !== "string") return;
       if (busy) return;
       busy = true;
       try { render(await client.receipt(taskId), "receipt"); }
