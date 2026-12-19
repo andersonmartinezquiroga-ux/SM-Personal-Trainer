@@ -26,6 +26,7 @@ jobs:
         run: |
           node --check radar-world-lab/ia360_radar_panel.mjs
           node --check radar-world-lab/ia360_supabase_browser_session.mjs
+          node --check radar-world-lab/ia360_install_radar_panel.mjs
       - name: Opportunity admission
         run: python radar-world-lab/radar_admission.py --self-test
       - name: Idempotent lease queue
