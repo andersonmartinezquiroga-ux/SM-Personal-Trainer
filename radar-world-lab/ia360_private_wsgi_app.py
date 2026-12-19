@@ -102,4 +102,8 @@ def _dispatch(method, path, environ, payload, connection_factory, submit, read, 
     finally:
         close = getattr(connection, "close", None)
         if callable(close):
-            close()
+            try:
+                close()
+            except Exception:
+                # Cleanup failure must not mask a committed receipt or leak a 500.
+                pass
