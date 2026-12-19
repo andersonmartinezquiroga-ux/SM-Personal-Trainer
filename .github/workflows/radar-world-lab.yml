@@ -22,6 +22,10 @@ jobs:
           node-version: '22'
       - name: IA360 authenticated browser task client regression
         run: node --test radar-world-lab/test_ia360_private_task_client.mjs radar-world-lab/test_ia360_private_ui_bridge.mjs
+      - name: IA360 Radar panel and Supabase session syntax
+        run: |
+          node --check radar-world-lab/ia360_radar_panel.mjs
+          node --check radar-world-lab/ia360_supabase_browser_session.mjs
       - name: Opportunity admission
         run: python radar-world-lab/radar_admission.py --self-test
       - name: Idempotent lease queue
