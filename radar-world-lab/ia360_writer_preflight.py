@@ -6,7 +6,7 @@ existing database connection. It must not be exposed as a public auth check.
 """
 from ia360_authenticated_intake_contract import prepare_task
 
-REQUIRED_TABLE_PRIVILEGES = ("INSERT", "SELECT")
+REQUIRED_INSERT_COLUMNS = ("id", "owner_id", "idempotency_hash", "intent", "specialist", "approval_required", "status")
 
 
 def writer_preflight(connection, verified_session_owner, configured_lab_owner):
@@ -19,9 +19,12 @@ def writer_preflight(connection, verified_session_owner, configured_lab_owner):
     with connection.cursor() as cur:
         cur.execute("""SELECT current_user,
                        has_table_privilege(current_user,
-                         'public.ia360_superbrain_tasks_lab','INSERT'),
-                       has_table_privilege(current_user,
-                         'public.ia360_superbrain_tasks_lab','SELECT')""")
+                         'public.ia360_superbrain_tasks_lab','SELECT'),
+                       """ + " AND ".join(
+                           "has_column_privilege(current_user,"
+                           "'public.ia360_superbrain_tasks_lab','" + col + "','INSERT')"
+                           for col in REQUIRED_INSERT_COLUMNS
+                       ) + """""")
         row = cur.fetchone()
     # A database owner or administrative/service role must never be treated
     # as an acceptable application writer even if it has INSERT and SELECT.
