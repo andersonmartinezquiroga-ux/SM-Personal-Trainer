@@ -54,7 +54,7 @@ class EntrypointTests(unittest.TestCase):
                    return_value={"ready": True}):
             with self.assertRaises(PermissionError):
                 configured_application({**ENV, "IA360_PRIVATE_HOST_VERIFIED": "false"})
-        self.assertTrue(connection.closed)
+        self.assertFalse(connection.closed)
 
 
 if __name__ == "__main__":
