@@ -12,6 +12,7 @@ REQUIRED = (
     "IA360_SUPABASE_PUBLISHABLE_KEY",
     "IA360_SUPABASE_ALLOWED_USER_ID",
     "IA360_LAB_OWNER_ID",
+    "IA360_PRIVATE_UI_ORIGIN",
 )
 
 
@@ -57,7 +58,8 @@ def configured_application(env=None):
     return assemble_private_lab_app(
         flags, lambda: psycopg.connect(env["IA360_LAB_DATABASE_URL"]),
         env["IA360_SUPABASE_URL"], env["IA360_SUPABASE_PUBLISHABLE_KEY"],
-        env["IA360_SUPABASE_ALLOWED_USER_ID"], env["IA360_LAB_OWNER_ID"])
+        env["IA360_SUPABASE_ALLOWED_USER_ID"], env["IA360_LAB_OWNER_ID"],
+        allowed_origin=env["IA360_PRIVATE_UI_ORIGIN"])
 
 
 if __name__ == "__main__":
