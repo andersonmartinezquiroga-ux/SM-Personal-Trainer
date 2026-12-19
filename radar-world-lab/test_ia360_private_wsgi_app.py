@@ -40,6 +40,25 @@ class WsgiTests(unittest.TestCase):
         self.assertTrue(opened[0].closed)
         self.assertIn(("Cache-Control", "no-store"), statuses[0][1])
 
+    def test_cleanup_failure_does_not_mask_successful_receipt(self):
+        class BrokenClose:
+            def close(self):
+                raise OSError("synthetic cleanup failure")
+        def submit(db, request, body):
+            return {"http_status": 201, "body": {"id": "synthetic-receipt", "resubmit": False}}
+        app = make_private_wsgi_app(
+            lambda: BrokenClose(), submit, lambda *_: None,
+            verify_session=lambda request: "synthetic-owner")
+        statuses = []
+        payload = b'{"intent":"test"}'
+        response = app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
+            "HTTP_AUTHORIZATION": "Bearer synthetic",
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("201"))
+        self.assertEqual(json.loads(response[0])["id"], "synthetic-receipt")
+
     def test_no_token_no_database(self):
         calls = []
         app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
