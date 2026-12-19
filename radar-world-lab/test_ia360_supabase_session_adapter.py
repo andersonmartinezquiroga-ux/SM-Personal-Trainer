@@ -1,5 +1,6 @@
 """Offline identity adapter tests: no Supabase requests or real tokens."""
 import unittest
+from ia360_private_session_boundary import SessionVerificationUnavailable
 from unittest.mock import Mock
 from ia360_supabase_session_adapter import make_session_verifier, verified_lab_owner
 
@@ -44,9 +45,10 @@ class SupabaseSessionAdapterTests(unittest.TestCase):
     def test_auth_service_failure_is_denied(self):
         def fail(_):
             raise ConnectionError("offline")
-        self.assertIsNone(verified_lab_owner(
-            {"authorization": "Bearer " + TOKEN}, fail, USER_ID, OWNER
-        ))
+        with self.assertRaises(SessionVerificationUnavailable):
+            verified_lab_owner(
+                {"authorization": "Bearer " + TOKEN}, fail, USER_ID, OWNER
+            )
 
     def test_unconfigured_mapping_is_denied(self):
         get_user = Mock()
