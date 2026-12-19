@@ -2,7 +2,9 @@
 import uuid
 
 def read_authenticated_receipt(connection, task_id, session_owner, configured_lab_owner):
-    if (not isinstance(configured_lab_owner, str) or not configured_lab_owner\n            or not isinstance(session_owner, str) or not session_owner\n            or session_owner != configured_lab_owner):
+    if (not isinstance(configured_lab_owner, str) or not configured_lab_owner
+            or not isinstance(session_owner, str) or not session_owner
+            or session_owner != configured_lab_owner):
         raise PermissionError("lab_owner_mismatch")
     try:
         task_uuid=str(uuid.UUID(task_id))
