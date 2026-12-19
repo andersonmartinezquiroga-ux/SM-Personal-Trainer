@@ -5,6 +5,8 @@ Supabase Auth getUser(token) over the server-side SDK/API, not decode a JWT
 without verifying it. No network calls, credentials, or listeners here.
 """
 import re
+import urllib.error
+from ia360_private_session_boundary import SessionVerificationUnavailable
 
 _BEARER = re.compile(r"^Bearer ([A-Za-z0-9._~+/-]{16,4096})$")
 
@@ -28,8 +30,12 @@ def verified_lab_owner(request, get_user, allowed_user_id, lab_owner):
         return None
     try:
         user = get_user(match.group(1))
-    except Exception:
-        return None
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return None
+        raise SessionVerificationUnavailable() from exc
+    except Exception as exc:
+        raise SessionVerificationUnavailable() from exc
     if (not isinstance(user, dict)
             or user.get("id") != allowed_user_id
             or not isinstance(user.get("email_confirmed_at"), str)
