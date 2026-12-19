@@ -32,7 +32,7 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
                 payload = json.loads(data.decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("invalid_body")
-            except (ValueError, UnicodeError, KeyError, TypeError):
+            except (ValueError, UnicodeError, KeyError, TypeError, OSError):
                 result = {"http_status": 400, "body": {"error": "invalid_task", "resubmit": False}}
             else:
                 result = _dispatch(method, path, environ, payload,
