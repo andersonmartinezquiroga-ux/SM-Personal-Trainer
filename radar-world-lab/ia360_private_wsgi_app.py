@@ -69,9 +69,13 @@ def _dispatch(method, path, environ, payload, connection_factory, submit, read):
     except Exception:
         return {"http_status": 503, "body": {"error": "lab_database_unavailable", "resubmit": False}}
     try:
-        return dispatch_lab_request(method, path,
-                                    {"authorization": authorization}, payload,
-                                    submit, read, connection)
+        try:
+            return dispatch_lab_request(method, path,
+                                        {"authorization": authorization}, payload,
+                                        submit, read, connection)
+        except Exception:
+            # An unknown commit outcome must never trigger an automatic retry.
+            return {"http_status": 503, "body": {"error": "gateway_unavailable", "resubmit": False}}
     finally:
         close = getattr(connection, "close", None)
         if callable(close):
