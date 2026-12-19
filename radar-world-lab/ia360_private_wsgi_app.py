@@ -48,9 +48,11 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
             else:
                 result = _dispatch(method, path, environ, payload,
                                    connection_factory, submit, read, verify_session)
-        else:
+        elif method == "GET":
             result = _dispatch(method, path, environ, None,
                                connection_factory, submit, read, verify_session)
+        else:
+            result = {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
         code = result["http_status"]
         response = json.dumps(result["body"], separators=(",", ":")).encode("utf-8")
         start_response(str(code) + " " + {
