@@ -49,3 +49,6 @@ jobs:
         run: python radar-world-lab/test_ia360_resume_contract.py
       - name: IA360 recovery HTTP error semantics
         run: python radar-world-lab/test_ia360_recovery_http_contract.py
+
+      - name: Authenticated task composition and reopen regression
+        run: python radar-world-lab/test_ia360_authenticated_task_service.py
