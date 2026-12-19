@@ -10,6 +10,15 @@ from ia360_private_http_dispatch import dispatch_lab_request, TASK_ID
 MAX_BODY = 16384
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate_json_key")
+        result[key] = value
+    return result
+
+
 def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
     """Build WSGI callable; trusted host owns authentication and network policy."""
     if (not callable(connection_factory) or not callable(submit) or not callable(read)
@@ -29,7 +38,7 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session):
                 data = environ["wsgi.input"].read(length)
                 if len(data) != length:
                     raise ValueError("incomplete_body")
-                payload = json.loads(data.decode("utf-8"))
+                payload = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_json_object)
                 if not isinstance(payload, dict):
                     raise ValueError("invalid_body")
             except (ValueError, UnicodeError, KeyError, TypeError, OSError):
