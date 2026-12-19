@@ -39,7 +39,7 @@ def make_private_wsgi_app(connection_factory, submit, read, *, verify_session=No
                                    connection_factory, submit, read, verify_session)
         else:
             result = _dispatch(method, path, environ, None,
-                               connection_factory, submit, read)
+                               connection_factory, submit, read, verify_session)
         code = result["http_status"]
         response = json.dumps(result["body"], separators=(",", ":")).encode("utf-8")
         start_response(str(code) + " " + {
