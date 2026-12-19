@@ -53,7 +53,7 @@ class WsgiTests(unittest.TestCase):
 
     def test_oversized_body_rejected_before_database(self):
         calls = []
-        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         app({"REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
              "CONTENT_LENGTH": "999999", "wsgi.input": io.BytesIO(b"")},
@@ -84,7 +84,7 @@ class WsgiTests(unittest.TestCase):
 
     def test_invalid_receipt_id_does_not_open_database(self):
         calls = []
-        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         response = app({
             "REQUEST_METHOD": "GET",
@@ -125,7 +125,7 @@ class WsgiTests(unittest.TestCase):
 
     def test_malformed_uuid_shaped_receipt_id_does_not_open_database(self):
         calls = []
-        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         app({"REQUEST_METHOD": "GET",
              "PATH_INFO": "/lab/tasks/" + "-" * 36 + "/receipt",
