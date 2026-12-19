@@ -74,7 +74,10 @@ export function connectIa360LabOrders({
       if (typeof taskId !== "string") return;
       if (busy) return;
       busy = true;
-      try { render(await client.receipt(taskId), "receipt"); }
+      try {
+        const result = await client.receipt(taskId);
+        render(result.ok ? { ...result, id: taskId } : result, "receipt");
+      }
       catch (_) { render({ ok: false, status: 503 }); }
       finally { busy = false; }
     },
