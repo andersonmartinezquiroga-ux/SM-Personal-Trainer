@@ -31,15 +31,18 @@ class CompositionTests(unittest.TestCase):
             def close(self):
                 self.closed = True
         conn = Connection()
-        app = assemble_private_lab_app(
-            FLAGS, lambda: conn, "https://example.supabase.co", "synthetic-key",
-            "00000000-0000-4000-8000-000000000001", "synthetic-owner")
+        with patch("ia360_private_app_composition.make_supabase_get_user",
+                   return_value=lambda token: {"id": "00000000-0000-4000-8000-000000000001",
+                                               "email_confirmed_at": "2026-01-01T00:00:00Z"}):
+            app = assemble_private_lab_app(
+                FLAGS, lambda: conn, "https://example.supabase.co", "synthetic-key",
+                "00000000-0000-4000-8000-000000000001", "synthetic-owner")
         statuses = []
         with patch("ia360_private_app_composition.writer_preflight",
                    return_value={"ready": False}):
             app({"REQUEST_METHOD": "GET",
                  "PATH_INFO": "/lab/tasks/00000000-0000-4000-8000-000000000001/receipt",
-                 "HTTP_AUTHORIZATION": "Bearer synthetic"},
+                 "HTTP_AUTHORIZATION": "Bearer synthetic-token-with-enough-length"},
                 lambda status, headers: statuses.append(status))
         self.assertTrue(statuses[0].startswith("503"))
         self.assertTrue(conn.closed)
