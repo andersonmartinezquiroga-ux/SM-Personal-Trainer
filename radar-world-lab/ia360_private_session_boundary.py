@@ -39,7 +39,10 @@ def submit_from_verified_session(connection, request, payload, verify_session, l
 
 
 def read_from_verified_session(connection, request, task_id, verify_session, lab_owner):
-    owner = _verified_owner(verify_session, request)
+    try:
+        owner = _verified_owner(verify_session, request)
+    except SessionVerificationUnavailable:
+        return {"http_status": 503, "body": {"error": "session_verification_unavailable", "resubmit": False}}
     if owner is None or owner != lab_owner:
         return {"http_status": 401, "body": {"error": "session_required", "resubmit": False}}
     return recover_http_receipt(connection, task_id, owner, lab_owner)
