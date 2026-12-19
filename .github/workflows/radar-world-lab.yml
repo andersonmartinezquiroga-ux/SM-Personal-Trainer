@@ -45,3 +45,5 @@ jobs:
         run: python radar-world-lab/test_ia360_authenticated_intake_adapter.py
       - name: Persistent authenticated receipt regression
         run: python radar-world-lab/test_ia360_authenticated_receipt_adapter.py
+      - name: IA360 reopen without duplicate submission
+        run: python radar-world-lab/test_ia360_resume_contract.py
