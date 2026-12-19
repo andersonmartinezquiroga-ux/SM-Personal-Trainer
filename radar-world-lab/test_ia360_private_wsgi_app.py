@@ -13,6 +13,10 @@ class Connection:
 
 
 class WsgiTests(unittest.TestCase):
+    def test_verifier_is_mandatory(self):
+        with self.assertRaises((TypeError, ValueError)):
+            make_private_wsgi_app(lambda: None, lambda *_: None, lambda *_: None)
+
     def test_authenticated_post_and_cleanup(self):
         opened = []
         def factory():
@@ -23,7 +27,7 @@ class WsgiTests(unittest.TestCase):
             self.assertEqual(request["authorization"], "Bearer synthetic")
             self.assertEqual(body["intent"], "test")
             return {"http_status": 201, "body": {"id": "synthetic", "resubmit": False}}
-        app = make_private_wsgi_app(factory, submit, lambda *_: None)
+        app = make_private_wsgi_app(factory, submit, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         payload = b'{"intent":"test"}'
         response = app({
@@ -38,7 +42,7 @@ class WsgiTests(unittest.TestCase):
 
     def test_no_token_no_database(self):
         calls = []
-        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None)
+        app = make_private_wsgi_app(lambda: calls.append(1), lambda *_: None, lambda *_: None, verify_session=lambda request: "synthetic-owner")
         statuses = []
         response = app({"REQUEST_METHOD": "GET",
                         "PATH_INFO": "/lab/tasks/12345678-1234-1234-1234-123456789abc/receipt"},
@@ -66,7 +70,7 @@ class WsgiTests(unittest.TestCase):
             return db
         def failed(*_args):
             raise RuntimeError("synthetic backend failure")
-        app = make_private_wsgi_app(factory, failed, failed)
+        app = make_private_wsgi_app(factory, failed, failed, verify_session=lambda request: "synthetic-owner")
         statuses = []
         payload = b'{"intent":"test"}'
         response = app({
@@ -135,7 +139,8 @@ class WsgiTests(unittest.TestCase):
             with self.subTest(length=len(token)):
                 calls = []
                 app = make_private_wsgi_app(lambda: calls.append(1),
-                                            lambda *_: None, lambda *_: None)
+                                            lambda *_: None, lambda *_: None,
+                                            verify_session=lambda request: "synthetic-owner")
                 statuses = []
                 app({"REQUEST_METHOD": "GET",
                      "PATH_INFO": "/lab/tasks/12345678-1234-1234-1234-123456789abc/receipt",
