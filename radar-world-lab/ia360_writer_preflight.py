@@ -18,7 +18,7 @@ def writer_preflight(connection, verified_session_owner, configured_lab_owner):
     # Verify that the connection's CURRENT_USER already has table privileges.
     # Never grant or assume privileges based on the configured username.
     with connection.cursor() as cur:
-        cur.execute("""SELECT current_user,
+        cur.execute("""SELECT current_user, session_user,
                        has_table_privilege(current_user,
                          'public.ia360_superbrain_tasks_lab','SELECT'),
                        """ + " AND ".join(
@@ -30,7 +30,9 @@ def writer_preflight(connection, verified_session_owner, configured_lab_owner):
     # A database owner or administrative/service role must never be treated
     # as an acceptable application writer even if it has INSERT and SELECT.
     # An approved lab role must be explicitly configured by the gateway.
-    if not row or row[0] != AUTHORIZED_INTAKE_ROLE or row[1] is not True or row[2] is not True:
+    if (not row or row[0] != AUTHORIZED_INTAKE_ROLE
+            or row[1] != AUTHORIZED_INTAKE_ROLE
+            or row[2] is not True or row[3] is not True):
         return {"ready": False, "reason": "existing_writer_role_not_authorized"}
     return {"ready": True, "reason": "existing_writer_role_authorized"}
 
