@@ -6,6 +6,7 @@ The host must separately enforce TLS, private routing and origin policy.
 from ia360_private_gateway_readiness import assess_private_gateway_config
 from ia360_supabase_authenticated_gateway import make_authenticated_lab_gateway
 from ia360_private_wsgi_app import make_private_wsgi_app
+from ia360_writer_preflight import writer_preflight
 
 
 def assemble_private_lab_app(readiness, connection_factory, project_url,
@@ -21,4 +22,17 @@ def assemble_private_lab_app(readiness, connection_factory, project_url,
         raise ValueError("private_gateway_config_missing")
     submit, read = make_authenticated_lab_gateway(
         project_url, publishable_key, allowed_user_id, lab_owner, opener=opener)
-    return make_private_wsgi_app(connection_factory, submit, read)
+    def verified_connection_factory():
+        connection = connection_factory()
+        try:
+            result = writer_preflight(connection, lab_owner, lab_owner)
+            if result.get("ready") is not True:
+                raise PermissionError("restricted_writer_role_required")
+            return connection
+        except BaseException:
+            close = getattr(connection, "close", None)
+            if callable(close):
+                close()
+            raise
+
+    return make_private_wsgi_app(verified_connection_factory, submit, read)
