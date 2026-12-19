@@ -13,7 +13,7 @@ from ia360_supabase_session_adapter import make_session_verifier
 
 def assemble_private_lab_app(readiness, connection_factory, project_url,
                              publishable_key, allowed_user_id, lab_owner, *,
-                             opener=None):
+                             opener=None, allowed_origin=None):
     assessment = assess_private_gateway_config(readiness)
     if not assessment["ready"]:
         raise PermissionError("private_lab_gateway_not_ready")
@@ -41,4 +41,4 @@ def assemble_private_lab_app(readiness, connection_factory, project_url,
         make_supabase_get_user(project_url, publishable_key, opener=opener),
         allowed_user_id, lab_owner)
     return make_private_wsgi_app(verified_connection_factory, submit, read,
-                                 verify_session=verifier)
+                                 verify_session=verifier, allowed_origin=allowed_origin)
