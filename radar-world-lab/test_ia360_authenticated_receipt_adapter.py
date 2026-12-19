@@ -29,6 +29,20 @@ class Tests(unittest.TestCase):
         c=Conn(None)
         with self.assertRaises(PermissionError):read_authenticated_receipt(c,ID,"intruder","lab-owner")
         self.assertFalse(c.cur.calls)
+    def test_non_string_owner_never_queries(self):
+        for owner in (None, 0, {"owner_id": "lab-owner"}, ["lab-owner"]):
+            c=Conn(None)
+            with self.assertRaises(PermissionError):
+                read_authenticated_receipt(c,ID,owner,"lab-owner")
+            self.assertFalse(c.cur.calls)
+    def test_receipt_query_is_owner_scoped(self):
+        c=Conn(None)
+        read_authenticated_receipt(c,ID,"lab-owner","lab-owner")
+        sql,args=c.cur.calls[0]
+        self.assertIn("owner_id=%s",sql)
+        self.assertIn("id=%s",sql)
+        self.assertEqual(args,(ID,"lab-owner"))
+        self.assertEqual(len(c.cur.calls),1)
     def test_invalid_id_never_queries(self):
         c=Conn(None)
         with self.assertRaises(ValueError):read_authenticated_receipt(c,"bad-id","lab-owner","lab-owner")
