@@ -6,9 +6,10 @@ from ia360_writer_preflight import writer_preflight, preflight_payload
 
 
 class Cursor:
-    def __init__(self, privileges, role="ia360_lab_planner_writer"):
+    def __init__(self, privileges, role="ia360_lab_planner_writer", session_role=None):
         self.privileges = privileges
         self.role = role
+        self.session_role = session_role if session_role is not None else role
         self.executed = []
     def __enter__(self): return self
     def __exit__(self, *args): return False
@@ -18,12 +19,12 @@ class Cursor:
         assert sql.count("has_column_privilege") == 7
         self.executed.append(sql)
     def fetchone(self):
-        return (self.role, *self.privileges)
+        return (self.role, self.session_role, *self.privileges)
 
 
 class Connection:
-    def __init__(self, privileges, role="ia360_lab_planner_writer"):
-        self.c = Cursor(privileges, role)
+    def __init__(self, privileges, role="ia360_lab_planner_writer", session_role=None):
+        self.c = Cursor(privileges, role, session_role)
     def cursor(self): return self.c
 
 
@@ -39,6 +40,8 @@ def main():
     for administrative_role in ("neondb_owner", "cloud_admin", "neon_service", "other_writer"):
         db = Connection((True, True), administrative_role)
         assert writer_preflight(db, owner, owner)["ready"] is False
+    db = Connection((True, True), session_role="neondb_owner")
+    assert writer_preflight(db, owner, owner)["ready"] is False
     db = Connection((True, True))
     try:
         writer_preflight(db, "other", owner)
