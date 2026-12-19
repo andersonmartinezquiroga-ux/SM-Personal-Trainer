@@ -1,0 +1,49 @@
+/* IA360 lab UI integration. Attach to the existing interface only after
+ * private host and Supabase UI authentication have been verified.
+ * This module never intercepts the anonymous chat endpoint.
+ */
+import { makeLabTaskClient } from "./ia360_private_task_client.mjs";
+
+export function connectIa360LabOrders({
+  gatewayOrigin, getAccessToken, form, receiptView, fetchImpl
+}) {
+  if (!form || !receiptView || typeof form.addEventListener !== "function") {
+    throw new Error("invalid_lab_ui_mount");
+  }
+  const client = makeLabTaskClient({ gatewayOrigin, getAccessToken, fetchImpl });
+  let busy = false;
+  const render = (result) => {
+    const label = result.ok
+      ? "Orden registrada. Guarde el identificador y consulte el recibo."
+      : result.status === 401 ? "Sesión vencida. Inicie sesión; no se reenvió la orden."
+      : result.status === 503 ? "Servicio no disponible. Consulte el recibo antes de volver a enviar."
+      : "No se pudo procesar la solicitud.";
+    receiptView.textContent = label + (result.id ? " ID: " + result.id : "");
+    receiptView.dataset.status = String(result.status);
+    receiptView.dataset.taskId = result.id || "";
+  };
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const intent = form.elements.namedItem("intent")?.value?.trim();
+    if (!intent) {
+      render({ ok: false, status: 400 });
+      return;
+    }
+    busy = true;
+    try { render(await client.submit({ intent })); }
+    catch (_) { render({ ok: false, status: 503 }); }
+    finally { busy = false; }
+  };
+  form.addEventListener("submit", onSubmit);
+  return Object.freeze({
+    recover: async (taskId) => {
+      if (busy) return;
+      busy = true;
+      try { render(await client.receipt(taskId)); }
+      catch (_) { render({ ok: false, status: 503 }); }
+      finally { busy = false; }
+    },
+    dispose: () => form.removeEventListener("submit", onSubmit)
+  });
+}
