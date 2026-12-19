@@ -23,7 +23,10 @@ def writer_preflight(connection, verified_session_owner, configured_lab_owner):
                        has_table_privilege(current_user,
                          'public.ia360_superbrain_tasks_lab','SELECT')""")
         row = cur.fetchone()
-    if not row or row[1] is not True or row[2] is not True:
+    # A database owner or administrative/service role must never be treated
+    # as an acceptable application writer even if it has INSERT and SELECT.
+    # An approved lab role must be explicitly configured by the gateway.
+    if not row or row[0] in ("neondb_owner", "cloud_admin", "neon_service") or row[1] is not True or row[2] is not True:
         return {"ready": False, "reason": "existing_writer_role_not_authorized"}
     return {"ready": True, "reason": "existing_writer_role_authorized"}
 
