@@ -58,5 +58,25 @@ class WsgiTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+    def test_backend_failure_returns_503_and_closes_connection(self):
+        opened = []
+        def factory():
+            db = Connection()
+            opened.append(db)
+            return db
+        def failed(*_args):
+            raise RuntimeError("synthetic backend failure")
+        app = make_private_wsgi_app(factory, failed, failed)
+        statuses = []
+        payload = b'{"intent":"test"}'
+        response = app({
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/lab/tasks",
+            "CONTENT_LENGTH": str(len(payload)), "wsgi.input": io.BytesIO(payload),
+            "HTTP_AUTHORIZATION": "Bearer synthetic"
+        }, lambda status, headers: statuses.append(status))
+        self.assertTrue(statuses[0].startswith("503"))
+        self.assertFalse(json.loads(response[0])["resubmit"])
+        self.assertTrue(opened[0].closed)
+
 if __name__ == "__main__":
     unittest.main()
