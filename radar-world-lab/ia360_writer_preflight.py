@@ -7,6 +7,7 @@ existing database connection. It must not be exposed as a public auth check.
 from ia360_authenticated_intake_contract import prepare_task
 
 AUTHORIZED_INTAKE_ROLE = "ia360_lab_planner_writer"
+IMMUTABLE_TASK_COLUMNS = ("id", "owner_id", "idempotency_hash", "intent", "specialist")
 REQUIRED_INSERT_COLUMNS = ("id", "owner_id", "idempotency_hash", "intent", "specialist", "approval_required", "status")
 
 
@@ -34,6 +35,16 @@ def writer_preflight(connection, verified_session_owner, configured_lab_owner):
             or row[1] != AUTHORIZED_INTAKE_ROLE
             or row[2] is not True or row[3] is not True):
         return {"ready": False, "reason": "existing_writer_role_not_authorized"}
+    # A compromised intake connection must not be able to rewrite task ownership
+    # or idempotency. Check effective privileges, not merely explicit grants.
+    with connection.cursor() as cur:
+        cur.execute("SELECT " + " OR ".join(
+            "has_column_privilege(current_user,"
+            "'public.ia360_superbrain_tasks_lab','" + col + "','UPDATE')"
+            for col in IMMUTABLE_TASK_COLUMNS))
+        can_rewrite_identity = cur.fetchone()
+    if not can_rewrite_identity or can_rewrite_identity[0] is not False:
+        return {"ready": False, "reason": "intake_role_can_rewrite_task_identity"}
     return {"ready": True, "reason": "existing_writer_role_authorized"}
 
 
