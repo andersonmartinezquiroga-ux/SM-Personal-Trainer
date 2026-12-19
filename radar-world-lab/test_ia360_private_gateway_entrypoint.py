@@ -11,6 +11,7 @@ ENV = {
     "IA360_SUPABASE_PUBLISHABLE_KEY": "synthetic-key",
     "IA360_SUPABASE_ALLOWED_USER_ID": "00000000-0000-4000-8000-000000000001",
     "IA360_LAB_OWNER_ID": "synthetic-owner",
+    "IA360_PRIVATE_UI_ORIGIN": "https://private.example.test",
     "IA360_PRIVATE_GATEWAY_ENABLED": "true",
     "IA360_PRIVATE_HOST_VERIFIED": "true",
     "IA360_UI_AUTH_MATCH_VERIFIED": "true",
