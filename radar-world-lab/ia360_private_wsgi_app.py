@@ -1,0 +1,78 @@
+"""Private WSGI adapter for IA360 lab; no server or deployment is started.
+
+Only mount behind a private, TLS-protected host with explicit origin controls.
+The host injects a restricted lab DB connection factory and verified Supabase
+gateway callbacks. Never use a deployment identity as end-user authentication.
+"""
+import json
+from ia360_private_http_dispatch import dispatch_lab_request
+
+MAX_BODY = 16384
+
+
+def make_private_wsgi_app(connection_factory, submit, read):
+    """Build WSGI callable; trusted host owns authentication and network policy."""
+    if not callable(connection_factory) or not callable(submit) or not callable(read):
+        raise ValueError("invalid_private_gateway_dependencies")
+
+    def app(environ, start_response):
+        method = environ.get("REQUEST_METHOD", "")
+        path = environ.get("PATH_INFO", "")
+        if method not in ("POST", "GET"):
+            result = {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
+        elif method == "POST" and path == "/lab/tasks":
+            try:
+                length = int(environ.get("CONTENT_LENGTH", "-1"))
+                if length < 0 or length > MAX_BODY:
+                    raise ValueError("invalid_body_size")
+                data = environ["wsgi.input"].read(length)
+                if len(data) != length:
+                    raise ValueError("incomplete_body")
+                payload = json.loads(data.decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("invalid_body")
+            except (ValueError, UnicodeError, KeyError, TypeError):
+                result = {"http_status": 400, "body": {"error": "invalid_task", "resubmit": False}}
+            else:
+                result = _dispatch(method, path, environ, payload,
+                                   connection_factory, submit, read)
+        else:
+            result = _dispatch(method, path, environ, None,
+                               connection_factory, submit, read)
+        code = result["http_status"]
+        response = json.dumps(result["body"], separators=(",", ":")).encode("utf-8")
+        start_response(str(code) + " " + {
+            200: "OK", 201: "Created", 400: "Bad Request",
+            401: "Unauthorized", 404: "Not Found", 503: "Service Unavailable"
+        }.get(code, "Error"), [
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(response))),
+            ("Cache-Control", "no-store"),
+        ])
+        return [response]
+
+    return app
+
+
+def _dispatch(method, path, environ, payload, connection_factory, submit, read):
+    # The verifier validates the bearer with Supabase; never accept owner headers.
+    authorization = environ.get("HTTP_AUTHORIZATION", "")
+    if not isinstance(authorization, str) or not authorization.startswith("Bearer "):
+        return {"http_status": 401, "body": {"error": "session_required", "resubmit": False}}
+    # Avoid opening a DB connection for unknown routes.
+    if not (method == "POST" and path == "/lab/tasks") and not (
+        method == "GET" and path.startswith("/lab/tasks/") and path.endswith("/receipt")
+    ):
+        return {"http_status": 404, "body": {"error": "route_not_found", "resubmit": False}}
+    try:
+        connection = connection_factory()
+    except Exception:
+        return {"http_status": 503, "body": {"error": "lab_database_unavailable", "resubmit": False}}
+    try:
+        return dispatch_lab_request(method, path,
+                                    {"authorization": authorization}, payload,
+                                    submit, read, connection)
+    finally:
+        close = getattr(connection, "close", None)
+        if callable(close):
+            close()
