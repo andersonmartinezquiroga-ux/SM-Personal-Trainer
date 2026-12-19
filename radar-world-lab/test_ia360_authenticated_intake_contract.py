@@ -22,6 +22,10 @@ class IntakeTests(unittest.TestCase):
         for field,value in (("owner_id","other"),("approval_required",False),("status","succeeded")):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 prepare_task({**self.payload,field:value},"owner-1")
+    def test_rejects_ambiguous_verified_owner(self):
+        for owner in (" owner-1", "owner-1 ", "owner\\n1", "owner\\t1", "owner\\x7f1", " "):
+            with self.subTest(owner=repr(owner)), self.assertRaises(ValueError):
+                prepare_task(self.payload,owner)
     def test_rejects_untrusted_or_invalid(self):
         for payload in ({**self.payload,"specialist":"cloud"},
                         {**self.payload,"intent":""},
