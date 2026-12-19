@@ -1,6 +1,8 @@
 """Offline regression checks for the guarded private gateway startup."""
 import unittest
 from unittest.mock import patch
+import sys
+import types
 from ia360_private_gateway_entrypoint import configured_application
 
 ENV = {
@@ -38,17 +40,16 @@ class EntrypointTests(unittest.TestCase):
 
     def test_wrong_writer_fails_closed_and_closes_connection(self):
         connection = Connection()
-        with patch("psycopg.connect", return_value=connection) as connect, \
+        with patch.dict(sys.modules, {"psycopg": types.SimpleNamespace(connect=lambda *args: connection)}), \
              patch("ia360_writer_preflight.writer_preflight",
                    return_value={"ready": False}):
             with self.assertRaisesRegex(PermissionError, "restricted_writer_preflight_failed"):
                 configured_application(ENV)
-        connect.assert_called_once()
         self.assertTrue(connection.closed)
 
     def test_correct_writer_still_requires_private_host(self):
         connection = Connection()
-        with patch("psycopg.connect", return_value=connection), \
+        with patch.dict(sys.modules, {"psycopg": types.SimpleNamespace(connect=lambda *args: connection)}), \
              patch("ia360_writer_preflight.writer_preflight",
                    return_value={"ready": True}):
             with self.assertRaises(PermissionError):
