@@ -6,7 +6,7 @@ from ia360_writer_preflight import writer_preflight, preflight_payload
 
 
 class Cursor:
-    def __init__(self, privileges, role="existing_role"):
+    def __init__(self, privileges, role="ia360_lab_planner_writer"):
         self.privileges = privileges
         self.role = role
         self.executed = []
@@ -36,7 +36,7 @@ def main():
     assert writer_preflight(db, owner, owner)["ready"] is False
     db = Connection((True, False))
     assert writer_preflight(db, owner, owner)["ready"] is False
-    for administrative_role in ("neondb_owner", "cloud_admin", "neon_service"):
+    for administrative_role in ("neondb_owner", "cloud_admin", "neon_service", "other_writer"):
         db = Connection((True, True), administrative_role)
         assert writer_preflight(db, owner, owner)["ready"] is False
     db = Connection((True, True))
