@@ -20,7 +20,7 @@ def accept_lab_task(connection, payload, verified_session_owner, lab_owner):
         check = writer_preflight(connection, verified_session_owner, lab_owner)
     except Exception:
         return {"http_status": 503, "body": {"error": "writer_preflight_unavailable", "resubmit": False}}
-    if not check.get("ready"):
+    if not isinstance(check, dict) or check.get("ready") is not True:
         return {"http_status": 503, "body": {"error": "lab_writer_not_authorized", "resubmit": False}}
     try:
         submitted = submit_and_read_receipt(connection, payload, verified_session_owner, lab_owner)
