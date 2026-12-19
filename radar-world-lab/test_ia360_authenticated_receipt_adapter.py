@@ -18,6 +18,11 @@ class Tests(unittest.TestCase):
         self.assertEqual(c.cur.calls[0][1],(ID,"lab-owner"))
         self.assertNotIn("lease_token",c.cur.calls[0][0])
         self.assertNotIn("lease_token",r)
+    def test_blank_owner_never_queries(self):
+        c=Conn(None)
+        with self.assertRaises(PermissionError):
+            read_authenticated_receipt(c,ID,"","")
+        self.assertFalse(c.cur.calls)
     def test_not_found_is_private(self):
         self.assertEqual(read_authenticated_receipt(Conn(None),ID,"lab-owner","lab-owner"),{"state":"not_found"})
     def test_other_owner_never_queries(self):
