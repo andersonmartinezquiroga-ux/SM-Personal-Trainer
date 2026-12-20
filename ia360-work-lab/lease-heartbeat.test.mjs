@@ -13,7 +13,7 @@ test("renews only an owned active lease",async()=>{
 });
 test("expired or reassigned lease cannot be renewed",async()=>{
  const heartbeat=createLeaseHeartbeat({query:async()=>({rowCount:0})});
- assert.equal(await heartbeat({workerId:"old-worker",taskId:"synthetic-id"}),false);
+ assert.equal(await heartbeat({workerId:"old-worker",taskId:"synthetic-id",attemptCount:1}),false);
 });
 test("rejects missing worker identity before query",async()=>{
  const heartbeat=createLeaseHeartbeat({query:async()=>{throw Error("SHOULD_NOT_QUERY");}});
