@@ -47,12 +47,13 @@ export function postgresSuperbrainStore(db){
     RETURNING id`);
    return r.rowCount;
   },
-  async finish(workerId,taskId,outcome){
+  async finish(workerId,taskId,outcome,attemptCount){
+   if(!Number.isInteger(attemptCount)||attemptCount<1)throw Error('FENCING_ATTEMPT_REQUIRED');
    if(!outcome || !['succeeded','failed'].includes(outcome.status))throw Error('INVALID_OUTCOME');
    const r=await db.query(`UPDATE ${table} SET status=$3,result_ref=$4,error_code=$5,
     lease_owner=NULL,lease_until=NULL,updated_at=now()
-    WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_until>now()
-    RETURNING id`,[taskId,workerId,outcome.status,outcome.resultRef??null,outcome.errorCode??null]);
+    WHERE id=$1 AND lease_owner=$2 AND attempt_count=$6 AND status='running' AND lease_until>now()
+    RETURNING id`,[taskId,workerId,outcome.status,outcome.resultRef??null,outcome.errorCode??null,attemptCount]);
    return r.rowCount===1;
   }
  };
