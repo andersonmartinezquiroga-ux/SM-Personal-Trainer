@@ -19,7 +19,7 @@ export function createIA360Bridge({queue, radarReader, authenticate}) {
   return Object.freeze({
     async submit(session, task) {
       const ownerId = await ownerFor(session);
-      if (!task || typeof task.id !== "string" || typeof task.idempotencyHash !== "string")
+      if (!task || typeof task.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task.id) || typeof task.idempotencyHash !== "string" || !task.idempotencyHash.trim())
         throw Error("INVALID_TASK");
       if (!["kairos", "superbrain"].includes(task.specialist))
         throw Error("SPECIALIST_NOT_ALLOWED");
