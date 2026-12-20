@@ -15,15 +15,19 @@ test("authenticated task submission, receipt and Radar routes",async()=>{
  const calls=[];
  const bridge={
   async submit(s,t){calls.push(["submit",s,t]);return {id:t.id,status:"queued"};},
+  async approve(s,id){calls.push(["approve",s,id]);return id==="known"?{id,approvalRequired:false}:null;},
   async receipt(s,id){calls.push(["receipt",s,id]);return id==="known"?{id,status:"queued"}:null;},
   async radar(s,q){calls.push(["radar",s,q]);return {records:[]};}
  };
  const handler=createIA360ApiHandler({bridge,verifySession:async req=>req.headers.authorization==="Bearer synthetic"?"verified-owner":null});
  assert.equal((await invoke(handler,request("POST","/api/ia360/tasks",{id:"abc"}))).status,202);
  assert.equal((await invoke(handler,request("GET","/api/ia360/tasks/known"))).status,200);
+ assert.equal((await invoke(handler,request("POST","/api/ia360/tasks/known/approve"))).status,200);
+ assert.equal((await invoke(handler,request("POST","/api/ia360/tasks/missing/approve"))).status,404);
+ assert.equal((await invoke(handler,request("POST","/api/ia360/tasks/known/approve",null,false))).status,401);
  assert.equal((await invoke(handler,request("GET","/api/ia360/tasks/missing"))).status,404);
  assert.equal((await invoke(handler,request("GET","/api/ia360/radar?region=5"))).status,200);
  assert.equal((await invoke(handler,request("POST","/api/ia360/tasks",{id:"abc"},false))).status,401);
- assert.equal(calls.length,4);
+ assert.equal(calls.length,6);
  assert.equal(calls[0][1],"verified-owner");
 });
