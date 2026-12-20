@@ -24,7 +24,20 @@ export function createIA360Bridge({queue, radarReader, authenticate}) {
       if (!["kairos", "superbrain"].includes(task.specialist))
         throw Error("SPECIALIST_NOT_ALLOWED");
       // Never trust a client-supplied owner.
-      return queue.insertIfAbsent({...task, ownerId});
+      const normalized = {
+        id: task.id,
+        ownerId,
+        idempotencyHash: task.idempotencyHash,
+        specialist: task.specialist,
+        intent: task.intent,
+        approvalRequired: true,
+        status: "queued",
+        attemptCount: 0,
+        maxAttempts: 1,
+        createdAt: new Date().toISOString()
+      };
+      // External actions must never run without an explicit approval workflow.
+      return queue.insertIfAbsent(normalized);
     },
     async receipt(session, taskId) {
       const ownerId = await ownerFor(session);
