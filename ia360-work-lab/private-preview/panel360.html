@@ -37,7 +37,7 @@ html[data-motion=on] button{transition:background .15s ease,border-color .15s ea
 <button data-module="radar"><span class="nav-icon" aria-hidden="true">◎</span>Radar Mundial</button>
 <h2>Inteligencia y ejecución</h2>
 <button data-module="brain"><span class="nav-icon" aria-hidden="true">◈</span>Súpercerebro</button>
-<button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós y Control</button>
+<button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós · Work Cloud</button>
 <button data-module="ecosystem"><span class="nav-icon" aria-hidden="true">▦</span>Ecosistema</button>
 <h2>Trabajo y creación</h2>
 <button data-module="tools"><span class="nav-icon" aria-hidden="true">⊞</span>Herramientas</button>
@@ -49,7 +49,7 @@ html[data-motion=on] button{transition:background .15s ease,border-color .15s ea
 <button id="nav-settings" class="bottom"><span class="nav-icon" aria-hidden="true">⚙</span>Personalización</button>
 </nav>
 <main class="main" id="main">
-<div class="modulebar"><strong id="module-title" aria-live="polite">Chat IA</strong><button id="refresh" type="button" title="Recargar el módulo" aria-label="Recargar módulo">↻</button><a id="direct" href="/index.html" target="_blank" rel="noopener">Abrir completo</a></div>
+<div class="modulebar"><strong id="module-title" aria-live="polite">Chat IA</strong><button id="refresh" type="button" title="Recargar el módulo" aria-label="Recargar módulo">↻</button><a id="direct" href="/chat-original.html" target="_blank" rel="noopener">Abrir completo</a></div>
 <div class="frames" id="frames">
 <div class="status" id="loading" aria-live="polite" hidden><div><span class="spinner" aria-hidden="true"></span><p id="loading-text">Abriendo módulo…</p></div></div>
 </div>
@@ -69,10 +69,10 @@ html[data-motion=on] button{transition:background .15s ease,border-color .15s ea
 (() => {
 'use strict';
 const modules=Object.freeze({
- chat:{title:'Chat IA',path:'/index.html'},
+ chat:{title:'Chat IA',path:'/chat-original.html'},
  radar:{title:'Radar Mundial',path:'/radar-mundial.html'},
  brain:{title:'Súpercerebro',path:'/cerebro.html'},
- kairos:{title:'Kairós y Control',path:'/mando.html'},
+ kairos:{title:'Kairós · Work Cloud',path:'/mando.html'},
  ecosystem:{title:'Ecosistema',path:'/ecosistema.html'},
  tools:{title:'Herramientas',path:'/herramientas.html'},
  studio:{title:'Estudio creativo',path:'/estudio.html'},
@@ -119,13 +119,29 @@ function applyFrame(frame){
   }
   // Existing chat palette contract, not a new rendering engine.
   const child=doc.documentElement;
+  // Keep the actual module links in the same workspace. Do not intercept external
+  // links, form submissions, downloads, or links with a different method.
+  if(!child.dataset.sjmUnifiedNav){
+   child.dataset.sjmUnifiedNav='1';
+   doc.addEventListener('click',event=>{
+    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+    const a=event.target.closest?.('a[href]');if(!a||a.hasAttribute('download')||a.target==='_blank')return;
+    const u=new URL(a.href,location.origin);if(u.origin!==location.origin||u.search||u.hash)return;
+    const id=u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/chat-original.html'?'chat':Object.keys(modules).find(k=>modules[k].path===u.pathname);
+    if(id){event.preventDefault();navigate(id);}
+   },true);
+  }
   if(child.dataset.sjmTheme||doc.querySelector('#sjm-theme')){
     ['--sjm-bg','--sjm-panel','--sjm-panel2','--sjm-fg','--sjm-accent','--sjm-line'].forEach((key,i)=>child.style.setProperty(key,t[i+2]));
     child.dataset.sjmTheme=prefs.theme;
   }
   let style=doc.getElementById('sjm-unified-accessibility');
   if(!style){style=doc.createElement('style');style.id='sjm-unified-accessibility';doc.head.append(style);}
-  style.textContent='html{font-size:'+prefs.font+'px!important}'+(!prefs.motion?'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}':'');
+  let scoped='';
+  if(doc.location.pathname==='/radar-mundial.html'){
+   scoped='body,.layout,.main{background:'+t[2]+'!important;color:'+t[5]+'!important} .layout{display:block!important;grid-template-columns:1fr!important}.layout>#side,.main>.top>#menu{display:none!important}.main{width:100%!important;margin:0!important;min-width:0!important;color:'+t[5]+'!important;font-size:'+prefs.font+'px!important}.main .hero,.main .panel,.main .status,.main .region,.main .slot{background:'+t[3]+'!important;color:'+t[5]+'!important;border-color:'+t[7]+'!important}.main .btn,.main .slot[aria-pressed=true],.main .region[aria-expanded=true]{background:'+t[4]+'!important;color:'+t[5]+'!important;border-color:'+t[6]+'!important}.main h1,.main h2,.main .eyebrow{color:'+t[5]+'!important}.main p,.main .hint,.main .status-line{color:'+t[5]+'!important}';
+  }
+  style.textContent='html{font-size:'+prefs.font+'px!important}'+scoped+(!prefs.motion?'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}':'');
  }catch{/* Authentication and cross-origin redirects remain controlled by original module. */}
 }
 function applyAppearance(){
