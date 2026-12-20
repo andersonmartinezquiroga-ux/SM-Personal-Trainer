@@ -44,10 +44,10 @@ export class SuperbrainQueue {
   // Store MUST atomically claim only approved queued tasks with a time-limited lease.
   return this.store.claim(workerId,taskId,ownerId);
  }
- async finish(workerId,taskId,outcome){
-  if(!workerId||!taskId||!["succeeded","failed"].includes(outcome?.status))
+ async finish(workerId,taskId,outcome,attemptCount){
+  if(!workerId||!taskId||!["succeeded","failed"].includes(outcome?.status)||!Number.isInteger(attemptCount)||attemptCount<1)
     throw Error("INVALID_OUTCOME");
   // Store MUST verify lease ownership, persist receipt and release lease atomically.
-  return this.store.finish(workerId,taskId,outcome);
+  return this.store.finish(workerId,taskId,outcome,attemptCount);
  }
 }
