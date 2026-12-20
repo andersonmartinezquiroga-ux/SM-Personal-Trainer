@@ -70,3 +70,48 @@ export function postgresSuperbrainStore(db){
   }
  };
 }
+
+/** Restricted intake for the existing planner role: seven permitted INSERT
+ * columns, SELECT by owner, and no UPDATE/DELETE/worker privileges. The
+ * current lab table supplies attempt_count, max_attempts and timestamps.
+ * Actual approval is a distinct, explicitly authorized server adapter.
+ */
+export function postgresIA360AdmissionStore(db,{approveTask}={}){
+ if(!db||typeof db.query!=="function")throw Error("DB_CLIENT_REQUIRED");
+ if(approveTask!==undefined&&typeof approveTask!=="function")throw Error("APPROVAL_ADAPTER_INVALID");
+ const selectTask='id,owner_id AS "ownerId",idempotency_hash AS "idempotencyHash",specialist,status,approval_required AS "approvalRequired"';
+ function safeResult(row,t){
+  if(row.ownerId!==t.ownerId||row.idempotencyHash!==t.idempotencyHash||row.specialist!==t.specialist)throw Error("STORE_CONTRACT_VIOLATION");
+  const {id,ownerId,idempotencyHash,specialist,status,approvalRequired}=row;
+  return {id,ownerId,idempotencyHash,specialist,status,approvalRequired};
+ }
+ return Object.freeze({
+  async insertIfAbsent(t){
+   if(!t||typeof t.ownerId!=="string"||!t.ownerId.trim()||typeof t.intent!=="string"||!t.intent.trim()||t.approvalRequired!==true||t.status!=="queued"||!["kairos","superbrain"].includes(t.specialist)||!(/^[a-f0-9]{64}$/i.test(t.idempotencyHash)))throw Error("INVALID_TASK");
+   const r=await db.query(`INSERT INTO public.ia360_superbrain_tasks_lab
+    (id,owner_id,idempotency_hash,intent,specialist,approval_required,status)
+    VALUES ($1,$2,$3,$4,$5,$6,$7)
+    ON CONFLICT (owner_id,idempotency_hash) DO NOTHING
+    RETURNING ${selectTask}`,[t.id,t.ownerId,t.idempotencyHash,t.intent,t.specialist,true,"queued"]);
+   if(r.rows[0])return safeResult(r.rows[0],t);
+   // A second statement sees the committed conflicting insert under READ COMMITTED.
+   // No UPDATE privilege is needed; conflicting content is never silently reused.
+   const prior=await db.query(`SELECT ${selectTask},intent FROM public.ia360_superbrain_tasks_lab
+    WHERE owner_id=$1 AND idempotency_hash=$2`,[t.ownerId,t.idempotencyHash]);
+   if(!prior.rows[0])throw Error("IDEMPOTENCY_UNCONFIRMED");
+   if(prior.rows[0].intent!==t.intent||prior.rows[0].specialist!==t.specialist)throw Error("TASK_IDEMPOTENCY_CONFLICT");
+   return safeResult(prior.rows[0],t);
+  },
+  async get(id,ownerId){
+   if(typeof ownerId!=="string"||!ownerId.trim())throw Error("UNAUTHORIZED");
+   const r=await db.query(`SELECT id,owner_id AS "ownerId",status,result_ref AS "resultRef",
+     error_code AS "errorCode" FROM public.ia360_superbrain_tasks_lab WHERE id=$1 AND owner_id=$2`,[id,ownerId]);
+   const row=r.rows[0];return row?.ownerId===ownerId?row:null;
+  },
+  ...(approveTask?{async approve(id,ownerId){
+   if(typeof ownerId!=="string"||!ownerId.trim())throw Error("UNAUTHORIZED");
+   const row=await approveTask(id,ownerId);
+   return row?.ownerId===ownerId&&row.id===id?row:null;
+  }}:{})
+ });
+}

@@ -17,3 +17,15 @@ Result: **126 passing, 0 failing** on Node v24.24.0, including two new tests. Th
 
 ## Exact remaining live integration boundary
 The latest observed protected preview includes the aggregate route but no source or built route for /api/ia360/tasks. The Render Kairós service and the existing Radar worker use different roots and branches; the Neon reader is deliberately SELECT-only. The convergence candidate must be mounted on an explicitly authorized lab service with its REAL session verifier, queue-writer identity and owner-scoped Radar source. Supply existing approved identities only; don't reuse the Radar reader for queue writes. No replacement of the currently deployed services, no credentials, no project protection or production settings, no schedule, no paid plan. Check live service health, one authorized synthetic order through each specialist, persistent receipt after session reopen and foreign-owner denial, and a real authenticated Radar read. Do not call this 100% until those pass.
+
+## Restricted writer compatibility — continuation, 20 Dec
+A real read-only Neon connector login as the existing planner writer succeeded. The role is current (valid until 19 Jan 2027) and can SELECT the lab queue and INSERT exactly seven admission columns. It cannot UPDATE, DELETE, or explicitly INSERT attempt counters, max_attempts or timestamps. The worker identity remains separate. No grants or passwords were changed.
+
+The convergence mount now uses the existing table via a restricted admission adapter: INSERT seven columns, ON CONFLICT DO NOTHING, then SELECT by owner/hash and compare specialist/intent. It cannot approve or claim work without a separately authorized adapter; an absent approval route stays unavailable. Database defaults provide timestamps and max_attempts=3; no automated replay is added, and the existing Node worker fails closed on expired leases. This does not authorize that worker or execute any task.
+
+Real Neon **EXPLAIN (without ANALYZE)** under the exact planner role accepted both the INSERT statement and the owner/hash readback using the existing unique index. Synthetic fixture row count after EXPLAIN was zero. This is remote SQL-plan and permissions evidence, not execution or a cloud receipt. An actual committed synthetic order still requires a verified user session and approved hosted binding. Existing Render Radar worker has a different scoped role and only health HTTP; its DB URL is NOT suitable for the planner. There is no planner URL or Supabase owner-session binding configured among inspected service variable names. No new credential or service is created.
+
+Run targeted regressions:
+```
+node --test ia360-convergence.test.mjs restricted-admission.test.mjs ia360-server-mount.test.mjs postgres-store.test.mjs
+```

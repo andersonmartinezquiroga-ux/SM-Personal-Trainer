@@ -14,11 +14,16 @@ function fixtureTransactionDriver(){
  const row=t=>({id:t.id,ownerId:t.ownerId,idempotencyHash:t.idempotencyHash,status:t.status,specialist:t.specialist,approvalRequired:t.approvalRequired,resultRef:t.resultRef??null,intent:t.intent,attemptCount:t.attemptCount});
  return {records,async query(sql,p){
   if(sql.startsWith("INSERT INTO")) {
-   assert.match(sql,/specialist=EXCLUDED.specialist AND ia360_superbrain_tasks_lab.intent=EXCLUDED.intent/);
-   const [id,ownerId,idempotencyHash,intent,specialist,approvalRequired,status,attemptCount]=p;
+   assert.match(sql,/ON CONFLICT \(owner_id,idempotency_hash\) DO NOTHING/);
+   assert.equal(p.length,7);
+   const [id,ownerId,idempotencyHash,intent,specialist,approvalRequired,status]=p;
+   const attemptCount=0;
    const prior=[...records.values()].find(t=>t.ownerId===ownerId&&t.idempotencyHash===idempotencyHash);
-   if(prior)return {rows:prior.intent===intent&&prior.specialist===specialist?[row(prior)]:[]};
+   if(prior)return {rows:[]};
    const t={id,ownerId,idempotencyHash,intent,specialist,approvalRequired,status,attemptCount};records.set(id,t);return {rows:[row(t)]};
+  }
+  if(sql.includes("WHERE owner_id=$1 AND idempotency_hash=$2")){
+   const t=[...records.values()].find(t=>t.ownerId===p[0]&&t.idempotencyHash===p[1]);return {rows:t?[row(t)]:[]};
   }
   if(sql.includes("SET approval_required=false")){
    const t=records.get(p[0]);if(!t||t.ownerId!==p[1]||!t.approvalRequired)return {rows:[]};t.approvalRequired=false;return {rows:[row(t)]};
@@ -40,6 +45,7 @@ function fixtureTransactionDriver(){
 test("one HTTP mount + one browser contract: Kairós, Súpercerebro and Radar with same owner",async()=>{
  const db=fixtureTransactionDriver(), receipts=new Map(), radarCalls=[], executed=[];
  const mount=createIA360ConvergedMount({db,
+  approveTask:postgresSuperbrainStore(db).approve,
   verifySession:async req=>[owner,foreign].includes(req.headers["x-test-identity"])?{ownerId:req.headers["x-test-identity"]}:null,
   authenticate:async session=>session,
   readForOwner:async({ownerId,limit,offset,status})=>{radarCalls.push({ownerId,limit,offset,status});return {records:[{id:ownerId+"-radar",status}],total:1,source:"synthetic"};}
