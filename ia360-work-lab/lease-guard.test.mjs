@@ -27,7 +27,7 @@ test("rejects missing lease before external handler starts",async()=>{
 test("detects lease loss during handler and clears timer",async()=>{
  let calls=0,cleared=false,intervalFn;
  const db={query:async()=>({rowCount:++calls===1?1:0})};
- await assert.rejects(()=>withLeaseGuard({db,workerId:"w",taskId:"t",
+ await assert.rejects(()=>withLeaseGuard({db,workerId:"w",taskId:"t",attemptCount:1,
   handler:async({heartbeat})=>{await assert.rejects(heartbeat(),/LEASE_LOST/);return "unsafe";},
   timers:{setInterval(fn){intervalFn=fn;return 1;},clearInterval(){cleared=true;}}}),/LEASE_LOST/);
  assert.equal(cleared,true);
