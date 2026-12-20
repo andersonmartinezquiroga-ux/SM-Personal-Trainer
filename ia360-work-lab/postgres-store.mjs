@@ -21,13 +21,13 @@ export function postgresSuperbrainStore(db){
      error_code AS "errorCode" FROM ${table} WHERE id=$1 AND ($2::text IS NULL OR owner_id=$2)`,[id,ownerId]);
    return r.rows[0]??null;
   },
-  // Explicit, owner-scoped approval. A task must be queued and awaiting approval;
+  // Explicit, owner-scoped approval. A task must be awaiting approval;
   // no automatic approval or execution occurs during submission.
   async approve(taskId,ownerId){
    if(typeof taskId!=="string"||!taskId.trim()||typeof ownerId!=="string"||!ownerId.trim())
     throw Error("APPROVAL_IDENTITY_REQUIRED");
-   const r=await db.query(`UPDATE ${table} SET approval_required=false,updated_at=now()
-    WHERE id=$1 AND owner_id=$2 AND status='queued' AND approval_required=true
+   const r=await db.query(`UPDATE ${table} SET approval_required=false,status='queued',updated_at=now()
+    WHERE id=$1 AND owner_id=$2 AND status IN ('queued','needs_approval') AND approval_required=true
     RETURNING id,owner_id AS "ownerId",status,approval_required AS "approvalRequired"`,[taskId,ownerId]);
    return r.rows[0]??null;
   },
