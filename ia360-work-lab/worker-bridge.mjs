@@ -23,7 +23,7 @@ export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat
    intent:task.intent,specialist:task.specialist,
    heartbeat:lease?.heartbeat??(typeof heartbeat==="function"?async()=>heartbeat({workerId,taskId:task.id}):undefined),
    isLeaseLost:lease?.isLeaseLost}));
-  const result=db?await withLeaseGuard({db,workerId,taskId:task.id,handler:run}):await run();
+  const result=db?await withLeaseGuard({db,workerId,taskId:task.id,attemptCount:task.attemptCount,handler:run}):await run();
   if(!result || typeof result.resultRef!=="string" || !result.resultRef.trim())
    throw Error("RECEIPT_REQUIRED");
   const saved=await queue.finish(workerId,task.id,{status:"succeeded",resultRef:result.resultRef},task.attemptCount);
