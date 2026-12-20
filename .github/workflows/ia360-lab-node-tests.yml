@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - lab/ia360-fencing-fix-20261219
+      - lab/ia360-superbrain-client-20261219
     paths:
       - 'ia360-work-lab/**'
       - '.github/workflows/ia360-lab-node-tests.yml'
