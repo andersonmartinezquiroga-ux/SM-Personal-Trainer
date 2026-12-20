@@ -17,6 +17,10 @@ export function createIA360ApiHandler({bridge, verifySession}) {
     const result=await bridge.submit(session,task);
     return send(202,{ok:true,task:result});
    }
+   if(req.method==="POST"&&parts[2]==="tasks"&&parts[3]&&parts[4]==="approve"&&parts.length===5){
+    const result=await bridge.approve(session,parts[3]);
+    return result?send(200,{ok:true,task:result}):send(404,{ok:false,error:"NOT_FOUND"});
+   }
    if(req.method==="GET"&&parts[2]==="tasks"&&parts[3]&&parts.length===4){
     const result=await bridge.receipt(session,parts[3]);
     return result?send(200,{ok:true,task:result}):send(404,{ok:false,error:"NOT_FOUND"});
