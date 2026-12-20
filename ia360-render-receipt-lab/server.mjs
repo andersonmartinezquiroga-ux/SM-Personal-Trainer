@@ -61,9 +61,17 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  if(env.PILOT_STORAGE==='neon-readonly'){
    const { neonReadConfig, readNeonReceipt, startNeonReadOnly }=await import('./neon-readonly.mjs');
    const config=neonReadConfig(env);
+   const diagnostic=category=>console.info(JSON.stringify({event:'neon_radar_readiness',category}));
    const { Pool }=await import('pg');
    const pool=new Pool(config.poolOptions);
-   await startNeonReadOnly({pool,config,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
+   // Prevent idle socket errors from terminating the reader. No secret/error details.
+   pool.on('error',()=>diagnostic('idle_connection_error'));
+   await startNeonReadOnly({pool,config,diagnostic,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
+   // Bounded one-time probe after listen. Never writes, loops, or exposes data.
+   if(config.radarEnabled){
+     const {readRadarSnapshot}=await import('./radar-aggregate.mjs');
+     void readRadarSnapshot(pool,category=>diagnostic('startup_'+category));
+   }
    // One read, on startup only, against the pinned public synthetic fixture.
    // No order, no private data, no retry, no periodic polling.
    if(env.NEON_SYNTHETIC_FIXTURE==='1' && env.NEON_STARTUP_PROOF==='1'){

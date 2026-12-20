@@ -60,8 +60,11 @@ export async function readNeonReceipt(pool,config){
    return null;
  }finally{client?.release();}
 }
-export async function startNeonReadOnly({pool,config,verify=authenticatedPreview,port=0,host='127.0.0.1'}){
+export async function startNeonReadOnly({pool,config,verify=authenticatedPreview,port=0,host='127.0.0.1',diagnostic=()=>{}}){
  const reply=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
+ // Only fixed categories and one log per category per process; no private values.
+ const seen=new Set();
+ const report=category=>{if(!seen.has(category)){seen.add(category);try{diagnostic(category);}catch{}}};
  const server=createServer(async(req,res)=>{
    try {
      if(req.url==='/healthz'&&req.method==='GET')return reply(res,200,{status:'process_ready',storage:'unverified',mode:'read_only'});
@@ -70,8 +73,9 @@ export async function startNeonReadOnly({pool,config,verify=authenticatedPreview
      if(req.method!=='GET')return reply(res,405,{state:'read_only',dispatchAuthorized:false});
      const authRequest={headers:{get:k=>req.headers[k]}};
      const authorized=await verify(authRequest,config.authEnv)||(radar?config.radarPanelAuthEnv&&await verify(authRequest,config.radarPanelAuthEnv):config.legacyReceiptAuthEnv&&await verify(authRequest,config.legacyReceiptAuthEnv));
-     if(!authorized)return reply(res,403,{state:'denied'});
-     const receipt=radar ? await readRadarSnapshot(pool) : await readNeonReceipt(pool,config);
+     if(!authorized){if(radar)report('radar_preview_denied');return reply(res,403,{state:'denied'});}
+     if(radar)report('radar_preview_authorized');
+     const receipt=radar ? await readRadarSnapshot(pool,category=>report('radar_read_'+category)) : await readNeonReceipt(pool,config);
      if(!receipt)return reply(res,503,{state:'unconfirmed'});
      return reply(res,200,receipt);
    }catch{return reply(res,503,{state:'unconfirmed'});}
