@@ -41,7 +41,7 @@ export function createIA360Bridge({queue, radarReader, authenticate}) {
     },
     async receipt(session, taskId) {
       const ownerId = await ownerFor(session);
-      if (typeof taskId !== "string" || !taskId.trim()) throw Error("INVALID_TASK_ID");
+      if (typeof taskId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId)) throw Error("INVALID_TASK_ID");
       return queue.get(taskId, ownerId);
     },
     async radar(session, query) {
