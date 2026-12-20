@@ -31,6 +31,7 @@ export function createIA360ApiHandler({bridge, verifySession}) {
    }
    return send(405,{ok:false,error:"METHOD_NOT_ALLOWED"});
   }catch(e){
+   if(e.message==="TASK_IDEMPOTENCY_CONFLICT")return send(409,{ok:false,error:"TASK_IDEMPOTENCY_CONFLICT"});
    if(e.message==="UNAUTHORIZED")return send(401,{ok:false,error:"UNAUTHORIZED"});
    if(["INVALID_TASK","INVALID_TASK_ID","SPECIALIST_NOT_ALLOWED","RADAR_INVALID_PAGE"].includes(e.message))
     return send(400,{ok:false,error:e.message});

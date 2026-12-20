@@ -12,8 +12,10 @@ export function postgresSuperbrainStore(db){
     (id,owner_id,idempotency_hash,intent,specialist,approval_required,status,attempt_count,max_attempts,created_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
     ON CONFLICT (owner_id,idempotency_hash) DO UPDATE SET idempotency_hash=EXCLUDED.idempotency_hash
+    WHERE ia360_superbrain_tasks_lab.specialist=EXCLUDED.specialist AND ia360_superbrain_tasks_lab.intent=EXCLUDED.intent
     RETURNING id,owner_id AS "ownerId",idempotency_hash AS "idempotencyHash",specialist,status`,
     [t.id,t.ownerId,t.idempotencyHash,t.intent,t.specialist,t.approvalRequired,t.status,t.attemptCount,t.maxAttempts,t.createdAt]);
+   if(!r.rows[0])throw Error("TASK_IDEMPOTENCY_CONFLICT");
    return r.rows[0];
   },
   async get(id,ownerId=null){
