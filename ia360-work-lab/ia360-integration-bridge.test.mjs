@@ -12,11 +12,11 @@ test("IA360 sends Kairós task with authenticated owner and retrieves receipt", 
   queue,radarReader:async ({ownerId})=>({ownerId,records:[]}),
   authenticate:async session=>session==="owner-token"?{ownerId:"synthetic-owner-a"}:session==="other-token"?{ownerId:"synthetic-owner-b"}:null
  });
- const task={id:"test-task",idempotencyHash:"test-hash",specialist:"kairos",intent:"synthetic",ownerId:"synthetic-owner-b"};
- assert.deepEqual(await bridge.submit("owner-token",task),{id:"test-task",status:"queued"});
- assert.equal(saved.get("test-task").ownerId,"synthetic-owner-a");
- assert.deepEqual(await bridge.receipt("owner-token","test-task"),{id:"test-task",status:"queued"});
- assert.equal(await bridge.receipt("other-token","test-task"),null);
+ const task={id:"123e4567-e89b-42d3-a456-426614174000",idempotencyHash:"test-hash",specialist:"kairos",intent:"synthetic",ownerId:"synthetic-owner-b"};
+ assert.deepEqual(await bridge.submit("owner-token",task),{id:"123e4567-e89b-42d3-a456-426614174000",status:"queued"});
+ assert.equal(saved.get("123e4567-e89b-42d3-a456-426614174000").ownerId,"synthetic-owner-a");
+ assert.deepEqual(await bridge.receipt("owner-token","123e4567-e89b-42d3-a456-426614174000"),{id:"123e4567-e89b-42d3-a456-426614174000",status:"queued"});
+ assert.equal(await bridge.receipt("other-token","123e4567-e89b-42d3-a456-426614174000"),null);
  await assert.rejects(()=>bridge.submit("invalid-token",task),/UNAUTHORIZED/);
  await assert.rejects(()=>bridge.submit("owner-token",{...task,specialist:"unapproved"}),/SPECIALIST_NOT_ALLOWED/);
  assert.deepEqual(await bridge.radar("owner-token",{}),{ownerId:"synthetic-owner-a",records:[]});
