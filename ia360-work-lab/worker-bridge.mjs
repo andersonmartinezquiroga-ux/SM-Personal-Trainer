@@ -11,9 +11,10 @@ export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat
   throw Error("SCOPED_SYNTHETIC_OWNER_REQUIRED");
  const task=await queue.claim(workerId,taskId,ownerId);
  if(!task)return {processed:false};
+ if(!Number.isInteger(task.attemptCount)||task.attemptCount<1)throw Error('FENCING_ATTEMPT_REQUIRED');
  const handler=Object.hasOwn(handlers,task.specialist)?handlers[task.specialist]:null;
  if(typeof handler!=="function"){
-  const saved=await queue.finish(workerId,task.id,{status:"failed",errorCode:"HANDLER_UNAVAILABLE"});
+  const saved=await queue.finish(workerId,task.id,{status:"failed",errorCode:"HANDLER_UNAVAILABLE"},task.attemptCount);
   if(!saved)throw Error("RECEIPT_NOT_PERSISTED");
   return {processed:true,id:task.id,status:"failed",errorCode:"HANDLER_UNAVAILABLE"};
  }
@@ -25,12 +26,12 @@ export async function runOneSuperbrainTask(queue, handlers, workerId, {heartbeat
   const result=db?await withLeaseGuard({db,workerId,taskId:task.id,handler:run}):await run();
   if(!result || typeof result.resultRef!=="string" || !result.resultRef.trim())
    throw Error("RECEIPT_REQUIRED");
-  const saved=await queue.finish(workerId,task.id,{status:"succeeded",resultRef:result.resultRef});
+  const saved=await queue.finish(workerId,task.id,{status:"succeeded",resultRef:result.resultRef},task.attemptCount);
   if(!saved)throw Error("RECEIPT_NOT_PERSISTED");
   return {processed:true,id:task.id,status:"succeeded",resultRef:result.resultRef};
  }catch(e){
   if(e?.message==="RECEIPT_NOT_PERSISTED"||e?.message==="LEASE_LOST")throw e;
-  const saved=await queue.finish(workerId,task.id,{status:"failed",errorCode:"HANDLER_FAILED"});
+  const saved=await queue.finish(workerId,task.id,{status:"failed",errorCode:"HANDLER_FAILED"},task.attemptCount);
   if(!saved)throw Error("RECEIPT_NOT_PERSISTED");
   return {processed:true,id:task.id,status:"failed",errorCode:"HANDLER_FAILED"};
  }
