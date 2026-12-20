@@ -39,6 +39,13 @@ export function createIA360Bridge({queue, radarReader, authenticate}) {
       // External actions must never run without an explicit approval workflow.
       return queue.insertIfAbsent(normalized);
     },
+    async approve(session, taskId) {
+      const ownerId = await ownerFor(session);
+      if (typeof taskId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId))
+        throw Error("INVALID_TASK_ID");
+      if (typeof queue.approve !== "function") throw Error("APPROVAL_UNAVAILABLE");
+      return queue.approve(taskId, ownerId);
+    },
     async receipt(session, taskId) {
       const ownerId = await ownerFor(session);
       if (typeof taskId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId)) throw Error("INVALID_TASK_ID");
