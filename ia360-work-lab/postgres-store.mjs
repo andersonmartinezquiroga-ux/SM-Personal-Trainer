@@ -21,6 +21,16 @@ export function postgresSuperbrainStore(db){
      error_code AS "errorCode" FROM ${table} WHERE id=$1 AND ($2::text IS NULL OR owner_id=$2)`,[id,ownerId]);
    return r.rows[0]??null;
   },
+  // Explicit, owner-scoped approval. A task must be awaiting approval;
+  // no automatic approval or execution occurs during submission.
+  async approve(taskId,ownerId){
+   if(typeof taskId!=="string"||!taskId.trim()||typeof ownerId!=="string"||!ownerId.trim())
+    throw Error("APPROVAL_IDENTITY_REQUIRED");
+   const r=await db.query(`UPDATE ${table} SET approval_required=false,status='queued',updated_at=now()
+    WHERE id=$1 AND owner_id=$2 AND status IN ('queued','needs_approval') AND approval_required=true
+    RETURNING id,owner_id AS "ownerId",status,approval_required AS "approvalRequired"`,[taskId,ownerId]);
+   return r.rows[0]??null;
+  },
   async claim(workerId,taskId=null,ownerId=null){
    if(taskId!==null && (typeof ownerId!=="string"||!ownerId.startsWith("synthetic-")))
     throw Error('SCOPED_SYNTHETIC_OWNER_REQUIRED');
@@ -47,12 +57,13 @@ export function postgresSuperbrainStore(db){
     RETURNING id`);
    return r.rowCount;
   },
-  async finish(workerId,taskId,outcome){
+  async finish(workerId,taskId,outcome,attemptCount){
+   if(!Number.isInteger(attemptCount)||attemptCount<1)throw Error('FENCING_ATTEMPT_REQUIRED');
    if(!outcome || !['succeeded','failed'].includes(outcome.status))throw Error('INVALID_OUTCOME');
    const r=await db.query(`UPDATE ${table} SET status=$3,result_ref=$4,error_code=$5,
     lease_owner=NULL,lease_until=NULL,updated_at=now()
-    WHERE id=$1 AND lease_owner=$2 AND status='running' AND lease_until>now()
-    RETURNING id`,[taskId,workerId,outcome.status,outcome.resultRef??null,outcome.errorCode??null]);
+    WHERE id=$1 AND lease_owner=$2 AND attempt_count=$6 AND status='running' AND lease_until>now()
+    RETURNING id`,[taskId,workerId,outcome.status,outcome.resultRef??null,outcome.errorCode??null,attemptCount]);
    return r.rowCount===1;
   }
  };

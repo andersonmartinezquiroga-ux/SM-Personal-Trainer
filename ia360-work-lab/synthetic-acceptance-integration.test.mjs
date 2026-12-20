@@ -25,7 +25,7 @@ test("full synthetic queue lifecycle: idempotent submit, scoped claim, lease, re
    const t=tasks.get(id);
    if(t.status!=="queued")return {rows:[],rowCount:0};
    t.status="running";
-   return {rows:[{id:t.id,ownerId:t.ownerId,intent:"synthetic kairos health check",specialist:"kairos"}],rowCount:1};
+   return {rows:[{id:t.id,ownerId:t.ownerId,intent:"synthetic kairos health check",specialist:"kairos",attemptCount:1}],rowCount:1};
   }
   if(sql.includes("lease_until=now()")&&sql.includes("lease_owner=$2"))
    return {rows:[{id}],rowCount:1};

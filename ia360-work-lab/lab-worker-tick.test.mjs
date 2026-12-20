@@ -19,7 +19,7 @@ test("executes reviewed handler and verifies receipt was saved",async()=>{
  const queries=[];
  const db={query:async(sql)=>{
  queries.push(sql);
- if(sql.includes("SKIP LOCKED"))return {rows:queries.filter(q=>q.includes("SKIP LOCKED")).length===1?[{id:"test-1",ownerId:"test-owner",intent:"synthetic",specialist:"kairos"}]:[],rowCount:1};
+ if(sql.includes("SKIP LOCKED"))return {rows:queries.filter(q=>q.includes("SKIP LOCKED")).length===1?[{id:"test-1",ownerId:"test-owner",intent:"synthetic",specialist:"kairos",attemptCount:1}]:[],rowCount:1};
  if(sql.includes("lease_owner=$2")&&sql.includes("lease_until=now()"))return {rows:[{id:"test-1"}],rowCount:1};
  if(sql.includes("SET status=$3"))return {rows:[{id:"test-1"}],rowCount:1};
  return {rows:[],rowCount:0};
