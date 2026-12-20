@@ -11,6 +11,10 @@ export function createIA360ApiHandler({bridge, verifySession}) {
    if(parts[0]!=="api"||parts[1]!=="ia360") return send(404,{ok:false,error:"NOT_FOUND"});
    const session=await verifySession(req);
    if (!session) return send(401,{ok:false,error:"UNAUTHORIZED"});
+   if(req.method==="GET"&&parts[2]==="session"&&parts.length===3){
+    const info=await bridge.sessionInfo(session);
+    return send(200,{ok:true,session:info});
+   }
    if(req.method==="POST"&&parts[2]==="tasks"&&parts.length===3){
     let body="";for await(const chunk of req){body+=chunk;if(body.length>16384)return send(413,{ok:false,error:"TOO_LARGE"});}
     let task;try{task=JSON.parse(body);}catch{return send(400,{ok:false,error:"INVALID_JSON"});}

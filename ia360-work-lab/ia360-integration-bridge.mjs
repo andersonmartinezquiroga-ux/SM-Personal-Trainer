@@ -3,6 +3,7 @@
  * Connects existing Kairós/Súpercerebro task queue and Radar reader.
  * No credentials, database connections, external calls, or production changes.
  */
+import {createHash} from "node:crypto";
 export function createIA360Bridge({queue, radarReader, authenticate}) {
   if (!queue || typeof queue.insertIfAbsent !== "function" || typeof queue.get !== "function")
     throw Error("QUEUE_ADAPTER_REQUIRED");
@@ -17,6 +18,11 @@ export function createIA360Bridge({queue, radarReader, authenticate}) {
   }
 
   return Object.freeze({
+    async sessionInfo(session) {
+      const ownerId=await ownerFor(session);
+      // Storage namespace only, not a credential or authorization grant.
+      return {scope:createHash("sha256").update("ia360-owner-scope-v1:"+ownerId).digest("hex"),approvalRequired:true};
+    },
     async submit(session, task) {
       const ownerId = await ownerFor(session);
       if (!task || typeof task.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task.id) || typeof task.idempotencyHash !== "string" || !task.idempotencyHash.trim() || task.idempotencyHash.length > 64)

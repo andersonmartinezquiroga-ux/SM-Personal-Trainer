@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createTaskController} from './ia360-task-controller.mjs';
+const A='a'.repeat(64),B='b'.repeat(64);
+const mockStorage=()=>{const m=new Map();return {m,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+test('ambiguous submit persists only the reference; reopening reads same ID and retries same hash only on explicit request',async()=>{
+ const storage=mockStorage(),calls=[];let saved=null,scope=A;
+ const client={session:async()=>({scope}),submit:async t=>{calls.push(t);if(!saved){saved=t;throw Error('network timeout')}return{id:saved.id,status:'queued'}},receipt:async id=>({id,status:'succeeded',resultRef:'synthetic-receipt'})};
+ let c=createTaskController({client,storage,makeUUID:randomUUID});
+ assert.equal((await c.connect()).state,'ready');
+ let v=await c.submit('synthetic private intent','kairos');assert.equal(v.state,'unavailable');const id=v.reference;
+ assert.ok(id);assert.doesNotMatch([...storage.m.values()][0],/synthetic private intent/);
+ c=createTaskController({client,storage,makeUUID:randomUUID});
+ assert.equal((await c.connect()).reference,id);
+ assert.equal((await c.submit('another','kairos')).state,'invalid');assert.equal(calls.length,1);
+ assert.equal((await c.submit('synthetic private intent','kairos',{retry:true})).state,'approval');
+ assert.equal(calls[0].id,calls[1].id);assert.equal(calls[0].idempotencyHash,calls[1].idempotencyHash);
+ assert.equal((await c.receipt()).receipt,'synthetic-receipt');
+ scope=B;const changed=await c.receipt();assert.equal(changed.state,'auth');assert.equal((await c.connect()).reference,null);
+ scope=A;assert.equal((await c.connect()).reference,id);
+});
+test('storage failure, unverified auth, and result without receipt cannot claim submission success',async()=>{
+ let sends=0;
+ const client={session:async()=>({scope:A}),submit:async t=>{sends++;return{id:t.id,status:'succeeded'}},receipt:async id=>({id,status:'succeeded'})};
+ const blocked=createTaskController({client,storage:{getItem:()=>null,setItem:()=>{throw Error('storage disabled')}},makeUUID:randomUUID});
+ await blocked.connect();assert.equal((await blocked.submit('synthetic','superbrain')).state,'unavailable');assert.equal(sends,0);
+ const allowed=createTaskController({client,storage:mockStorage(),makeUUID:randomUUID});
+ await allowed.connect();assert.equal((await allowed.submit('synthetic','superbrain')).state,'unavailable');assert.equal(sends,1);assert.equal((await allowed.receipt()).state,'unavailable');
+});

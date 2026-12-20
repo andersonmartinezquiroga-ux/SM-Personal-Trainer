@@ -24,6 +24,11 @@ function checkedTask(payload){
 function requireId(id){if(!TASK_ID.test(id || ""))throw new IA360ApiError(400,"INVALID_TASK_ID");}
 export function createIA360Client({fetchImpl=(...args)=>fetch(...args)}={}) {
   return Object.freeze({
+    async session(signal) {
+      const {session}=await request(fetchImpl,"/api/ia360/session",{signal});
+      if(!session||!(/^[a-f0-9]{64}$/.test(session.scope||""))||session.approvalRequired!==true)throw new IA360ApiError(503,"BACKEND_UNAVAILABLE");
+      return session;
+    },
     async submit({ id, idempotencyHash, intent, specialist }, signal) {
       if (!TASK_ID.test(id || "") || typeof idempotencyHash !== "string" || !idempotencyHash.trim() || idempotencyHash.length>64 || typeof intent!=="string" || !intent.trim() || intent.length>8000 || !SPECIALISTS.has(specialist))
         throw new IA360ApiError(400, "INVALID_TASK");
