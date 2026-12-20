@@ -6,8 +6,20 @@ export const RADAR_AIRTABLE_SOURCE=Object.freeze({
  baseId:"appICJbEpxE2Cvpbr",tableId:"tblw3SvLnnGpvsPdy",
  name:"SJM RESULTADOS — Oportunidades y envíos"
 });
+const FIELD_IDS=Object.freeze({
+ "Clave":"fldXF3DK8zlKXGK9q","Frente":"fldcZgfCNMJLcvAiI",
+ "Proyecto":"fld1ouVymAnVo4byP","Entidad":"fldozeTzV2IYEct05",
+ "Convocatoria o trabajo":"fldH3JwctqqOek0Tz","Enlace oficial":"fldD6w9QcDxrVVz5k",
+ "Estado":"fldP6KfipvSdpEKZA","Acción siguiente":"fldbPm6d8cZOvrQwU",
+ "Prueba o referencia":"fldGagF6zAbJC0hck","Requisitos y alertas":"fldaV1hmUA4UDr2Xy",
+ "Última revisión":"fldSsiRnu1Sm7zBYG","Fecha límite":"fldfkRBJJAL6m9g9r"
+});
 export function mapRadarAirtableRecord(record){
- const f=record?.fields??{};
+ const raw=record?.cellValuesByFieldId??record?.fields??{};
+ const f=Object.fromEntries(Object.entries(FIELD_IDS).map(([name,id])=>{
+  const value=raw[name]??raw[id]??null;
+  return [name,value&&typeof value==="object"&&!Array.isArray(value)&&"name" in value?value.name:value];
+ }));
  return {
   id:String(record?.id??f["Clave"]??""),
   key:f["Clave"]??null,
