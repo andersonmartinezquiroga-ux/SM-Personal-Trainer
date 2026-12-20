@@ -5,10 +5,11 @@ test("requires authorized database client",()=>assert.throws(()=>createLeaseHear
 test("renews only an owned active lease",async()=>{
  let query;
  const heartbeat=createLeaseHeartbeat({query:async(sql,params)=>{query={sql,params};return {rowCount:1};}});
- assert.equal(await heartbeat({workerId:"lab-worker",taskId:"synthetic-id"}),true);
+ assert.equal(await heartbeat({workerId:"lab-worker",taskId:"synthetic-id",attemptCount:1}),true);
  assert.match(query.sql,/lease_owner=\$2/);
  assert.match(query.sql,/lease_until>now\(\)/);
- assert.deepEqual(query.params,["synthetic-id","lab-worker"]);
+ assert.match(query.sql,/attempt_count=\$3/);
+ assert.deepEqual(query.params,["synthetic-id","lab-worker",1]);
 });
 test("expired or reassigned lease cannot be renewed",async()=>{
  const heartbeat=createLeaseHeartbeat({query:async()=>({rowCount:0})});
