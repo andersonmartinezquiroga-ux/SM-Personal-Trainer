@@ -1,0 +1,25 @@
+name: IA360 isolated lab Node tests
+on:
+  push:
+    branches:
+      - lab/ia360-fencing-fix-20261219
+    paths:
+      - 'ia360-work-lab/**'
+      - '.github/workflows/ia360-lab-node-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check module syntax
+        run: |
+          for file in ia360-work-lab/*.mjs; do node --check "$file"; done
+      - name: Run isolated lab unit and HTTP tests
+        run: node --test ia360-work-lab/*.test.mjs
