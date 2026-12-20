@@ -8,7 +8,7 @@ test("handler can renew its own lease with exact task and worker fencing identit
   if(sql.includes("SKIP LOCKED")){
    if(claimedWorker)return {rows:[],rowCount:0};
    claimedWorker=params[0];
-   return {rows:[{id:"synthetic-heartbeat",ownerId:"synthetic",intent:"test",specialist:"kairos"}],rowCount:1};
+   return {rows:[{id:"synthetic-heartbeat",ownerId:"synthetic",intent:"test",specialist:"kairos",attemptCount:1}],rowCount:1};
   }
   if(sql.includes("lease_until=now()+interval '5 minutes'")&&sql.includes("lease_owner=$2")){
    renewed=params;return {rows:[{id:params[0]}],rowCount:1};
@@ -21,7 +21,7 @@ test("handler can renew its own lease with exact task and worker fencing identit
   return {resultRef:"synthetic-receipt"};
  }},workerId:"worker",maxTasks:1});
  assert.equal(result.processed,1);
- assert.deepEqual(renewed,["synthetic-heartbeat",claimedWorker]);
+ assert.deepEqual(renewed,["synthetic-heartbeat",claimedWorker,1]);
  assert.equal(finished[1],claimedWorker);
  assert.equal(result.outcomes[0].status,"succeeded");
 });
