@@ -17,3 +17,26 @@ test('signed identities: panel and current Radar only; panel never receipt; deny
   assert.equal(calls,2);
  }finally{await app.close();}
 });
+
+test('latest exact viewer is aggregate-only and analysis only, previous pins preserved',async()=>{
+ const latest='dpl_latest_test';
+ const cfg=neonReadConfig({...env,NEON_RADAR_LATEST_DEPLOYMENT_ID:latest});
+ assert.equal(neonReadConfig({...env,NEON_RADAR_LATEST_DEPLOYMENT_ID:panel}).latestRadarAuthEnv.VERCEL_DEPLOYMENT_ID,panel);
+ for(const x of ['*',current,legacy])assert.throws(()=>neonReadConfig({...env,NEON_RADAR_LATEST_DEPLOYMENT_ID:x}),/configuration invalid/);
+ let calls=0;
+ const pool={connect:async()=>{calls++;return{query:async sql=>{if(sql==='BEGIN READ ONLY'||sql==='ROLLBACK')return{rows:[]};assert.match(sql,/^SELECT snapshot_sha256,captured_at,payload FROM public\.radar_aggregate_snapshot_lab/);return{rows:[{payload,snapshot_sha256:createHash('sha256').update(payload).digest('hex'),captured_at:'2026-01-01T00:00:00Z'}]}},release:()=>{}}}};
+ const app=await startNeonReadOnly({pool,config:cfg});
+ const req=(path,d,method='GET')=>fetch(app.url+path,{method,headers:{authorization:'Bearer '+token(d)}});
+ try{
+  const route='/api/radar-aggregate',analysis='/api/radar-analysis',receipt='/api/kairos-diagnostic';
+  for(const d of [legacy,current,panel,'dpl_foreign'])assert.equal((await req(analysis,d)).status,403);
+  assert.equal((await req(receipt,latest)).status,403);
+  assert.equal((await req(analysis,latest,'POST')).status,405);
+  assert.equal(calls,0);
+  for(const d of [current,panel,latest])assert.equal((await req(route,d)).status,200);
+  const r=await req(analysis,latest);assert.equal(r.status,200);
+  const result=await r.json();assert.equal(result.receipt.opportunities_total,summary.opportunities_total);
+  assert.equal(result.receipt.externalSubmission,false);
+  assert.equal(calls,4);
+ }finally{await app.close();}
+});

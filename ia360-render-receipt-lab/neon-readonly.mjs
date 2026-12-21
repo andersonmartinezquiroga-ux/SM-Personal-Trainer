@@ -37,13 +37,16 @@ export function neonReadConfig(env){
  // Optional exact Radar-summary deployment, distinct from both prior receipt pins.
  const radarPanelId=env.NEON_RADAR_PANEL_DEPLOYMENT_ID;
  if(radarPanelId!==undefined&&(!/^dpl_[A-Za-z0-9_]{1,120}$/.test(radarPanelId)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID].includes(radarPanelId)||env.NEON_RADAR_AGGREGATE!=='1'))deny();
+ // A separate exact, aggregate-only preview pin; never replaces the historical pin.
+ const latestId=env.NEON_RADAR_LATEST_DEPLOYMENT_ID;
+ if(latestId!==undefined&&(!/^dpl_[A-Za-z0-9_]{1,120}$/.test(latestId)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID].includes(latestId)||env.NEON_RADAR_AGGREGATE!=='1'))deny();
  // Pass discrete fields rather than the URL, so URL SSL parameters cannot
  // override certificate/hostname checking. Pool is intentionally bounded.
  return {poolOptions:{host:url.hostname,port:5432,database:'ia360_render_pilot',user,password,
   ssl:{rejectUnauthorized:true,servername:url.hostname},enableChannelBinding:true,max:1,connectionTimeoutMillis:10000,
   idleTimeoutMillis:10000,statement_timeout:5000,query_timeout:6000},
   scope,radarEnabled:env.NEON_RADAR_AGGREGATE==='1',expectedReceipt:env.NEON_RECEIPT_SHA256,expectedArchiveSha256:env.NEON_ARCHIVE_SHA256,
-  authEnv:{...env,VERCEL_DEPLOYMENT_ID:env.KAIROS_VERCEL_DEPLOYMENT_ID},legacyReceiptAuthEnv:legacyId?{...env,VERCEL_DEPLOYMENT_ID:legacyId}:null,radarPanelAuthEnv:radarPanelId?{...env,VERCEL_DEPLOYMENT_ID:radarPanelId}:null};
+  authEnv:{...env,VERCEL_DEPLOYMENT_ID:env.KAIROS_VERCEL_DEPLOYMENT_ID},legacyReceiptAuthEnv:legacyId?{...env,VERCEL_DEPLOYMENT_ID:legacyId}:null,radarPanelAuthEnv:radarPanelId?{...env,VERCEL_DEPLOYMENT_ID:radarPanelId}:null,latestRadarAuthEnv:latestId?{...env,VERCEL_DEPLOYMENT_ID:latestId}:null};
 }
 export async function readNeonReceipt(pool,config){
  let client;
@@ -65,16 +68,29 @@ export async function startNeonReadOnly({pool,config,verify=authenticatedPreview
  // Only fixed categories and one log per category per process; no private values.
  const seen=new Set();
  const report=category=>{if(!seen.has(category)){seen.add(category);try{diagnostic(category);}catch{}}};
+ let analysisBusy=false;
  const server=createServer(async(req,res)=>{
    try {
      if(req.url==='/healthz'&&req.method==='GET')return reply(res,200,{status:'process_ready',storage:'unverified',mode:'read_only'});
-     const radar=req.url==='/api/radar-aggregate';
-     if(req.url!=='/api/kairos-diagnostic'&&!(radar&&config.radarEnabled))return reply(res,404,{state:'not_found'});
+     const analysis=req.url==='/api/radar-analysis';
+     const radar=req.url==='/api/radar-aggregate'||analysis;
+     if(req.url!=='/api/kairos-diagnostic'&&!(radar&&config.radarEnabled&&(!analysis||config.latestRadarAuthEnv)))return reply(res,404,{state:'not_found'});
      if(req.method!=='GET')return reply(res,405,{state:'read_only',dispatchAuthorized:false});
      const authRequest={headers:{get:k=>req.headers[k]}};
-     const authorized=await verify(authRequest,config.authEnv)||(radar?config.radarPanelAuthEnv&&await verify(authRequest,config.radarPanelAuthEnv):config.legacyReceiptAuthEnv&&await verify(authRequest,config.legacyReceiptAuthEnv));
+     const latest=radar&&config.latestRadarAuthEnv&&await verify(authRequest,config.latestRadarAuthEnv);
+     const authorized=analysis?latest:latest||await verify(authRequest,config.authEnv)||(radar?config.radarPanelAuthEnv&&await verify(authRequest,config.radarPanelAuthEnv):config.legacyReceiptAuthEnv&&await verify(authRequest,config.legacyReceiptAuthEnv));
      if(!authorized){if(radar)report('radar_preview_denied');return reply(res,403,{state:'denied'});}
      if(radar)report('radar_preview_authorized');
+     if(analysis){
+       if(analysisBusy)return reply(res,429,{state:'busy'});
+       analysisBusy=true;
+       try{
+         const snapshot=await readRadarSnapshot(pool,category=>report('radar_read_'+category));
+         if(!snapshot)return reply(res,503,{state:'unconfirmed'});
+         const {analyzeRadarSnapshot}=await import('./radar-engine-analysis.mjs');
+         return reply(res,200,await analyzeRadarSnapshot(snapshot));
+       }finally{analysisBusy=false;}
+     }
      const receipt=radar ? await readRadarSnapshot(pool,category=>report('radar_read_'+category)) : await readNeonReceipt(pool,config);
      if(!receipt)return reply(res,503,{state:'unconfirmed'});
      return reply(res,200,receipt);
