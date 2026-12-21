@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateSnapshot,toCard,filterCards,classify} from './radar-dossiers.mjs';
+import {validateSnapshot,toCard,filterCards,classify,amountText} from './radar-dossiers.mjs';
 const F=['Clave','Frente','Proyecto','Entidad','Convocatoria o trabajo','Enlace oficial','Estado','Acción siguiente','Prueba o referencia','Requisitos y alertas','Última revisión','Fecha límite'];
 const H=['ID histórico','Proyecto','Entidad o programa','País y alcance','Apoyo o monto','Estado documentado','Novedad verificada','Prueba o gestión','Siguiente acción','Responsable','Fecha límite','Fuente URL','Historial anterior','Tipo'];
 function record(id,state,kind='opportunity',key='radar1:example:'+id){
@@ -16,3 +16,12 @@ test('modified contents and mismatched counts denied',async()=>{const s=await sn
 test('green only recorded acknowledgement, historical not promoted',()=>{assert.equal(classify(r1),'green');assert.equal(classify(r2),'yellow');assert.equal(classify(r3),'yellow');assert.equal(classify(record('rec42345678901234','Bloqueada')),'red');});
 test('explicit geographical labels only; no fictitious region',()=>{assert.equal(toCard(r1).region,'LAT');assert.equal(toCard(r3).region,'unknown');assert.equal(toCard(record('rec42345678901234','Identificada','opportunity','radar18:key')).region,'unknown');assert.equal(toCard(record('rec42345678901234','Identificada','opportunity','radar5:key')).region,'APAC');});
 test('separate source, search, region and front filters',()=>{const cards=[r1,r2,r3].map(toCard);assert.equal(filterCards(cards,{source:'historical'}).length,1);assert.equal(filterCards(cards,{source:'opportunity',region:'LAT',query:'consulta enviada',front:'Ingresos'}).length,1);assert.equal(filterCards(cards,{source:'opportunity',region:'EUR'}).length,0);});
+
+test('amount fields report only recorded amounts, never infer approval',()=>{
+ const blank=record('rec12345678901234','Identificada');
+ assert.equal(amountText(blank),'No consta monto');
+ const cited={...blank,fields:{...blank.fields,'Requisitos y alertas':'Tarifa publicada USD 500; confirmar modalidad.'}};
+ assert.equal(amountText(cited),'USD 500 · valor citado; ver condiciones');
+ const historic={...r3,fields:{...r3.fields,'Apoyo o monto':'Apoyo no monetario'}};
+ assert.equal(amountText(historic),'Apoyo no monetario');
+});
