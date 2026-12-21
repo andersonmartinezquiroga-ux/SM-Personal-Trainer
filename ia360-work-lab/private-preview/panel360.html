@@ -54,6 +54,25 @@ dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:co
 }
 @media(max-width:365px){.brand-text{display:none}.top{gap:5px;padding-inline:6px}.radar-top{font-size:13px}.mark{width:31px;height:31px}.icon-button{min-width:41px;padding:0 7px}}
 
+/* Unified Radar and live accessibility */
+[hidden]{display:none!important}
+.nav-group{display:flex;flex-direction:column;gap:5px;min-height:100%}
+#radar-nav{display:none}html[data-module=radar] #global-nav{display:none}html[data-module=radar] #radar-nav{display:flex}
+.nav button{font-size:var(--size);white-space:normal;overflow-wrap:anywhere}
+.nav h2{font-size:max(12px,calc(var(--size)*.68));letter-spacing:.04em}
+.radar-top{font-size:16px}
+#preferences{font-size:18px}#font-live{font-size:var(--size);overflow-wrap:anywhere;line-height:1.35;max-height:150px;overflow:auto}
+.font-adjust{display:grid;gap:10px;margin:12px 0}.font-stepper{display:flex;gap:10px;align-items:center}.font-stepper button{min-width:44px;font-size:22px}.font-stepper input{min-width:0;width:90px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}.font-adjust input[type=range]{width:100%;accent-color:var(--accent)}
+.radar-workspace{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;font-size:var(--size);color:var(--fg);scrollbar-width:thin;padding:clamp(12px,3vw,34px);padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.radar-shell{max-width:1150px;margin:auto;min-width:0}.radar-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.radar-heading h1{font-size:calc(var(--size)*1.6);letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}.radar-heading p{margin:5px 0;color:var(--muted)}
+.radar-workspace button,#radar-report-dialog button{padding:9px 13px;white-space:normal;overflow-wrap:anywhere;max-width:100%}.radar-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px;margin:18px 0}.radar-quick button{text-align:left;background:linear-gradient(135deg,var(--panel),var(--bg));border-color:var(--line);min-height:54px}.radar-quick button[aria-current=true],#radar-nav button[aria-current=true]{background:var(--surface);border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.radar-context{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 5px}.radar-context h2{font-size:calc(var(--size)*1.3);line-height:1.25;margin:0;overflow-wrap:anywhere}.radar-context a{font-size:max(14px,calc(var(--size)*.76));overflow-wrap:anywhere}
+.radar-pane{min-width:0}.radar-pane p{line-height:1.5;overflow-wrap:anywhere}.radar-card,.radar-record-card,.radar-empty-card{background:linear-gradient(150deg,var(--panel),var(--bg));border:1px solid var(--line);border-radius:15px;padding:clamp(12px,2.5vw,21px);margin:12px 0;overflow-wrap:anywhere}.radar-card h3,.radar-record-card h3{margin-top:0;font-size:1.12em}.radar-meta,.radar-empty,.radar-date{font-size:max(14px,calc(var(--size)*.8));color:var(--muted);line-height:1.45;overflow-wrap:anywhere}.radar-actions{display:flex;align-items:stretch;flex-wrap:wrap;gap:10px;margin:13px 0}.radar-primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.radar-workspace label,#radar-report-dialog label{font-weight:640;display:block;margin:13px 0 6px;overflow-wrap:anywhere}.radar-workspace input:not([type=checkbox]),.radar-workspace select,.radar-workspace textarea,#radar-report-dialog input,#radar-report-dialog select,#radar-report-dialog textarea,#radar-history-search{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px;min-width:0;max-width:100%;resize:vertical;line-height:1.4}.radar-workspace textarea,#radar-report-dialog textarea{white-space:pre-wrap;overflow-wrap:anywhere}.radar-select-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:360px;overflow:auto;gap:5px;padding:7px;border:1px solid var(--line);border-radius:10px}.radar-select-list .radar-scope-option{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px;line-height:1.3;font-weight:450}.radar-scope-option input{accent-color:var(--accent);width:22px;height:22px;flex:none}
+.radar-report-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.radar-history-item{width:100%;overflow-wrap:anywhere}.radar-date{margin:10px 3px 2px}.radar-record-list{margin-top:10px}.radar-summary-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.radar-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.radar-metric{padding:15px;background:var(--surface);border-radius:12px;overflow-wrap:anywhere}.radar-metric strong{display:block;font-size:1.5em}.radar-metric span{display:block;font-size:.9em}#radar-notice:empty{display:none}#radar-notice{padding:12px;border-radius:10px;border:1px solid var(--line);line-height:1.45;overflow-wrap:anywhere}#radar-notice[data-kind=error],#radar-report-error:not(:empty){color:#ff917e}#radar-report-dialog{font-size:var(--size)}#radar-report-dialog .dialog-head{align-items:flex-start}
+#radar-catalog-list section{border:1px solid var(--line);padding:14px;border-radius:14px;margin:12px 0}#radar-catalog-list article{margin:8px 0;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}#radar-catalog-list h3,#radar-catalog-list h4{margin:6px 0}
+@media(max-width:760px){.radar-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}.radar-heading h1{font-size:calc(var(--size)*1.35)}.radar-top{font-size:14px}.radar-workspace{padding:12px}.radar-context{margin-top:18px}.radar-actions>*{flex:1 1 auto}}
+@media(max-width:365px){.radar-top{font-size:13px}}
 </style>
 </head>
 <body>
@@ -62,11 +81,11 @@ dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:co
 <div class="brand"><span class="mark" aria-hidden="true">SJ</span><div class="brand-text"><strong>IA 360</strong><span id="module-title" aria-live="polite">Chat IA</span></div></div>
 <button id="radar-top" class="radar-top" type="button"><span class="globe" aria-hidden="true">◎</span><span class="radar-word">Radar Mundial<small>Acceso prioritario</small></span></button>
 <button id="history" class="icon-button history-button" type="button" aria-label="Conversaciones y proyectos" title="Conversaciones y proyectos" aria-pressed="false"><span aria-hidden="true">◷</span><span class="wide-label">Historial</span></button>
-<button id="settings" class="icon-button" type="button" aria-label="Temas y configuración" title="Temas y configuración">⚙</button>
+<button id="settings" class="icon-button" type="button" aria-label="Tamaño de letra y configuración" title="Tamaño de letra y configuración">Aa</button>
 </header>
 <div class="workspace">
 <button class="shade" id="shade" aria-label="Cerrar módulos" hidden></button>
-<nav class="nav" id="nav" aria-label="Módulos de IA 360">
+<nav class="nav" id="nav" aria-label="Módulos de IA 360"><div id="global-nav" class="nav-group">
 <button class="primary new-chat" id="new-chat" type="button"><span class="nav-icon" aria-hidden="true">＋</span>Nuevo chat</button>
 <button data-module="chat"><span class="nav-icon" aria-hidden="true">✦</span>Chat IA</button>
 <button id="nav-history" type="button"><span class="nav-icon" aria-hidden="true">◷</span>Conversaciones y proyectos</button>
@@ -83,9 +102,50 @@ dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:co
 <button data-module="connections"><span class="nav-icon" aria-hidden="true">↔</span>Conexiones</button>
 <button data-module="health"><span class="nav-icon" aria-hidden="true">◉</span>Estado y diagnóstico</button>
 <button id="nav-settings" class="bottom"><span class="nav-icon" aria-hidden="true">⚙</span>Personalización</button>
+</div>
+<div id="radar-nav" class="nav-group">
+ <button class="primary" data-module="chat" type="button">← Volver a IA 360</button>
+ <button class="new-chat" id="radar-register-side" type="button">＋ Registrar informe</button>
+ <button data-radar-view="commands" type="button">⌘ Comandos</button>
+ <button data-radar-view="news" type="button">✦ Buenas noticias</button>
+ <button data-radar-view="important" type="button">◆ Gestiones importantes</button>
+ <button data-radar-view="urgent" type="button">! Urgentes</button>
+ <button data-radar-view="summary" type="button">◎ Consultar informe</button>
+ <button data-radar-view="catalog" type="button">◉ 42 radares</button>
+ <button data-radar-view="applications" type="button">▤ Candidaturas y respuestas</button>
+ <button data-radar-view="activity" type="button">◷ Actividad y comandos</button>
+ <button data-radar-view="reports" type="button">▤ Todos los informes</button>
+ <h2>Historial de informes</h2><p id="radar-record-count" class="radar-meta"></p>
+ <input id="radar-history-search" type="search" aria-label="Buscar en historial de Radar" placeholder="Buscar informe">
+ <div id="radar-history-list"></div>
+</div>
 </nav>
 <main class="main" id="main">
 
+<section id="radar-workspace" class="radar-workspace" hidden aria-label="Radar Mundial">
+ <div class="radar-shell">
+  <header class="radar-heading"><div><h1>Radar Mundial</h1><p>Centro de trabajo · SJM</p></div><button id="radar-font" type="button">Aa · Letra</button></header>
+  <div class="radar-quick" aria-label="Accesos de Radar Mundial">
+   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Consultar informe</button>
+  </div>
+  <div class="radar-context"><h2 id="radar-active-title">Comandos</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
+  <p id="radar-notice" role="status" aria-live="polite"></p>
+  <section class="radar-pane" data-radar-pane="commands">
+   <form id="radar-command-form">
+    <label for="radar-scope">¿A quién va dirigida la instrucción?</label>
+    <select id="radar-scope"><option value="all">Todo el catálogo · 42 radares</option><option value="existing">18 vinculaciones anteriores</option><option value="selected">Elegir radares específicos</option></select>
+    <p id="radar-scope-count" class="radar-meta"></p><p id="radar-scope-help" class="radar-meta"></p>
+    <div id="radar-select-list" class="radar-select-list" hidden></div>
+    <label for="radar-instruction">Instrucción</label><textarea id="radar-instruction" rows="5" maxlength="12000" required placeholder="Escribe qué necesitas que hagan los radares seleccionados…"></textarea>
+    <div class="radar-actions"><button type="submit" class="radar-primary">Preparar comando</button><button type="button" id="radar-consult-command">Consultar informe</button></div>
+   </form>
+   <section id="radar-command-preview" class="radar-card" hidden><h3>Revisión de la instrucción</h3><p class="radar-meta" id="radar-draft-scope"></p><div class="radar-report-body" id="radar-draft-text"></div><p class="radar-meta">Borrador: todavía no se ha enviado a ningún radar ni chat.</p><div class="radar-actions"><button id="radar-save-command" type="button" class="radar-primary">Guardar borrador</button><button id="radar-copy-command" type="button">Copiar instrucción</button></div></section>
+  </section>
+  <section class="radar-pane" data-radar-pane="catalog" hidden><p class="radar-meta">Catálogo recuperado de seis regiones y siete líneas por región. Las 18 vinculaciones anteriores no acreditan disponibilidad en tiempo real.</p><div id="radar-catalog-list"></div></section>
+  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Consultar informe ahora</button><div id="radar-summary-result" class="radar-card"></div></section>
+  <section class="radar-pane" data-radar-pane="records" hidden><p id="radar-record-description"></p><div id="radar-report-tools" class="radar-actions"><button id="radar-register-report" type="button" class="radar-primary">＋ Registrar informe</button><button id="radar-import-open" type="button">Importar informe</button><button id="radar-export" type="button">Exportar respaldo</button><input type="file" id="radar-import" accept=".json,.txt,.md" hidden></div><label for="radar-record-search">Buscar informe</label><input id="radar-record-search" type="search" placeholder="Título, texto o fuente"><div id="radar-record-list" class="radar-record-list"></div><article id="radar-record-detail" class="radar-card" hidden></article></section>
+ </div>
+</section>
 <div class="frames" id="frames">
 <div class="status" id="loading" aria-live="polite" hidden><div><span class="spinner" aria-hidden="true"></span><p id="loading-text">Abriendo módulo…</p></div></div>
 </div>
@@ -95,13 +155,21 @@ dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:co
 <div class="dialog-head"><h2 id="settings-title">Personaliza tu IA 360</h2><button class="icon-button" id="close" type="button" aria-label="Cerrar configuración">×</button></div>
 <div class="settings-section"><h3>Temas</h3><div class="themes" id="theme-list"></div></div>
 <div class="settings-section">
-<div class="settings-row"><label for="font">Tamaño de letra</label><select id="font"><option value="16">Normal</option><option value="18">Grande</option><option value="20">Muy grande</option><option value="24">Máxima</option></select></div>
+<div class="font-adjust"><label for="font">Tamaño de letra (12–64 px)</label><div class="font-stepper"><button id="font-minus" type="button" aria-label="Disminuir letra">−</button><input id="font" type="number" min="12" max="64" step="1" inputmode="numeric" aria-label="Tamaño en píxeles"><button id="font-plus" type="button" aria-label="Aumentar letra">＋</button><output id="font-size-value" for="font">22 px</output></div><input id="font-range" type="range" min="12" max="64" step="1" aria-label="Deslizador de letra"><p id="font-live">Así se verá el texto de tu IA 360.</p></div>
 <div class="settings-row"><label for="motion">Efectos de navegación</label><input id="motion" type="checkbox"></div>
 <p class="hint">Se guardan las preferencias en este navegador. Se reutiliza la paleta del chat existente; los módulos con configuración propia pueden conservar sus ajustes. No se modifican datos ni cuentas.</p>
 </div>
 <button id="reset" class="reset" type="button">Restablecer tema SJM</button>
 <div class="module-actions"><button id="refresh" type="button" aria-label="Recargar módulo">↻ Recargar módulo</button><a id="direct" href="/chat-original.html" target="_blank" rel="noopener">Abrir módulo original</a></div>
 </dialog>
+<dialog id="radar-report-dialog" aria-labelledby="radar-report-heading"><div class="dialog-head"><h2 id="radar-report-heading">Registrar informe</h2><button id="radar-close-report" type="button" aria-label="Cerrar">×</button></div><form id="radar-report-form">
+<label for="radar-report-title">Título</label><input id="radar-report-title" required maxlength="160">
+<label for="radar-report-date">Fecha</label><input type="date" id="radar-report-date" required>
+<label for="radar-report-category">Categoría</label><select id="radar-report-category"><option value="general">Informe general</option><option value="news">Buenas noticias</option><option value="urgent">Urgentes</option><option value="important">Gestiones importantes</option><option value="applications">Candidaturas y respuestas</option><option value="activity">Actividad</option></select>
+<label for="radar-report-body">Contenido</label><textarea id="radar-report-body" rows="6" required maxlength="100000"></textarea>
+<label for="radar-report-source">Fuente o comprobante (opcional)</label><input id="radar-report-source" maxlength="500">
+<p class="radar-meta">Guardado en este navegador; importar o exportar respaldo no lo sincroniza a la nube.</p><p id="radar-report-error" role="alert"></p><button class="radar-primary" type="submit">Guardar informe</button>
+</form></dialog>
 <script>
 (() => {
 'use strict';
@@ -131,10 +199,10 @@ const themes=[
 ];
 const $=id=>document.getElementById(id), root=document.documentElement;
 const prefKey='sjm.ia360.unified-ui.v1', paletteKey='sjm.ia360.palette.v5', chatPrefKey='sjm.ia360.preferences.v1';
-const defaults={theme:'medianoche',font:18,motion:true};let prefs={...defaults};
+const defaults={theme:'medianoche',font:22,motion:true};const clampFont=v=>Number.isFinite(Number(v))&&String(v).trim()!==''?Math.max(12,Math.min(64,Math.round(Number(v)))):defaults.font;let prefs={...defaults};
 try{const saved=JSON.parse(localStorage.getItem(prefKey)||'null');if(saved&&typeof saved==='object')prefs={...defaults,...saved};}catch{}
 if(!themes.some(t=>t[0]===prefs.theme))prefs.theme=defaults.theme;
-if(![16,18,20,24].includes(prefs.font))prefs.font=defaults.font;
+prefs.font=clampFont(prefs.font);
 if(typeof prefs.motion!=='boolean')prefs.motion=true;
 let current='',chatFrame=null,otherFrame=null,serial=0,loadingTimeout=0,historyMode=false,pendingNewChat=false;
 function storePreferences(){
@@ -142,7 +210,7 @@ function storePreferences(){
   localStorage.setItem(prefKey,JSON.stringify(prefs));
   localStorage.setItem(paletteKey,prefs.theme);
   const prev=JSON.parse(localStorage.getItem(chatPrefKey)||'{}');
-  localStorage.setItem(chatPrefKey,JSON.stringify({...prev,font:prefs.font}));
+  localStorage.setItem(chatPrefKey,JSON.stringify({...prev,font:Math.min(24,Math.max(16,prefs.font))}));
  }catch{}
 }
 function applyFrame(frame){
@@ -200,7 +268,10 @@ function applyFrame(frame){
      body .shell>main>header.top .top-brand{font-size:.9rem!important;color:var(--fusion-fg)!important}
      body .shell>main>header.top .top-right{background:color-mix(in srgb,var(--fusion-panel) 80%,transparent)!important;border:1px solid color-mix(in srgb,var(--fusion-line) 50%,transparent)!important;box-shadow:none!important}
      #scrollContent,.thread{background:transparent!important}
-     #thread h1{font-size:clamp(25px,4vw,42px)!important;letter-spacing:-.045em!important;color:var(--fusion-fg)!important;line-height:1.12!important}
+     #thread h1{font-size:${Math.round(prefs.font*1.35)}px!important;letter-spacing:-.045em!important;color:var(--fusion-fg)!important;line-height:1.12!important}
+     #thread,.thread,#thread :is(p,li,blockquote,pre,code,.bubble,.message,.message-content,.markdown,span,button),#sidebar :is(button,a,input,p,li){font-size:${prefs.font}px!important;line-height:1.45!important;overflow-wrap:anywhere!important}
+     #thread :is(h2,h3){font-size:${Math.round(prefs.font*1.2)}px!important;overflow-wrap:anywhere!important}
+     #scrollContent{overflow:auto!important;min-width:0!important}
      #thread .welcome-icon,#thread .welcome-symbol{color:var(--fusion-accent)!important}
      #thread button{border-color:color-mix(in srgb,var(--fusion-line) 62%,transparent)!important}
      .composer-area{background:transparent!important;border-top:0!important;padding-top:5px!important}
@@ -234,14 +305,14 @@ function applyFrame(frame){
   if(doc.location.pathname==='/radar-mundial.html'){
    scoped='body,.layout,.main{background:'+t[2]+'!important;color:'+t[5]+'!important} .layout{display:block!important;grid-template-columns:1fr!important}.layout>#side,.main>.top>#menu{display:none!important}.main{width:100%!important;margin:0!important;min-width:0!important;color:'+t[5]+'!important;font-size:'+prefs.font+'px!important}.main .hero,.main .panel,.main .status,.main .region,.main .slot{background:'+t[3]+'!important;color:'+t[5]+'!important;border-color:'+t[7]+'!important}.main .btn,.main .slot[aria-pressed=true],.main .region[aria-expanded=true]{background:'+t[4]+'!important;color:'+t[5]+'!important;border-color:'+t[6]+'!important}.main h1,.main h2,.main .eyebrow{color:'+t[5]+'!important}.main p,.main .hint,.main .status-line{color:'+t[5]+'!important}';
   }
-  style.textContent='html{font-size:'+prefs.font+'px!important}'+scoped+(!prefs.motion?'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}':'');
+  style.textContent='html,body{font-size:'+prefs.font+'px!important}'+scoped+(!prefs.motion?'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}':'');
  }catch{/* Authentication and cross-origin redirects remain controlled by original module. */}
 }
 function applyAppearance(){
  const t=themes.find(x=>x[0]===prefs.theme)||themes[0];
  ['--bg','--panel','--surface','--fg','--accent','--line'].forEach((key,i)=>root.style.setProperty(key,t[i+2]));
  root.style.setProperty('--size',prefs.font+'px');root.dataset.theme=prefs.theme;root.dataset.motion=prefs.motion?'on':'off';
- $('font').value=String(prefs.font);$('motion').checked=prefs.motion;
+ $('font').value=String(prefs.font);$('font-range').value=String(prefs.font);$('font-size-value').textContent=prefs.font+' px';$('motion').checked=prefs.motion;
  $('theme-list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===prefs.theme)));
  storePreferences();applyFrame(chatFrame);applyFrame(otherFrame);
 }
@@ -250,7 +321,8 @@ for(const t of themes){
  const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background='linear-gradient(135deg,'+t[6]+' 0 40%,'+t[3]+' 40% 100%)';swatch.setAttribute('aria-hidden','true');
  b.append(swatch,document.createTextNode(t[1]));b.addEventListener('click',()=>{prefs.theme=t[0];applyAppearance()});$('theme-list').append(b);
 }
-$('font').addEventListener('change',()=>{prefs.font=Number($('font').value);applyAppearance()});
+function setFont(v){prefs.font=clampFont(v);applyAppearance();}
+$('font').addEventListener('change',()=>setFont($('font').value));$('font-range').addEventListener('input',()=>setFont($('font-range').value));$('font-minus').addEventListener('click',()=>setFont(prefs.font-1));$('font-plus').addEventListener('click',()=>setFont(prefs.font+1));
 $('motion').addEventListener('change',()=>{prefs.motion=$('motion').checked;applyAppearance()});
 $('reset').addEventListener('click',()=>{prefs={...defaults};applyAppearance()});
 function syncHistory(){
@@ -258,7 +330,7 @@ function syncHistory(){
  $('history').setAttribute('aria-pressed',String(historyMode&&current==='chat'));
  $('history').setAttribute('aria-label',historyMode?'Volver a módulos':'Conversaciones y proyectos');
  $('history').title=historyMode?'Volver a módulos':'Conversaciones y proyectos';
- $('history').querySelector('.wide-label').textContent=historyMode?'Módulos':'Historial';
+ $('history').querySelector('.wide-label').textContent=current==='radar'?'Informes':historyMode?'Módulos':'Historial';if(current==='radar'){$('history').title='Historial de informes';$('history').setAttribute('aria-label','Historial de informes');}
  if(chatFrame){try{const d=chatFrame.contentDocument;if(d?.location.pathname==='/chat-original.html')d.documentElement.dataset.sjmHistory=historyMode?'on':'off';}catch{}}
 }
 function setHistory(open){
@@ -271,11 +343,11 @@ function newChat(){
  try{const doc=chatFrame?.contentDocument;const b=doc?.getElementById('newTop')||doc?.getElementById('newChat');if(b){b.click();pendingNewChat=false;return;}}catch{}
  pendingNewChat=true;
 }
-$('history').addEventListener('click',()=>setHistory(!(historyMode&&current==='chat')));
+$('history').addEventListener('click',()=>{if(current==='radar'){document.dispatchEvent(new CustomEvent('sjm-radar-view',{detail:'reports'}));if(matchMedia('(max-width:760px)').matches)openMenu();return;}setHistory(!(historyMode&&current==='chat'));});
 $('nav-history').addEventListener('click',()=>setHistory(true));
 $('new-chat').addEventListener('click',newChat);
 function openSettings(){closeMenu();$('preferences').showModal();}
-$('settings').addEventListener('click',openSettings);$('nav-settings').addEventListener('click',openSettings);$('close').addEventListener('click',()=>$('preferences').close());
+$('settings').addEventListener('click',openSettings);$('radar-font').addEventListener('click',openSettings);document.addEventListener('sjm-radar-close-menu',closeMenu);$('nav-settings').addEventListener('click',openSettings);$('close').addEventListener('click',()=>$('preferences').close());
 function closeMenu(){$('nav').classList.remove('open');$('shade').hidden=true;$('menu').setAttribute('aria-expanded','false');}
 function openMenu(){$('nav').classList.add('open');$('shade').hidden=false;$('menu').setAttribute('aria-expanded','true');}
 $('menu').addEventListener('click',()=>{if(historyMode){setHistory(false);if(matchMedia('(max-width:760px)').matches)openMenu();return;}$('nav').classList.contains('open')?closeMenu():openMenu();});$('shade').addEventListener('click',closeMenu);
@@ -286,26 +358,27 @@ function makeFrame(id,ticket){
  f.addEventListener('load',()=>{applyFrame(f);if(current===id&&f.isConnected){clearTimeout(loadingTimeout);$('loading').hidden=true;if(id==='chat'&&pendingNewChat){pendingNewChat=false;newChat();}}});
  $('frames').append(f);showLoading(ticket);return f;
 }
-function navigate(id,historyMode='push'){
+function navigate(id,navMode='push'){
  if(!Object.hasOwn(modules,id))id='chat';
  if(current===id){if(historyMode)setHistory(false);closeMenu();return;}
- historyMode=false;current=id;syncHistory();const ticket=++serial;clearTimeout(loadingTimeout);$('loading').hidden=true;
+ const previous=current;historyMode=false;current=id;root.dataset.module=id;$('radar-workspace').hidden=id!=='radar';$('frames').hidden=id==='radar';if(previous==='radar'&&id!=='radar')document.dispatchEvent(new CustomEvent('sjm-radar-leave'));syncHistory();const ticket=++serial;clearTimeout(loadingTimeout);$('loading').hidden=true;
  if(chatFrame)chatFrame.hidden=id!=='chat';
  if(otherFrame){otherFrame.remove();otherFrame=null;}
  if(id==='chat'){if(!chatFrame)chatFrame=makeFrame(id,ticket);chatFrame.hidden=false;}
- else otherFrame=makeFrame(id,ticket);
+ else if(id!=='radar')otherFrame=makeFrame(id,ticket);
  $('module-title').textContent=modules[id].title;$('direct').href=modules[id].path;document.title=modules[id].title+' · IA 360 SJM';
  document.querySelectorAll('[data-module]').forEach(b=>{if(b.tagName!=='BUTTON')return;if(b.dataset.module===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
  $('radar-top').setAttribute('aria-pressed',String(id==='radar'));
- const hash='#'+id;if(location.hash!==hash){if(historyMode==='replace')history.replaceState(null,'',hash);else if(historyMode==='push')history.pushState(null,'',hash);}
+ const hash='#'+id;if(location.hash!==hash){if(navMode==='replace')history.replaceState(null,'',hash);else if(navMode==='push')history.pushState(null,'',hash);}
  closeMenu();
 }
 document.querySelectorAll('button[data-module]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.module)));
 $('radar-top').addEventListener('click',()=>navigate('radar'));
-$('refresh').addEventListener('click',()=>{const f=current==='chat'?chatFrame:otherFrame;if(!f)return;if(current==='chat'&&!confirm('¿Recargar el chat? Se conservará solamente lo que ya haya guardado el chat.'))return;showLoading(++serial);f.src=modules[current].path;});
+$('refresh').addEventListener('click',()=>{if(current==='radar'){document.dispatchEvent(new CustomEvent('sjm-radar-view',{detail:'summary'}));$('preferences').close();return;}const f=current==='chat'?chatFrame:otherFrame;if(!f)return;if(current==='chat'&&!confirm('¿Recargar el chat? Se conservará solamente lo que ya haya guardado el chat.'))return;showLoading(++serial);f.src=modules[current].path;});
 function restoreHash(){navigate(location.hash.slice(1),'replace');}
 window.addEventListener('popstate',restoreHash);window.addEventListener('hashchange',restoreHash);
 applyAppearance();restoreHash();
 })();
 </script>
+<script type="module" src="/radar-fusion.mjs"></script>
 </body></html>
