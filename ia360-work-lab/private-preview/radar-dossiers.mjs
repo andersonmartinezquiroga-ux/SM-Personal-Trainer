@@ -69,6 +69,10 @@ export function filterCards(cards,{source='opportunity',region='all',front='all'
  const q=query.trim().toLocaleLowerCase('es');
  return cards.filter(c=>c.source===source&&(region==='all'||c.region===region)&&(front==='all'||c.front===front)&&(!q||[c.entity,c.title,c.key,c.state,c.front,c.country,c.next,c.evidence,c.raw.fields.Proyecto].join(' ').toLocaleLowerCase('es').includes(q)));
 }
+// Archive is deliberately absent from the operational list; explicit Archive remains searchable.
+export function visibleGroupCards(cards,group='all',source='opportunity'){
+ return cards.filter(c=>group==='all'?(source==='historical'||c.group!=='gray'):c.group===group);
+}
 const dbName='sjm.ia360.radar.dossiers.v1';
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(dbName,1);req.onupgradeneeded=()=>req.result.createObjectStore('snapshots');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Almacenamiento bloqueado'));});}
 async function loadSaved(){const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get('current');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}finally{db.close();}}
@@ -103,13 +107,13 @@ export function mountDossiers(doc=document){
  function render(){
   const s=state.snapshot,has=!!s;
   $('dossier-filters').hidden=!has;$('dossier-results').hidden=!has;$('dossier-empty').hidden=has;
-  $('dossier-opportunities').textContent=has?'Oportunidades · '+fmt.format(s.opportunities):'Oportunidades';
+  $('dossier-opportunities').textContent=has?'Sin archivar · '+fmt.format(visibleGroupCards(state.cards.filter(c=>c.source==='opportunity')).length):'Oportunidades';
   $('dossier-historical').textContent=has?'Históricos · '+fmt.format(s.historical):'Históricos';
   $('dossier-opportunities').setAttribute('aria-pressed',String(state.source==='opportunity'));$('dossier-historical').setAttribute('aria-pressed',String(state.source==='historical'));
   if(!has)return;
   $('dossier-capture').textContent='Copia del '+formatDate(s.capturedAt)+' · lectura local';$('dossier-import').textContent='Actualizar copia';
   const regions=$('dossier-regions'),rs=regions.scrollLeft;regions.replaceChildren();
-  const regionItems=filterCards(state.cards,{...state,region:'all'});
+  const regionItems=visibleGroupCards(filterCards(state.cards,{...state,region:'all'}),state.group,state.source);
   const shortNames={all:'Mundo',LAT:'Latinoamérica',NAM:'EE. UU. / Canadá',EUR:'Europa',MENA:'Oriente Medio',APAC:'Asia / Oceanía',AFR:'África',unknown:'Sin región'};
   for(const [r,fullName] of [['all','Todas las regiones'],...REGIONS]){
    const num=r==='all'?regionItems.length:regionItems.filter(x=>x.region===r).length;
@@ -118,11 +122,11 @@ export function mountDossiers(doc=document){
   }
   regions.scrollLeft=rs;
   const items=filterCards(state.cards,state),groups=$('dossier-groups'),gs=groups.scrollLeft;groups.replaceChildren();
-  for(const [g,name] of [['all','Todas'],...GROUPS]){
-   const num=g==='all'?items.length:items.filter(x=>x.group===g).length;groups.append(ball(name,num,state.group===g,()=>{state.group=g;state.page=0;render();},g));
+  for(const [g,name] of [['all',state.source==='historical'?'Todos los históricos':'Sin archivar'],...GROUPS]){
+   const num=visibleGroupCards(items,g,state.source).length;groups.append(ball(name,num,state.group===g,()=>{state.group=g;state.page=0;render();},g));
   }
   groups.scrollLeft=gs;
-  const matched=items.filter(x=>state.group==='all'||x.group===state.group).sort((a,b)=>b.raw.created.localeCompare(a.raw.created));
+  const matched=visibleGroupCards(items,state.group,state.source).sort((a,b)=>b.raw.created.localeCompare(a.raw.created));
   const pageSize=12,pages=Math.max(1,Math.ceil(matched.length/pageSize));state.page=Math.min(state.page,pages-1);
   const rail=$('dossier-rail');rail.dataset.layout=state.list?'list':'swipe';rail.replaceChildren();
   for(const c of matched.slice(state.page*pageSize,(state.page+1)*pageSize))rail.append(card(c));
