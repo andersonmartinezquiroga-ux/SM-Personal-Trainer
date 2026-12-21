@@ -7,7 +7,7 @@ const FIELDS={
 const SOURCES={opportunity:['appICJbEpxE2Cvpbr','tblw3SvLnnGpvsPdy'],historical:['appsulOQQirjOha6e','tblsn4KIMks31nxZr']};
 const REGIONS=[['LAT','América Latina y Caribe'],['NAM','Estados Unidos y Canadá'],['EUR','Europa'],['MENA','Oriente Medio y Norte de África'],['APAC','Asia y Oceanía'],['AFR','África subsahariana'],['unknown','Sin región documentada']];
 export const GROUPS=[
- ['red','Bloqueos y alertas'],['blue','En proceso'],['yellow','Seguimiento y respuestas'],['green','Acuse registrado'],['gray','Archivo y sin revalidar']
+ ['red','Bloqueos'],['blue','En proceso'],['yellow','Seguimiento'],['green','Con acuse'],['gray','Archivo']
 ];
 const groupName=g=>GROUPS.find(x=>x[0]===g)?.[1]||'Sin clasificar';
 const fmt=new Intl.NumberFormat('es-CO');
@@ -49,9 +49,21 @@ export async function validateSnapshot(s){
  if(digest!==s.sha256)throw Error('La huella de la copia no coincide. No se cargaron datos.');
  return s;
 }
+export function amountText(r){
+ const f=r.fields;
+ if(r.source==='historical'&&(f['Apoyo o monto']||'').trim())return f['Apoyo o monto'].trim();
+ // These are citations only, never amounts received, income or approvals.
+ const texts=[f['Convocatoria o trabajo'],f['Requisitos y alertas']].filter(Boolean);
+ const currency=/(?:USD|COP|EUR|GBP|AUD|CAD|MXN|CHF|BRL|SGD|AED|JPY|NZD|US\$|A\$|€|£)\s*\d[\d.,]*(?:\s*(?:mil|millones?|million|k))?|\d[\d.,]*\s*(?:USD|COP|EUR|GBP|AUD|CAD|MXN|CHF|BRL|SGD|AED|JPY|NZD)/gi;
+ const found=[...new Set(texts.flatMap(t=>[...t.matchAll(currency)].map(m=>m[0].trim())))];
+ if(found.length===1)return found[0]+' · valor citado; ver condiciones';
+ if(found.length>1)return found.slice(0,3).join(' / ')+' · valores citados; ver condiciones';
+ return 'No consta monto';
+}
+function concise(v,max){const t=String(v||'').trim().replace(/\s+/g,' ');if(!t)return 'No consta';if(t.length<=max)return t;const clipped=t.slice(0,max),i=clipped.lastIndexOf(' ');return (i>max*.65?clipped.slice(0,i):clipped)+'…';}
 export function toCard(r){
  const f=r.fields,historical=r.source==='historical';
- return {raw:r,id:r.id,source:r.source,entity:f[historical?'Entidad o programa':'Entidad']||'Entidad sin nombre',title:f[historical?'Tipo':'Convocatoria o trabajo']||f.Proyecto||'Expediente',key:f[historical?'ID histórico':'Clave']||r.id,state:f[historical?'Estado documentado':'Estado']||'Sin estado',region:findRegion(r),group:classify(r),front:f[historical?'Proyecto':'Frente']||'Sin frente',review:f[historical?'Novedad verificada':'Última revisión']||'',deadline:f['Fecha límite']||'',next:f[historical?'Siguiente acción':'Acción siguiente']||'',evidence:f[historical?'Prueba o gestión':'Prueba o referencia']||'',country:historical?f['País y alcance']||'No consta':'No hay un campo de país en esta tabla'};
+ return {raw:r,id:r.id,source:r.source,entity:f[historical?'Entidad o programa':'Entidad']||'Entidad sin nombre',title:f[historical?'Tipo':'Convocatoria o trabajo']||f.Proyecto||'Expediente',amount:amountText(r),key:f[historical?'ID histórico':'Clave']||r.id,state:f[historical?'Estado documentado':'Estado']||'Sin estado',region:findRegion(r),group:classify(r),front:f[historical?'Proyecto':'Frente']||'Sin frente',review:f[historical?'Novedad verificada':'Última revisión']||'',deadline:f['Fecha límite']||'',next:f[historical?'Siguiente acción':'Acción siguiente']||'',evidence:f[historical?'Prueba o gestión':'Prueba o referencia']||'',country:historical?f['País y alcance']||'No consta':'No hay un campo de país en esta tabla'};
 }
 export function filterCards(cards,{source='opportunity',region='all',front='all',query=''}={}){
  const q=query.trim().toLocaleLowerCase('es');
@@ -74,12 +86,19 @@ export function mountDossiers(doc=document){
   const content=$('dossier-detail-fields');content.replaceChildren();for(const [name,value] of Object.entries(card.raw.fields)){if(!value)continue;const term=n('dt',name),description=n('dd',value);content.append(term,description);}
   $('dossier-detail-original').href='https://airtable.com/'+SOURCES[card.source].join('/')+'/'+card.id;dialog.showModal();
  }
- function card(c,i){
+ function card(c){
   const a=n('article',undefined,'dossier-card');a.dataset.group=c.group;
-  const status=n('span',c.state,'dossier-state');status.dataset.group=c.group;a.append(status,n('div',c.key,'dossier-small'),n('h3',c.entity),n('p',c.title),n('p',REGIONS.find(x=>x[0]===c.region)?.[1]||'Sin región documentada','dossier-small'));
-  if(c.deadline)a.append(n('p','Vencimiento registrado: '+c.deadline,'dossier-small'));
-  if(c.next)a.append(n('p','Próxima acción: '+c.next.slice(0,190),'dossier-next'));
-  a.append(button('Abrir expediente',()=>showDetail(c),'dossier-open'));return a;
+  const h=n('div',undefined,'dossier-card-head');h.append(n('span',undefined,'dossier-dot'),n('h3',c.entity));a.append(h);
+  const dl=n('dl',undefined,'dossier-brief');
+  const add=(name,value,max,cls='')=>{const row=n('div',undefined,'dossier-brief-row');row.append(n('dt',name),n('dd',concise(value,max),cls));dl.append(row);};
+  add('Qué pide / ofrece',c.title,135);
+  add('Cuánto',c.amount,120);
+  add('En qué estamos',c.state,145,'dossier-state-inline');
+  add('Qué falta',c.next,170);
+  a.append(dl,button('Ver detalle y prueba',()=>showDetail(c),'dossier-open'));return a;
+ }
+ function ball(label,count,selected,fn,group='all',small=''){
+  const b=button('',fn,'dossier-ball');b.dataset.group=group;b.setAttribute('aria-pressed',String(selected));b.setAttribute('aria-label',label+' · '+fmt.format(count));const orb=n('span',undefined,'dossier-orb');if(small)orb.append(n('span',small,'dossier-orb-code'));orb.append(n('strong',fmt.format(count)));b.append(orb,n('span',label,'dossier-ball-label'));return b;
  }
  function render(){
   const s=state.snapshot,has=!!s;
@@ -88,11 +107,21 @@ export function mountDossiers(doc=document){
   $('dossier-historical').textContent=has?'Históricos · '+fmt.format(s.historical):'Históricos';
   $('dossier-opportunities').setAttribute('aria-pressed',String(state.source==='opportunity'));$('dossier-historical').setAttribute('aria-pressed',String(state.source==='historical'));
   if(!has)return;
-  $('dossier-capture').textContent='Copia de Airtable · '+formatDate(s.capturedAt)+' · solo lectura local. Los expedientes históricos se mantienen separados; los conteos no equivalen a candidaturas únicas.';
-  const items=filterCards(state.cards,state),groups=$('dossier-groups');groups.replaceChildren();
-  for(const [g,name] of [['all','Todas'],...GROUPS]){
-   const num=g==='all'?items.length:items.filter(x=>x.group===g).length;const b=button(name+' · '+fmt.format(num),()=>{state.group=g;state.page=0;render();},'dossier-group');b.dataset.group=g;b.setAttribute('aria-pressed',String(state.group===g));groups.append(b);
+  $('dossier-capture').textContent='Copia del '+formatDate(s.capturedAt)+' · lectura local';$('dossier-import').textContent='Actualizar copia';
+  const regions=$('dossier-regions'),rs=regions.scrollLeft;regions.replaceChildren();
+  const regionItems=filterCards(state.cards,{...state,region:'all'});
+  const shortNames={all:'Mundo',LAT:'Latinoamérica',NAM:'EE. UU. / Canadá',EUR:'Europa',MENA:'Oriente Medio',APAC:'Asia / Oceanía',AFR:'África',unknown:'Sin región'};
+  for(const [r,fullName] of [['all','Todas las regiones'],...REGIONS]){
+   const num=r==='all'?regionItems.length:regionItems.filter(x=>x.region===r).length;
+   const b=ball(shortNames[r],num,state.region===r,()=>{state.region=r;state.page=0;$('dossier-region').value=r;render();},'region',r==='all'?'◎':r==='unknown'?'?':r);
+   b.title=fullName;regions.append(b);
   }
+  regions.scrollLeft=rs;
+  const items=filterCards(state.cards,state),groups=$('dossier-groups'),gs=groups.scrollLeft;groups.replaceChildren();
+  for(const [g,name] of [['all','Todas'],...GROUPS]){
+   const num=g==='all'?items.length:items.filter(x=>x.group===g).length;groups.append(ball(name,num,state.group===g,()=>{state.group=g;state.page=0;render();},g));
+  }
+  groups.scrollLeft=gs;
   const matched=items.filter(x=>state.group==='all'||x.group===state.group).sort((a,b)=>b.raw.created.localeCompare(a.raw.created));
   const pageSize=12,pages=Math.max(1,Math.ceil(matched.length/pageSize));state.page=Math.min(state.page,pages-1);
   const rail=$('dossier-rail');rail.dataset.layout=state.list?'list':'swipe';rail.replaceChildren();
@@ -130,6 +159,9 @@ export function mountDossiers(doc=document){
   }catch(err){notice(err?.message||'No se pudo guardar la copia.','error');}
   finally{state.loading=false;$('dossier-import').disabled=false;e.target.value='';}
  });
+ let comfort='soft';try{if(localStorage.getItem('sjm.ia360.radar.comfort')==='theme')comfort='theme';}catch{}
+ function applyComfort(){doc.documentElement.dataset.radarComfort=comfort;const b=$('radar-comfort');b.setAttribute('aria-pressed',String(comfort==='soft'));b.textContent=comfort==='soft'?'◐ Descanso visual':'◐ Tema original';try{localStorage.setItem('sjm.ia360.radar.comfort',comfort);}catch{}}
+ $('radar-comfort').addEventListener('click',()=>{comfort=comfort==='soft'?'theme':'soft';applyComfort();});applyComfort();
  render();
  loadSaved().then(async s=>{if(s){await validateSnapshot(s);if(!state.loading&&!state.snapshot){useSnapshot(s);notice('Copia local recuperada.','ok');}}}).catch(()=>notice('No se pudo recuperar la copia. Importa el archivo privado de nuevo.','error'));
 }
