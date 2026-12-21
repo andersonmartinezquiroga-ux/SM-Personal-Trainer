@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createKairosRoute } from './kairos-route.mjs';
 import { authenticatedPreview } from './auth.mjs';
+import { runPilotCloudProof } from './work-cloud/pilot-cloud-proof.mjs';
 const hash=(s)=>createHash('sha256').update(s).digest('hex');
 const schema=`CREATE TABLE IF NOT EXISTS render_pilot_order (
  slot smallint PRIMARY KEY CHECK(slot=1), owner_hash text NOT NULL, order_id text UNIQUE NOT NULL,
@@ -77,4 +78,10 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
    db=new PGlite(env.PILOT_LOCAL_DB_PATH);
  }
  await start({db,env,port:Number(env.PORT??3000),host:env.RENDER?'0.0.0.0':'127.0.0.1'});
+ // The existing service and receipt DB remain unchanged. The scoped proof
+ // connects independently, starts once on the host, never from a browser.
+ if(env.IA360_SUPERBRAIN_LAB_PROOF_ENABLED==='1'){
+   void runPilotCloudProof({env}).then(r=>console.log(JSON.stringify({event:'workcloud_neon_proof',state:r.state})),
+    ()=>console.log(JSON.stringify({event:'workcloud_neon_proof',state:'blocked'})));
+ }
 }
