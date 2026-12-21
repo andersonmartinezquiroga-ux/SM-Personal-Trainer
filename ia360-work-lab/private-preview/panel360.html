@@ -134,6 +134,9 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 #radar-workspace .dossier-open{border:1px solid color-mix(in srgb,var(--state-color,var(--line)) 70%,var(--line));background:var(--surface);color:var(--fg)}
 #radar-workspace .dossier-ball:focus-visible,#radar-workspace .dossier-open:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:760px){#radar-workspace .dossier-groups{gap:9px;padding-inline:7px}#radar-workspace .dossier-card{flex-basis:min(88%,385px)}}
+
+/* Controles retirados de Radar, sin borrar registros ni romper los contratos existentes. */
+[data-hidden-radar-control],html[data-module=radar] #history{display:none!important}
 </style>
 </head>
 <body>
@@ -166,19 +169,19 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 </div>
 <div id="radar-nav" class="nav-group">
  <button class="primary" data-module="chat" type="button">← Volver a IA 360</button>
- <button class="new-chat" id="radar-register-side" type="button">＋ Registrar informe</button>
+ <button data-hidden-radar-control class="new-chat" id="radar-register-side" type="button">＋ Registrar informe</button>
  <button data-radar-view="commands" type="button">⌘ Comandos</button>
  <button data-radar-view="news" type="button">✦ Buenas noticias</button>
  <button data-radar-view="important" type="button">◆ Gestiones importantes</button>
  <button data-radar-view="urgent" type="button">! Urgentes</button>
- <button data-radar-view="summary" type="button">◎ Consultar informe</button>
+ <button data-radar-view="summary" type="button">◎ Resumen</button>
  <button data-radar-view="catalog" type="button">◉ 42 radares</button>
- <button data-radar-view="applications" type="button">▤ Candidaturas y expedientes</button>
+ <button data-radar-view="applications" type="button">⌂ Inicio</button>
  <button data-radar-view="activity" type="button">◷ Actividad y comandos</button>
- <button data-radar-view="reports" type="button">▤ Todos los informes</button>
- <h2>Historial de informes</h2><p id="radar-record-count" class="radar-meta"></p>
- <input id="radar-history-search" type="search" aria-label="Buscar en historial de Radar" placeholder="Buscar informe">
- <div id="radar-history-list"></div>
+ <button data-hidden-radar-control data-radar-view="reports" type="button">▤ Todos los informes</button>
+ <h2 data-hidden-radar-control>Historial de informes</h2><p data-hidden-radar-control id="radar-record-count" class="radar-meta"></p>
+ <input data-hidden-radar-control id="radar-history-search" type="search" aria-label="Buscar en historial de Radar" placeholder="Buscar informe">
+ <div data-hidden-radar-control id="radar-history-list"></div>
 </div>
 </nav>
 <main class="main" id="main">
@@ -187,9 +190,9 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
  <div class="radar-shell">
   <header class="radar-heading"><h1>Radar Mundial</h1><div class="radar-reading-actions"><button id="radar-comfort" type="button" aria-pressed="true">◐ Descanso visual</button><button id="radar-font" type="button">Aa · Letra</button></div></header>
   <div class="radar-quick" aria-label="Accesos de Radar Mundial">
-   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="applications" type="button">▤ Candidaturas</button><button data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Consultar informe</button>
+   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="applications" type="button">⌂ Inicio</button><button data-hidden-radar-control data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Resumen</button>
   </div>
-  <div class="radar-context"><h2 id="radar-active-title">Candidaturas y expedientes</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
+  <div class="radar-context"><h2 id="radar-active-title">Inicio</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
   <p id="radar-notice" role="status" aria-live="polite"></p>
   <section class="radar-pane" data-radar-pane="commands">
    <form id="radar-command-form">
@@ -198,18 +201,18 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
     <p id="radar-scope-count" class="radar-meta"></p><p id="radar-scope-help" class="radar-meta"></p>
     <div id="radar-select-list" class="radar-select-list" hidden></div>
     <label for="radar-instruction">Instrucción</label><textarea id="radar-instruction" rows="5" maxlength="12000" required placeholder="Escribe qué necesitas que hagan los radares seleccionados…"></textarea>
-    <div class="radar-actions"><button type="submit" class="radar-primary">Preparar comando</button><button type="button" id="radar-consult-command">Consultar informe</button></div>
+    <div class="radar-actions"><button type="submit" class="radar-primary">Preparar comando</button><button type="button" id="radar-consult-command">Consultar resumen</button></div>
    </form>
    <section id="radar-command-preview" class="radar-card" hidden><h3>Revisión de la instrucción</h3><p class="radar-meta" id="radar-draft-scope"></p><div class="radar-report-body" id="radar-draft-text"></div><p class="radar-meta">Borrador: todavía no se ha enviado a ningún radar ni chat.</p><div class="radar-actions"><button id="radar-save-command" type="button" class="radar-primary">Guardar borrador</button><button id="radar-copy-command" type="button">Copiar instrucción</button></div></section>
   </section>
   <section class="radar-pane" data-radar-pane="catalog" hidden><p class="radar-meta">Catálogo recuperado de seis regiones y siete líneas por región. Las 18 vinculaciones anteriores no acreditan disponibilidad en tiempo real.</p><div id="radar-catalog-list"></div></section>
-  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Consultar informe ahora</button><div id="radar-summary-result" class="radar-card"></div></section>
+  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Actualizar resumen</button><div id="radar-summary-result" class="radar-card"></div></section>
   <section class="radar-pane" data-radar-pane="applications" id="radar-dossiers" hidden>
  <div class="dossier-head"><div><p id="dossier-capture" class="radar-meta">Selecciona tu copia privada de Radar Mundial desde Drive.</p><p id="dossier-status" role="status" aria-live="polite"></p></div><button class="radar-primary" id="dossier-import" type="button">↑ Cargar copia desde Drive</button><input id="dossier-file" type="file" accept=".json,application/json" hidden></div>
- <div id="dossier-empty" class="radar-card"><h3>Importar tus fichas</h3><p>Selecciona Radar_Mundial_SJM_2026-12-20.json desde Drive. Se guarda solo en este navegador.</p><div class="radar-actions"><a id="dossier-source-link" target="_blank" rel="noopener noreferrer">Abrir oportunidades en Airtable ↗</a><a id="dossier-history-link" target="_blank" rel="noopener noreferrer">Abrir expedientes históricos ↗</a></div></div>
+ <div id="dossier-empty" class="radar-card"><h3>Importar tus fichas</h3><p>Selecciona Radar_Mundial_SJM_2026-12-20.json desde Drive. Se guarda solo en este navegador.</p><div class="radar-actions"><a id="dossier-source-link" target="_blank" rel="noopener noreferrer">Abrir oportunidades en Airtable ↗</a><a id="dossier-history-link" target="_blank" rel="noopener noreferrer">Abrir archivo histórico ↗</a></div></div>
  <div id="dossier-filters" hidden>
   <div class="dossier-source-buttons"><button type="button" id="dossier-opportunities" aria-pressed="true">Oportunidades</button><button type="button" id="dossier-historical" aria-pressed="false">Históricos</button></div>
-  <div class="dossier-search-line"><label for="dossier-query" class="sr-only-radar">Buscar empresa, candidatura o prueba</label><input id="dossier-query" type="search" placeholder="Buscar empresa o candidatura…"><details class="dossier-extra"><summary>Filtrar</summary><label for="dossier-front">Frente / proyecto</label><select id="dossier-front"></select></details></div><label class="dossier-section-label">Regiones</label><div id="dossier-regions" class="dossier-groups" role="group" aria-label="Regiones del Radar"></div><select id="dossier-region" aria-label="Región documentada" hidden><option value="all">Todas las regiones</option></select><label class="dossier-section-label">Estados</label>
+  <div class="dossier-search-line"><label for="dossier-query" class="sr-only-radar">Buscar empresa o prueba</label><input id="dossier-query" type="search" placeholder="Buscar empresa…"><details class="dossier-extra"><summary>Filtrar</summary><label for="dossier-front">Frente / proyecto</label><select id="dossier-front"></select></details></div><label class="dossier-section-label">Regiones</label><div id="dossier-regions" class="dossier-groups" role="group" aria-label="Regiones del Radar"></div><select id="dossier-region" aria-label="Región documentada" hidden><option value="all">Todas las regiones</option></select><label class="dossier-section-label">Estados</label>
   <div id="dossier-groups" class="dossier-groups" role="group" aria-label="Estados por color"></div>
  </div>
  <div id="dossier-results" hidden>
@@ -219,7 +222,7 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
   <p class="radar-meta">Verde: acuse registrado, no aprobación ni pago. Históricos sin revalidar; sin región cuando no consta.</p>
  </div>
 </section>
-<section class="radar-pane" data-radar-pane="records" hidden><p id="radar-record-description"></p><div id="radar-report-tools" class="radar-actions"><button id="radar-register-report" type="button" class="radar-primary">＋ Registrar informe</button><button id="radar-import-open" type="button">Importar informe</button><button id="radar-export" type="button">Exportar respaldo</button><input type="file" id="radar-import" accept=".json,.txt,.md" hidden></div><label for="radar-record-search">Buscar informe</label><input id="radar-record-search" type="search" placeholder="Título, texto o fuente"><div id="radar-record-list" class="radar-record-list"></div><article id="radar-record-detail" class="radar-card" hidden></article></section>
+<section class="radar-pane" data-radar-pane="records" hidden><p id="radar-record-description"></p><div data-hidden-radar-control id="radar-report-tools" class="radar-actions"><button id="radar-register-report" type="button" class="radar-primary">＋ Registrar informe</button><button id="radar-import-open" type="button">Importar informe</button><button id="radar-export" type="button">Exportar respaldo</button><input type="file" id="radar-import" accept=".json,.txt,.md" hidden></div><label for="radar-record-search">Buscar novedad</label><input id="radar-record-search" type="search" placeholder="Título, texto o fuente"><div id="radar-record-list" class="radar-record-list"></div><article id="radar-record-detail" class="radar-card" hidden></article></section>
  </div>
 </section>
 <div class="frames" id="frames">
@@ -407,7 +410,7 @@ function syncHistory(){
  $('history').setAttribute('aria-pressed',String(historyMode&&current==='chat'));
  $('history').setAttribute('aria-label',historyMode?'Volver a módulos':'Conversaciones y proyectos');
  $('history').title=historyMode?'Volver a módulos':'Conversaciones y proyectos';
- $('history').querySelector('.wide-label').textContent=current==='radar'?'Informes':historyMode?'Módulos':'Historial';if(current==='radar'){$('history').title='Historial de informes';$('history').setAttribute('aria-label','Historial de informes');}
+ $('history').querySelector('.wide-label').textContent=historyMode?'Módulos':'Historial';$('history').hidden=current==='radar';
  if(chatFrame){try{const d=chatFrame.contentDocument;if(d?.location.pathname==='/chat-original.html')d.documentElement.dataset.sjmHistory=historyMode?'on':'off';}catch{}}
 }
 function setHistory(open){
@@ -420,7 +423,7 @@ function newChat(){
  try{const doc=chatFrame?.contentDocument;const b=doc?.getElementById('newTop')||doc?.getElementById('newChat');if(b){b.click();pendingNewChat=false;return;}}catch{}
  pendingNewChat=true;
 }
-$('history').addEventListener('click',()=>{if(current==='radar'){document.dispatchEvent(new CustomEvent('sjm-radar-view',{detail:'reports'}));if(matchMedia('(max-width:760px)').matches)openMenu();return;}setHistory(!(historyMode&&current==='chat'));});
+$('history').addEventListener('click',()=>{if(current==='radar')return;setHistory(!(historyMode&&current==='chat'));});
 $('nav-history').addEventListener('click',()=>setHistory(true));
 $('new-chat').addEventListener('click',newChat);
 function openSettings(){closeMenu();$('preferences').showModal();}
