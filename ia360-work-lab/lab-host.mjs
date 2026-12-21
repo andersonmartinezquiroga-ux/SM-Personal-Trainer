@@ -1,6 +1,7 @@
 import {connectSuperbrainLab} from "./lab-pg-connection.mjs";
 import {createLabWorkerScheduler} from "./lab-worker-scheduler.mjs";
 import {inspectSuperbrainStore} from "./store-diagnostic.mjs";
+import {verifyLabWorkerPrivileges} from "./lab-worker-role-guard.mjs";
 
 /**
  * Explicit opt-in bootstrap for a laboratory Node host.
@@ -10,7 +11,7 @@ import {inspectSuperbrainStore} from "./store-diagnostic.mjs";
 export async function startSuperbrainLabHost({
  env=process.env,handlers,workerId="ia360-lab-host",
  connect=connectSuperbrainLab,schedulerFactory=createLabWorkerScheduler,
- diagnostic=inspectSuperbrainStore
+ diagnostic=inspectSuperbrainStore,verifyWorker=verifyLabWorkerPrivileges
 }={}){
  if(env.IA360_SUPERBRAIN_LAB_ENABLED!=="true")throw Error("LAB_HOST_NOT_ENABLED");
  if(env.IA360_SUPERBRAIN_LAB_WORKER_APPROVED!=="true")
@@ -26,6 +27,9 @@ export async function startSuperbrainLabHost({
  try{
   const check=await diagnostic(db);
   if(!check.ready)throw Error("LAB_STORE_NOT_READY");
+  let permitted=false;
+  try{permitted=await verifyWorker(db,{env});}catch{}
+  if(permitted!==true)throw Error("LAB_WORKER_PRIVILEGES_UNVERIFIED");
   const scheduler=schedulerFactory({db,handlers,workerId,maxTasks:1,intervalMs:60_000,
    taskId:env.IA360_SUPERBRAIN_LAB_TASK_ID,ownerId:env.IA360_SUPERBRAIN_LAB_OWNER_ID});
   if(!scheduler.start())throw Error("LAB_SCHEDULER_NOT_STARTED");

@@ -14,7 +14,7 @@ test("host starts existing scheduler and closes client on stop",async()=>{
  const db={end:async()=>{closed++;}};
  const host=await startSuperbrainLabHost({
   env:{IA360_SUPERBRAIN_LAB_ENABLED:"true",IA360_SUPERBRAIN_LAB_WORKER_APPROVED:"true",IA360_SUPERBRAIN_LAB_TASK_ID:"123e4567-e89b-42d3-a456-426614174000",IA360_SUPERBRAIN_LAB_OWNER_ID:"synthetic-owner"},handlers:{kairos:async()=>({resultRef:"synthetic"})},
-  connect:async()=>db,diagnostic:async()=>({ready:true,byStatus:{}}),
+  connect:async()=>db,diagnostic:async()=>({ready:true,byStatus:{}}),verifyWorker:async(candidate)=>candidate===db,
   schedulerFactory:options=>{
    assert.equal(options.intervalMs,60000);
    assert.equal(options.maxTasks,1);
