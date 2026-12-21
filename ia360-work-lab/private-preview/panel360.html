@@ -143,6 +143,14 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 #global-nav .radar-priority{min-height:62px;margin:9px 0 10px;padding:12px 11px;border:2px solid var(--accent);border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 17%,var(--panel)),var(--panel));box-shadow:0 0 13px color-mix(in srgb,var(--accent) 24%,transparent),inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent);font-weight:800;color:var(--fg);font-size:max(18px,calc(var(--size)*.98));}
 #global-nav .radar-priority-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border:2px solid var(--accent);border-radius:50%;font-size:23px;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 35%,transparent)}
 #global-nav .radar-priority[aria-current=page]{background:var(--surface);box-shadow:0 0 17px color-mix(in srgb,var(--accent) 34%,transparent),inset 4px 0 var(--accent)}
+
+.nav .schedule-priority{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel));font-weight:700}
+#schedule-dialog .cycle-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#schedule-dialog .cycle-row strong{color:var(--accent);font-size:1em}#schedule-dialog .cycle-row span{font-size:.95em}
+#schedule-dialog .cycle-form{display:grid;gap:10px;margin-top:14px}#schedule-dialog .cycle-form label{font-weight:600}
+#schedule-dialog select,#schedule-dialog input,#schedule-dialog textarea{width:100%;max-width:100%;font:inherit;padding:10px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px}
+#schedule-dialog .cycle-action{display:block;text-align:center;padding:12px;margin:10px 0;border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
+#schedule-dialog .cycle-note{padding:12px;background:var(--surface);border-radius:12px;line-height:1.45}#schedule-dialog [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -163,13 +171,14 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 
 <h2>Inteligencia y ejecución</h2>
 <button data-module="brain"><span class="nav-icon" aria-hidden="true">◈</span>Súpercerebro</button>
-<button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós · Work Cloud</button>
+<button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós · Asistente y nube</button>
 <button data-module="ecosystem"><span class="nav-icon" aria-hidden="true">▦</span>Ecosistema</button>
 <h2>Trabajo y creación</h2>
 <button data-module="tools"><span class="nav-icon" aria-hidden="true">⊞</span>Herramientas</button>
 <button data-module="studio"><span class="nav-icon" aria-hidden="true">✧</span>Estudio creativo</button>
 <button data-module="jobs"><span class="nav-icon" aria-hidden="true">▤</span>Empleo</button>
 <h2>Sistema</h2>
+<button id="nav-schedule" class="schedule-priority" type="button"><span class="nav-icon" aria-hidden="true">⏱</span>Programación automática</button>
 <button data-module="connections"><span class="nav-icon" aria-hidden="true">↔</span>Conexiones</button>
 <button data-module="health"><span class="nav-icon" aria-hidden="true">◉</span>Estado y diagnóstico</button>
 <button id="nav-settings" class="bottom"><span class="nav-icon" aria-hidden="true">⚙</span>Personalización</button>
@@ -238,6 +247,25 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 </div>
 </main>
 </div>
+<dialog id="schedule-dialog" aria-labelledby="schedule-title">
+<div class="dialog-head"><h2 id="schedule-title">⏱ Programación automática</h2><button id="schedule-close" type="button" class="icon-button" aria-label="Cerrar programación">×</button></div>
+<p>Horarios comprobados el 20 de diciembre de 2026 · Colombia. Consulta el estado actualizado en ChatGPT.</p>
+<div class="cycle-row"><strong>Coordinación IA 360 SJM</strong><span>Cada hora, minuto 53 · Kairós, IA 360, motores, Súpercerebro, nube y todos los proyectos por rotación.</span></div>
+<div class="cycle-row"><strong>Radar Mundial 1–42 · rotativo</strong><span>Todos los días · 8:00 a. m.</span></div>
+<div class="cycle-row"><strong>Desarrollar Súpercerebro e IA 360</strong><span>Todos los días · 6:00 a. m.</span></div>
+<div class="cycle-row"><strong>Desarrollo 10 Súpercerebros</strong><span>Domingos · 10:00 a. m.</span></div>
+<p class="cycle-note"><strong>2 minutos:</strong> solo candidato para el ejecutor propio; todavía no está habilitado como servicio permanente. La programación recurrente de ChatGPT admite ciclos desde una hora. No se reactivan tareas pausadas automáticamente.</p>
+<div class="settings-section"><h3>Preparar un cambio de horario</h3><p>Selecciona una tarea. Este panel prepara la instrucción; no modifica tu cuenta ni el horario real.</p>
+<form id="cycle-form" class="cycle-form">
+<label for="cycle-task">Tarea</label><select id="cycle-task"><option>Coordinación IA 360 SJM</option><option>Radar Mundial 1–42 · rotativo</option><option>Desarrollar Súpercerebro e IA 360</option><option>Desarrollo 10 Súpercerebros</option></select>
+<label for="cycle-frequency">Frecuencia</label><select id="cycle-frequency"><option value="hourly">Cada hora</option><option value="daily">Cada día</option><option value="weekly">Cada semana</option></select>
+<div id="cycle-day-wrap" hidden><label for="cycle-day">Día</label><select id="cycle-day"><option>Lunes</option><option>Martes</option><option>Miércoles</option><option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option></select></div>
+<div id="cycle-time-wrap" hidden><label for="cycle-time">Hora de Colombia</label><input id="cycle-time" type="time" value="08:00"></div>
+<button class="primary" type="submit">Preparar instrucción</button>
+<label for="cycle-instruction">Instrucción para ChatGPT</label><textarea readonly id="cycle-instruction" rows="4" aria-label="Instrucción preparada"></textarea>
+<button id="cycle-copy" type="button">Copiar instrucción</button><p id="cycle-feedback" role="status" aria-live="polite"></p></form>
+<a class="cycle-action" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT · Programadas</a><p class="hint">Pega la instrucción en ChatGPT. Confirma allí que el horario quedó actualizado.</p></div>
+</dialog>
 <dialog id="preferences" aria-labelledby="settings-title">
 <div class="dialog-head"><h2 id="settings-title">Personaliza tu IA 360</h2><button class="icon-button" id="close" type="button" aria-label="Cerrar configuración">×</button></div>
 <div class="settings-section"><h3>Temas</h3><div class="themes" id="theme-list"></div></div>
@@ -433,6 +461,14 @@ function newChat(){
 }
 $('history').addEventListener('click',()=>{if(current==='radar')return;setHistory(!(historyMode&&current==='chat'));});
 $('nav-history').addEventListener('click',()=>setHistory(true));
+function updateCycleFields(){const f=$('cycle-frequency').value;$('cycle-day-wrap').hidden=f!=='weekly';$('cycle-time-wrap').hidden=f==='hourly';}
+function buildCycleInstruction(task,frequency,day,time){const cadence=frequency==='hourly'?'cada hora':frequency==='daily'?'cada día a las '+time:'cada '+day.toLowerCase()+' a las '+time;return 'Actualiza únicamente el horario de la tarea existente «'+task+'» para que se ejecute '+cadence+' (zona America/Bogota). Conserva su contenido, permisos y presupuesto de $0 COP. No crees tareas duplicadas. Confirma el horario guardado.';}
+$('nav-schedule').addEventListener('click',()=>{closeMenu();$('schedule-dialog').showModal();});
+$('schedule-close').addEventListener('click',()=>$('schedule-dialog').close());
+$('cycle-frequency').addEventListener('change',updateCycleFields);
+$('cycle-form').addEventListener('submit',e=>{e.preventDefault();if($('cycle-frequency').value!=='hourly'&&!$('cycle-time').value){$('cycle-feedback').textContent='Selecciona una hora.';return;}$('cycle-instruction').value=buildCycleInstruction($('cycle-task').value,$('cycle-frequency').value,$('cycle-day').value,$('cycle-time').value);$('cycle-feedback').textContent='Instrucción preparada. El horario real no ha cambiado.';});
+$('cycle-copy').addEventListener('click',async()=>{const field=$('cycle-instruction');if(!field.value){$('cycle-feedback').textContent='Primero prepara la instrucción.';return;}try{await navigator.clipboard.writeText(field.value);$('cycle-feedback').textContent='Copiada. Pégala en ChatGPT para solicitar el cambio.';}catch{field.focus();field.select();$('cycle-feedback').textContent='Seleccionada. Usa Copiar en el menú del celular.';}});
+updateCycleFields();
 $('new-chat').addEventListener('click',newChat);
 function openSettings(){closeMenu();$('preferences').showModal();}
 $('settings').addEventListener('click',openSettings);$('radar-font').addEventListener('click',openSettings);document.addEventListener('sjm-radar-close-menu',closeMenu);$('nav-settings').addEventListener('click',openSettings);$('close').addEventListener('click',()=>$('preferences').close());
