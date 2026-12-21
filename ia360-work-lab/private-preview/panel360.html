@@ -57,7 +57,7 @@ dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:co
 /* Unified Radar and live accessibility */
 [hidden]{display:none!important}
 .nav-group{display:flex;flex-direction:column;gap:5px;min-height:100%}
-#radar-nav{display:none}html[data-module=radar] #global-nav{display:none}html[data-module=radar] #radar-nav{display:flex}
+#radar-nav{display:none!important}#global-nav{display:flex}
 .nav button{font-size:var(--size);white-space:normal;overflow-wrap:anywhere}
 .nav h2{font-size:max(12px,calc(var(--size)*.68));letter-spacing:.04em}
 .radar-top{font-size:16px}
@@ -137,13 +137,19 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 
 /* Controles retirados de Radar, sin borrar registros ni romper los contratos existentes. */
 [data-hidden-radar-control],html[data-module=radar] #history{display:none!important}
+
+/* Un único acceso lateral al módulo Radar; herramientas dentro del propio módulo. */
+#radar-top{display:none!important}#history:not([hidden]){margin-left:auto}html[data-module=radar] #settings{margin-left:auto}
+#global-nav .radar-priority{min-height:62px;margin:9px 0 10px;padding:12px 11px;border:2px solid var(--accent);border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 17%,var(--panel)),var(--panel));box-shadow:0 0 13px color-mix(in srgb,var(--accent) 24%,transparent),inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent);font-weight:800;color:var(--fg);font-size:max(18px,calc(var(--size)*.98));}
+#global-nav .radar-priority-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border:2px solid var(--accent);border-radius:50%;font-size:23px;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 35%,transparent)}
+#global-nav .radar-priority[aria-current=page]{background:var(--surface);box-shadow:0 0 17px color-mix(in srgb,var(--accent) 34%,transparent),inset 4px 0 var(--accent)}
 </style>
 </head>
 <body>
 <header class="top">
 <button id="menu" class="mobile-menu icon-button" type="button" aria-label="Abrir módulos" aria-controls="nav" aria-expanded="false">☰</button>
 <div class="brand"><span class="mark" aria-hidden="true">SJ</span><div class="brand-text"><strong>IA 360</strong><span id="module-title" aria-live="polite">Chat IA</span></div></div>
-<button id="radar-top" class="radar-top" type="button"><span class="globe" aria-hidden="true">◎</span><span class="radar-word">Radar Mundial<small>Acceso prioritario</small></span></button>
+<button id="radar-top" class="radar-top" hidden type="button"><span class="globe" aria-hidden="true">◎</span><span class="radar-word">Radar Mundial<small>Acceso prioritario</small></span></button>
 <button id="history" class="icon-button history-button" type="button" aria-label="Conversaciones y proyectos" title="Conversaciones y proyectos" aria-pressed="false"><span aria-hidden="true">◷</span><span class="wide-label">Historial</span></button>
 <button id="settings" class="icon-button" type="button" aria-label="Tamaño de letra y configuración" title="Tamaño de letra y configuración">Aa</button>
 </header>
@@ -153,7 +159,8 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 <button class="primary new-chat" id="new-chat" type="button"><span class="nav-icon" aria-hidden="true">＋</span>Nuevo chat</button>
 <button data-module="chat"><span class="nav-icon" aria-hidden="true">✦</span>Chat IA</button>
 <button id="nav-history" type="button"><span class="nav-icon" aria-hidden="true">◷</span>Conversaciones y proyectos</button>
-<button data-module="radar"><span class="nav-icon" aria-hidden="true">◎</span>Radar Mundial</button>
+<button class="radar-priority" data-module="radar" type="button"><span class="nav-icon radar-priority-icon" aria-hidden="true">◎</span><span>Radar Mundial</span></button>
+
 <h2>Inteligencia y ejecución</h2>
 <button data-module="brain"><span class="nav-icon" aria-hidden="true">◈</span>Súpercerebro</button>
 <button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós · Work Cloud</button>
@@ -190,8 +197,9 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
  <div class="radar-shell">
   <header class="radar-heading"><h1>Radar Mundial</h1><div class="radar-reading-actions"><button id="radar-comfort" type="button" aria-pressed="true">◐ Descanso visual</button><button id="radar-font" type="button">Aa · Letra</button></div></header>
   <div class="radar-quick" aria-label="Accesos de Radar Mundial">
-   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="applications" type="button">⌂ Inicio</button><button data-hidden-radar-control data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Resumen</button>
-  </div>
+   <button data-radar-view="applications" type="button">⌂ Inicio</button>
+   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-hidden-radar-control data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Resumen</button>
+  <button data-radar-view="catalog" type="button">◉ 42 radares</button><button data-radar-view="activity" type="button">◷ Actividad</button></div>
   <div class="radar-context"><h2 id="radar-active-title">Inicio</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
   <p id="radar-notice" role="status" aria-live="polite"></p>
   <section class="radar-pane" data-radar-pane="commands">
