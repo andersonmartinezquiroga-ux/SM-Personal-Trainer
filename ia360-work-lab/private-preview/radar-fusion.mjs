@@ -76,7 +76,7 @@ export function mountRadar(doc=document){
   view=viewName;openReport=null;
   doc.querySelectorAll('[data-radar-view]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.radarView===viewName)));
   doc.querySelectorAll('[data-radar-pane]').forEach(p=>p.hidden=p.dataset.radarPane!==viewName&&!(p.dataset.radarPane==='records'&&['news','important','urgent','reports','activity'].includes(viewName)));
-  const title={commands:'Comandos',news:'Buenas noticias',important:'Gestiones importantes',urgent:'Urgentes',reports:'Informes',catalog:'Mapa de los 42 radares',applications:'Candidaturas y expedientes',activity:'Actividad y comandos',summary:'Consulta del resumen'}[viewName];
+  const title={commands:'Comandos',news:'Buenas noticias',important:'Gestiones importantes',urgent:'Urgentes',reports:'Informes',catalog:'Mapa de los 42 radares',applications:'Inicio',activity:'Actividad y comandos',summary:'Resumen'}[viewName];
   $('radar-active-title').textContent=title;
   if(['news','important','urgent','reports','activity'].includes(viewName))renderRecords();
   if(viewName==='catalog')renderCatalog();
@@ -92,10 +92,10 @@ export function mountRadar(doc=document){
  }
  function showReport(id){
   const r=records.find(x=>x.kind==='report'&&x.id===id);if(!r)return;
-  display('reports');openReport=id;
+  const detailView=['news','important','urgent'].includes(view)?view:(['news','important','urgent'].includes(r.category)?r.category:'news');display(detailView);openReport=id;
   const detail=$('radar-record-detail');detail.replaceChildren(node('h2',r.title),node('p',r.date+' · '+labels[r.category]+' · Registro local no verificado','radar-meta'),node('div',r.body,'radar-report-body'));
   if(r.source)detail.append(node('p','Fuente indicada: '+r.source,'radar-meta'));
-  detail.append(button('Volver a informes',()=>{openReport=null;renderRecords();}));detail.hidden=false;$('radar-record-list').hidden=true;$('radar-report-tools').hidden=false;
+  detail.append(button('Volver',()=>{openReport=null;renderRecords();}));detail.hidden=false;$('radar-record-list').hidden=true;$('radar-report-tools').hidden=false;
   closeDrawer();
  }
  function renderRecords(){
@@ -106,9 +106,9 @@ export function mountRadar(doc=document){
    return !query||(r.title+' '+r.body+' '+r.source).toLocaleLowerCase('es').includes(query);
   }).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   $('radar-record-detail').hidden=true;$('radar-record-list').hidden=false;$('radar-report-tools').hidden=view==='activity';
-  $('radar-record-description').textContent=view==='news'?'Avances registrados con su fuente. Una respuesta no equivale a una aprobación, contrato, pago ni entrega.':view==='urgent'?'Informes urgentes registrados. Comprueba el vencimiento y vigencia antes de actuar.':view==='important'?'Gestiones, respuestas y pendientes registrados.':view==='applications'?'Registro de postulaciones y respuestas; solo un acuse real demuestra un envío.':view==='activity'?'Borradores de comandos locales; no son órdenes admitidas por el ejecutor.':'Historial local, ordenado por fecha. Los informes de la nube requieren una lectura autorizada.';
+  $('radar-record-description').textContent=view==='news'?'Avances registrados con su fuente. Una respuesta no equivale a una aprobación, contrato, pago ni entrega.':view==='urgent'?'Novedades urgentes. Comprueba el vencimiento y vigencia antes de actuar.':view==='important'?'Gestiones, respuestas y pendientes registrados.':view==='applications'?'Registro de postulaciones y respuestas; solo un acuse real demuestra un envío.':view==='activity'?'Borradores de comandos locales; no son órdenes admitidas por el ejecutor.':'Historial local, ordenado por fecha.';
   const list=$('radar-record-list');list.replaceChildren();
-  if(!filtered.length){list.append(node('div',view==='activity'?'No hay comandos guardados.':'No hay informes locales en esta sección. Importa uno o consulta el panel operativo original.','radar-empty-card'));return;}
+  if(!filtered.length){list.append(node('div',view==='activity'?'No hay comandos guardados.':'No hay novedades guardadas en esta sección.','radar-empty-card'));return;}
   for(const r of filtered){
    const card=node('article',undefined,'radar-record-card');card.append(node('h3',r.kind==='report'?r.title:r.instruction.slice(0,100)),node('p',r.kind==='report'?r.date+' · '+labels[r.category]+' · Registro manual':dateDisplay(r.createdAt)+' · '+r.codes.length+' destinos · Borrador no enviado','radar-meta'));
    if(r.kind==='report'){card.append(node('p',r.body.slice(0,200)),button('Abrir informe',()=>showReport(r.id)));}
