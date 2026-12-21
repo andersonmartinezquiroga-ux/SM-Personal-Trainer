@@ -204,6 +204,6 @@ export function mountRadar(doc=document){
  doc.querySelectorAll('[data-radar-view]').forEach(b=>b.addEventListener('click',()=>display(b.dataset.radarView)));
  doc.addEventListener('sjm-radar-view',e=>display(e.detail));
  doc.addEventListener('sjm-radar-leave',()=>{summary=null;queryResult=null;controller?.abort();});
- renderHistory();updateScope();display('commands');
+ renderHistory();updateScope();display('applications');
 }
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>mountRadar());else mountRadar();}
