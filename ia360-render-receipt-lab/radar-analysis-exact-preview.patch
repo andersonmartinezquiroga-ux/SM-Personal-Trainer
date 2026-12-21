@@ -1,0 +1,54 @@
+--- a/panel360.html
++++ b/panel360.html
+@@ -241,7 +241,7 @@
+    <section id="radar-command-preview" class="radar-card" hidden><h3>Revisión de la instrucción</h3><p class="radar-meta" id="radar-draft-scope"></p><div class="radar-report-body" id="radar-draft-text"></div><p class="radar-meta">Borrador: todavía no se ha enviado a ningún radar ni chat.</p><div class="radar-actions"><button id="radar-save-command" type="button" class="radar-primary">Guardar borrador</button><button id="radar-copy-command" type="button">Copiar instrucción</button></div></section>
+   </section>
+   <section class="radar-pane" data-radar-pane="catalog" hidden><p class="radar-meta">Catálogo recuperado de seis regiones y siete líneas por región. Las 18 vinculaciones anteriores no acreditan disponibilidad en tiempo real.</p><div id="radar-catalog-list"></div></section>
+-  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Actualizar resumen</button><div id="radar-summary-result" class="radar-card"></div></section>
++  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Actualizar resumen</button><div id="radar-summary-result" class="radar-card"></div><div id="radar-analysis-result" class="radar-card" hidden></div></section>
+   <section class="radar-pane" data-radar-pane="applications" id="radar-dossiers" hidden>
+  <div class="dossier-head"><div><p id="dossier-capture" class="radar-meta">Selecciona tu copia privada de Radar Mundial desde Drive.</p><p id="dossier-status" role="status" aria-live="polite"></p></div><button class="radar-primary" id="dossier-import" type="button">↑ Cargar copia desde Drive</button><input id="dossier-file" type="file" accept=".json,application/json" hidden></div>
+  <div id="dossier-empty" class="radar-card"><h3>Importar tus fichas</h3><p>Selecciona Radar_Mundial_SJM_2026-12-20.json desde Drive. Se guarda solo en este navegador.</p><div class="radar-actions"><a id="dossier-source-link" target="_blank" rel="noopener noreferrer">Abrir oportunidades en Airtable ↗</a><a id="dossier-history-link" target="_blank" rel="noopener noreferrer">Abrir archivo histórico ↗</a></div></div>
+--- a/radar-fusion.mjs
++++ b/radar-fusion.mjs
+@@ -1,6 +1,7 @@
+ /** Radar Mundial, native IA360 navigation layer. Uses the verified 11 Dec
+  * catalog and existing read-only endpoint. No external command submission.
+  * Reports/drafts explicitly saved by the operator are browser-local only. */
++import {mountRadarAnalysis} from "./radar-analysis-view.mjs";
+ const regions=[
+  ['LAT','América Latina y Caribe',[9,1,11,null,null,null,17]],
+  ['NAM','Estados Unidos y Canadá',[8,7,null,13,null,null,2]],
+@@ -61,6 +62,7 @@
+ const dateDisplay=d=>{try{return new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'}).format(new Date(d));}catch{return d;}};
+ export function mountRadar(doc=document){
+  const $=id=>doc.getElementById(id);if(!$('radar-workspace')||$('radar-workspace').dataset.mounted)return;
++ const analysisRoot=$('radar-analysis-result');const analysis=analysisRoot?mountRadarAnalysis(analysisRoot):null;
+  $('radar-workspace').dataset.mounted='1';
+  const key='sjm.ia360.radar.operator.v1';
+  let records=[],draft=null,view='commands',selected=new Set(),pending=false,summary=null,queryResult=null,storageOK=true,openReport=null,controller=null;
+@@ -163,13 +165,13 @@
+   pane.append(node('p','Resumen agregado, no expedientes individuales. Los acuses individuales no están verificados y esta respuesta no representa una consulta nueva a Airtable.','radar-meta'));
+  }
+  async function consult(){
+-  if(pending)return;display('summary');pending=true;summary=null;queryResult='Consultando el lector autorizado…';renderSummary();$('radar-consult-summary').disabled=true;$('radar-consult-command').disabled=true;
++  if(pending)return;display('summary');pending=true;summary=null;analysis?.setSnapshot(null);if(analysisRoot)analysisRoot.hidden=true;queryResult='Consultando el lector autorizado…';renderSummary();$('radar-consult-summary').disabled=true;$('radar-consult-command').disabled=true;
+   controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
+   try{
+    const r=await fetch('/api/radar-aggregate',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:controller.signal});
+    if(r.status===401||r.status===403){queryResult='Esta vista no tiene autorización para leer el resumen privado. No se guardaron datos ni se enviaron órdenes.';return;}
+    if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('UNAVAILABLE');
+-   const raw=await r.text();if(raw.length>20000)throw Error('TOO_LARGE');summary=await readSnapshot(JSON.parse(raw));queryResult=null;
++   const raw=await r.text();if(raw.length>20000)throw Error('TOO_LARGE');summary=await readSnapshot(JSON.parse(raw));if(controller.signal.aborted){summary=null;return;}queryResult=null;analysis?.setSnapshot(summary.digest);if(analysisRoot)analysisRoot.hidden=false;
+   }catch{summary=null;queryResult='El resumen no pudo verificarse. No se muestran cifras anteriores ni se guardan resultados.';}
+   finally{clearTimeout(timer);pending=false;controller=null;$('radar-consult-summary').disabled=false;$('radar-consult-command').disabled=false;renderSummary();}
+  }
+@@ -204,7 +206,7 @@
+  });
+  doc.querySelectorAll('[data-radar-view]').forEach(b=>b.addEventListener('click',()=>display(b.dataset.radarView)));
+  doc.addEventListener('sjm-radar-view',e=>display(e.detail));
+- doc.addEventListener('sjm-radar-leave',()=>{summary=null;queryResult=null;controller?.abort();});
++ doc.addEventListener('sjm-radar-leave',()=>{summary=null;queryResult=null;analysis?.setSnapshot(null);if(analysisRoot)analysisRoot.hidden=true;controller?.abort();});
+  renderHistory();updateScope();display('news');
+ }
+ if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>mountRadar());else mountRadar();}
