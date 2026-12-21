@@ -111,6 +111,29 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 .dossier-card .dossier-open{background:var(--surface);color:var(--fg);font-size:max(14px,calc(var(--size)*.82));margin-top:auto;border-color:var(--line);min-height:44px;width:100%}
 .dossier-page-controls{gap:6px;margin:4px 0 7px}.dossier-page-controls button{min-height:44px;padding:6px 10px;font-size:max(13px,calc(var(--size)*.7));flex:1 1 auto}.dossier-page-controls output{font-size:max(13px,calc(var(--size)*.72))}
 @media(max-width:760px){.radar-reading-actions button{font-size:max(13px,calc(var(--size)*.66))}.radar-quick button{font-size:max(14px,calc(var(--size)*.78))}.radar-context h2{flex:1 1 100%}.dossier-head button{width:auto;flex:0 1 auto}.dossier-card{flex-basis:min(88%,385px)}.dossier-controls button{flex:0 0 auto}.dossier-brief-row{padding:7px 0}}
+/* SJM color signals: bright, unmistakable outlines; quiet reading surface. */
+#radar-workspace .dossier-ball[data-group=red],#radar-workspace .dossier-card[data-group=red],#dossier-detail .dossier-state[data-group=red]{--state-color:#ff747d;--state-glow:#ff424d}
+#radar-workspace .dossier-ball[data-group=blue],#radar-workspace .dossier-card[data-group=blue],#dossier-detail .dossier-state[data-group=blue]{--state-color:#57baff;--state-glow:#299fff}
+#radar-workspace .dossier-ball[data-group=yellow],#radar-workspace .dossier-card[data-group=yellow],#dossier-detail .dossier-state[data-group=yellow]{--state-color:#ffd35d;--state-glow:#ffb928}
+#radar-workspace .dossier-ball[data-group=green],#radar-workspace .dossier-card[data-group=green],#dossier-detail .dossier-state[data-group=green]{--state-color:#55e6a4;--state-glow:#1bd77d}
+#radar-workspace .dossier-ball[data-group=gray],#radar-workspace .dossier-card[data-group=gray],#dossier-detail .dossier-state[data-group=gray]{--state-color:#c8d4e1;--state-glow:#a3b6cf}
+#radar-workspace .dossier-ball[data-group=region]{--state-color:#8fcaff;--state-glow:#459fff}
+#radar-workspace .dossier-ball[data-group=all]{--state-color:#b6d0e8;--state-glow:#88b9eb}
+#radar-workspace .dossier-groups{padding:11px 8px 12px;gap:10px;overflow-x:auto;overflow-y:hidden}
+#radar-workspace .dossier-orb{width:clamp(60px,calc(var(--size)*3),108px);height:clamp(60px,calc(var(--size)*3),108px);border:3px solid var(--state-color,var(--accent));background:radial-gradient(circle at 30% 22%,color-mix(in srgb,var(--state-color,var(--accent)) 34%,var(--panel)) 0%,color-mix(in srgb,var(--state-color,var(--accent)) 15%,var(--bg)) 46%,var(--bg) 86%);box-shadow:0 0 0 2px color-mix(in srgb,var(--state-glow,var(--accent)) 19%,transparent),0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 48%,transparent),inset 0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 27%,transparent);color:var(--fg)}
+#radar-workspace .dossier-orb strong{color:var(--state-color,var(--accent));font-weight:850;text-shadow:0 0 7px color-mix(in srgb,var(--state-glow,var(--accent)) 34%,transparent);font-size:clamp(19px,calc(var(--size)*1),36px)}
+#radar-workspace .dossier-orb-code{color:var(--fg);font-weight:750}
+#radar-workspace .dossier-ball-label{font-weight:650;color:var(--fg)}
+#radar-workspace .dossier-ball[aria-pressed=true]{border-color:var(--state-color,var(--accent));background:color-mix(in srgb,var(--state-color,var(--accent)) 9%,var(--bg))!important}
+#radar-workspace .dossier-ball[aria-pressed=true] .dossier-orb{box-shadow:0 0 0 3px color-mix(in srgb,var(--state-glow,var(--accent)) 29%,transparent),0 0 18px color-mix(in srgb,var(--state-glow,var(--accent)) 64%,transparent),inset 0 0 15px color-mix(in srgb,var(--state-glow,var(--accent)) 36%,transparent)}
+#radar-workspace .dossier-ball[aria-pressed=true] .dossier-ball-label{color:var(--state-color,var(--accent))}
+#radar-workspace .dossier-card[data-group],html[data-radar-comfort=soft] #radar-workspace .dossier-card[data-group]{border:2px solid var(--state-color,var(--line));border-left-width:5px;border-radius:17px;box-shadow:0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 12%,transparent);background:var(--panel)}
+#radar-workspace .dossier-rail{padding:8px 6px 15px;gap:15px}
+#radar-workspace .dossier-dot{width:15px;height:15px;border:1px solid color-mix(in srgb,var(--state-color) 80%,white);box-shadow:0 0 7px color-mix(in srgb,var(--state-glow,var(--accent)) 55%,transparent)}
+#radar-workspace .dossier-state-inline{color:var(--state-color,var(--fg))}
+#radar-workspace .dossier-open{border:1px solid color-mix(in srgb,var(--state-color,var(--line)) 70%,var(--line));background:var(--surface);color:var(--fg)}
+#radar-workspace .dossier-ball:focus-visible,#radar-workspace .dossier-open:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){#radar-workspace .dossier-groups{gap:9px;padding-inline:7px}#radar-workspace .dossier-card{flex-basis:min(88%,385px)}}
 </style>
 </head>
 <body>
