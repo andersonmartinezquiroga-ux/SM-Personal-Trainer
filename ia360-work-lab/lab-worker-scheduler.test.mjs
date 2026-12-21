@@ -62,7 +62,12 @@ test("scoped scheduler does not reap unrelated leases or claim unrelated tasks",
  let claims=0,reaps=0;
  const id="123e4567-e89b-42d3-a456-426614174000";
  const db={query:async(sql,params)=>{
-  if(sql.includes("LEASE_EXPIRED_REVIEW")){reaps++;throw Error("UNRELATED_REAP");}
+  if(sql.includes("LEASE_EXPIRED_REVIEW")){
+   reaps++;
+   assert.match(sql,/WHERE id=\$1::uuid AND owner_id=\$2 AND status='running' AND lease_until < now\(\)/);
+   assert.deepEqual(params,[id,"synthetic-owner"]);
+   return {rows:[],rowCount:0};
+  }
   if(sql.includes("SKIP LOCKED")){
    claims++;
    assert.deepEqual(params.slice(1),[id,"synthetic-owner"]);
@@ -74,6 +79,6 @@ test("scoped scheduler does not reap unrelated leases or claim unrelated tasks",
   taskId:id,ownerId:"synthetic-owner",maxTasks:1});
  const result=await scheduler.tick();
  assert.equal(result.processed,0);
- assert.equal(reaps,0);
+ assert.equal(reaps,1);
  assert.equal(claims,1);
 });

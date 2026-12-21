@@ -27,10 +27,12 @@ test("scoped tick never reaps or claims other tasks",async()=>{
  const result=await runLabWorkerTick({db,handlers:{},workerId:"synthetic-worker",taskId:id,ownerId:"synthetic-acceptance",maxTasks:1});
  assert.equal(result.exhausted,0);
  assert.equal(result.processed,0);
- assert.equal(calls.length,1);
- assert.match(calls[0].sql,/SKIP LOCKED/);
- assert.equal(calls[0].params[1],id);
- assert.equal(calls[0].params[2],"synthetic-acceptance");
+ assert.equal(calls.length,2);
+ assert.match(calls[0].sql,/WHERE id=\$1::uuid AND owner_id=\$2 AND status='running' AND lease_until < now\(\)/);
+ assert.deepEqual(calls[0].params,[id,"synthetic-acceptance"]);
+ assert.match(calls[1].sql,/SKIP LOCKED/);
+ assert.equal(calls[1].params[1],id);
+ assert.equal(calls[1].params[2],"synthetic-acceptance");
 });
 
 test("scoped claim rejects missing or non-synthetic owner without querying",async()=>{

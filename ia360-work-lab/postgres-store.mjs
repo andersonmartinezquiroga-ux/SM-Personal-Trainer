@@ -65,6 +65,18 @@ export function postgresSuperbrainStore(db){
     RETURNING id`);
    return r.rowCount;
   },
+  // Scoped laboratory recovery: an expired lease is ambiguous, never replay it.
+  // Keep the same task/owner identity and affect no unrelated row.
+  async reapExpiredScoped(taskId,ownerId){
+   assertReceiptIdentity(taskId,ownerId);
+   if(!ownerId.startsWith("synthetic-")||ownerId.length==="synthetic-".length)
+    throw Error("SCOPED_SYNTHETIC_OWNER_REQUIRED");
+   const r=await db.query(`UPDATE ${table} SET status='failed',
+    error_code='LEASE_EXPIRED_REVIEW',lease_owner=NULL,lease_until=NULL,updated_at=now()
+    WHERE id=$1::uuid AND owner_id=$2 AND status='running' AND lease_until < now()
+    RETURNING id`,[taskId,ownerId]);
+   return r.rowCount;
+  },
   async finish(workerId,taskId,outcome,attemptCount){
    if(!Number.isInteger(attemptCount)||attemptCount<1)throw Error('FENCING_ATTEMPT_REQUIRED');
    if(!outcome || !['succeeded','failed'].includes(outcome.status))throw Error('INVALID_OUTCOME');

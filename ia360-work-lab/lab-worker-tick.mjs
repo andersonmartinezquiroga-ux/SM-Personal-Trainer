@@ -18,8 +18,9 @@ export async function runLabWorkerTick({db,handlers,workerId,maxTasks=5,taskId=n
  if(typeof workerId!=="string"||!workerId.trim())throw Error("WORKER_REQUIRED");
  const store=postgresSuperbrainStore(db);
  const queue=new SuperbrainQueue(store);
- // A scoped synthetic run must not mutate unrelated expired tasks.
- const exhausted=taskId===null?await store.reapExhausted():0;
+ // Recover only the exact synthetic task in a scoped run; no ambiguous replay.
+ const exhausted=taskId===null?await store.reapExhausted():
+  await store.reapExpiredScoped(taskId,ownerId);
  const outcomes=[];
  const heartbeat=createLeaseHeartbeat(db);
  for(let i=0;i<maxTasks;i++){

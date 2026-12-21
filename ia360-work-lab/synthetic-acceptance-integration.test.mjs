@@ -18,7 +18,11 @@ test("full synthetic queue lifecycle: idempotent submit, scoped claim, lease, re
    const t=tasks.get(params[0]);
    return {rows:t?[{id:t.id,ownerId:t.ownerId,status:t.status,resultRef:t.resultRef}]:[],rowCount:t?1:0};
   }
-  if(sql.includes("LEASE_EXPIRED_REVIEW"))throw Error("SCOPED_TEST_MUST_NOT_REAP");
+  if(sql.includes("LEASE_EXPIRED_REVIEW")){
+   assert.match(sql,/WHERE id=\$1::uuid AND owner_id=\$2 AND status='running' AND lease_until < now\(\)/);
+   assert.deepEqual(params,[id,"synthetic-acceptance"]);
+   return {rows:[],rowCount:0};
+  }
   if(sql.includes("SKIP LOCKED")){
    assert.equal(params[1],id);
    assert.equal(params[2],"synthetic-acceptance");
