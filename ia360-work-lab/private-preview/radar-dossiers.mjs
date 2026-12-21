@@ -1,3 +1,4 @@
+import {mountRadarNews} from "./radar-news.mjs";
 /** Private, explicit import of a read-only Airtable snapshot. Nothing is uploaded
  * or embedded in this deployment. Record evidence is rendered as text only. */
 const FIELDS={
@@ -90,6 +91,7 @@ export function mountDossiers(doc=document){
   const content=$('dossier-detail-fields');content.replaceChildren();for(const [name,value] of Object.entries(card.raw.fields)){if(!value)continue;const term=n('dt',name),description=n('dd',value);content.append(term,description);}
   $('dossier-detail-original').href='https://airtable.com/'+SOURCES[card.source].join('/')+'/'+card.id;dialog.showModal();
  }
+ const news=mountRadarNews({doc,showDetail:r=>showDetail(toCard(r))});
  function card(c){
   const a=n('article',undefined,'dossier-card');a.dataset.group=c.group;
   const h=n('div',undefined,'dossier-card-head');h.append(n('span',undefined,'dossier-dot'),n('h3',c.entity));a.append(h);
@@ -137,7 +139,7 @@ export function mountDossiers(doc=document){
   $('dossier-layout').textContent=state.list?'Ver tarjetas laterales':'Ver lista vertical';
   $('dossier-prev-card').hidden=state.list;$('dossier-next-card').hidden=state.list;
  }
- function useSnapshot(s){state.snapshot=s;state.cards=s.records.map(toCard);state.page=0;state.group='all';state.region='all';state.front='all';state.query='';$('dossier-region').value='all';$('dossier-query').value='';updateSelect();render();}
+ function useSnapshot(s){news?.update(s).catch(()=>{$('radar-news-status').textContent='No se pudieron verificar las referencias locales.';});state.snapshot=s;state.cards=s.records.map(toCard);state.page=0;state.group='all';state.region='all';state.front='all';state.query='';$('dossier-region').value='all';$('dossier-query').value='';updateSelect();render();}
  for(const [v,label] of REGIONS){const o=n('option',label);o.value=v;$('dossier-region').append(o);}
  $('dossier-source-link').href='https://airtable.com/'+SOURCES.opportunity.join('/');
  $('dossier-history-link').href='https://airtable.com/'+SOURCES.historical.join('/');
