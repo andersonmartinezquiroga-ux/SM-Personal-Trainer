@@ -151,6 +151,12 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 #schedule-dialog select,#schedule-dialog input,#schedule-dialog textarea{width:100%;max-width:100%;font:inherit;padding:10px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px}
 #schedule-dialog .cycle-action{display:block;text-align:center;padding:12px;margin:10px 0;border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
 #schedule-dialog .cycle-note{padding:12px;background:var(--surface);border-radius:12px;line-height:1.45}#schedule-dialog [hidden]{display:none!important}
+
+.radar-quick.radar-quick-minimal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;align-items:start;gap:10px}
+.radar-quick-minimal>.news-primary,.radar-manage>summary{width:100%;max-width:none;min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:750;font-size:max(15px,calc(var(--size)*.85));border-radius:14px;border:1px solid var(--accent);background:var(--panel);padding:10px;overflow-wrap:anywhere}
+.radar-manage>summary{cursor:pointer;list-style:none}.radar-manage>summary::-webkit-details-marker{display:none}.radar-manage[open]{grid-column:1/-1}.radar-manage-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:8px;margin-top:10px}.radar-manage-items button{max-width:100%;width:100%;font-size:max(14px,calc(var(--size)*.75))}
+.radar-news-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.radar-news-filters button{flex:1 1 100px}.radar-news-filters button[aria-pressed=true]{border-color:var(--accent);background:var(--surface);font-weight:750}
+.radar-news-card{border-left:4px solid #81c9a5}.radar-news-card h3{color:var(--accent)}#radar-news-copy{margin:6px 0;width:100%}.radar-news-card button{margin-top:12px}
 </style>
 </head>
 <body>
@@ -205,13 +211,24 @@ html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px sol
 
 <section id="radar-workspace" class="radar-workspace" hidden aria-label="Radar Mundial">
  <div class="radar-shell">
-  <header class="radar-heading"><h1>Radar Mundial</h1><div class="radar-reading-actions"><button id="radar-comfort" type="button" aria-pressed="true">◐ Descanso visual</button><button id="radar-font" type="button">Aa · Letra</button></div></header>
-  <div class="radar-quick" aria-label="Accesos de Radar Mundial">
-   <button data-radar-view="applications" type="button">⌂ Inicio</button>
-   <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="news" type="button">✦ Buenas noticias</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-hidden-radar-control data-radar-view="reports" type="button">▤ Informes</button><button data-radar-view="summary" type="button">◎ Resumen</button>
-  <button data-radar-view="catalog" type="button">◉ 42 radares</button><button data-radar-view="activity" type="button">◷ Actividad</button></div>
-  <div class="radar-context"><h2 id="radar-active-title">Inicio</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
+  <header class="radar-heading"><h1>Radar Mundial</h1></header>
+  <div class="radar-quick radar-quick-minimal" aria-label="Accesos principales">
+   <button data-radar-view="news" class="news-primary" type="button">✦ Buenas noticias</button>
+   <details id="radar-manage" class="radar-manage"><summary>⚙ Gestionar Radar</summary><div class="radar-manage-items">
+    <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="summary" type="button">◎ Resumen</button><button data-radar-view="catalog" type="button">◉ 42 radares</button><button data-radar-view="applications" type="button">⌂ Fichas y copia privada</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="activity" type="button">◷ Actividad y comandos</button><button data-radar-view="reports" type="button">Notas guardadas</button>
+    <button id="radar-comfort" type="button" aria-pressed="true">◐ Descanso visual</button><button id="radar-font" type="button">Aa · Letra</button>
+   </div></details>
+  </div>
+  <div class="radar-context"><h2 id="radar-active-title">Buenas noticias</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
   <p id="radar-notice" role="status" aria-live="polite"></p>
+  <section class="radar-pane" data-radar-pane="news" id="radar-news" hidden>
+   <p id="radar-news-count" class="radar-meta"></p>
+   <div class="radar-news-filters" role="group" aria-label="Novedades por periodo"><button type="button" data-news-filter="new" aria-pressed="true">Sin reportar</button><button type="button" data-news-filter="hour" aria-pressed="false">Última hora</button><button type="button" data-news-filter="all" aria-pressed="false">Todas</button></div>
+   <button id="radar-news-copy" class="radar-primary" type="button" disabled>Copiar reporte sin repetir</button>
+   <button id="radar-news-load" type="button">Cargar copia privada</button>
+   <p id="radar-news-status" class="radar-meta" role="status" aria-live="polite"></p><p id="radar-news-incomplete" class="radar-meta"></p><div id="radar-news-list"></div>
+   <p class="radar-meta">Un acuse de envío no confirma aprobación, contrato, dinero ni donación. Las marcas de reportado se guardan en este navegador; no son sincronización en nube.</p>
+  </section>
   <section class="radar-pane" data-radar-pane="commands">
    <form id="radar-command-form">
     <label for="radar-scope">¿A quién va dirigida la instrucción?</label>
