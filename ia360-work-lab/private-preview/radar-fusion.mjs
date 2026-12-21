@@ -75,10 +75,11 @@ export function mountRadar(doc=document){
   if(!['commands','news','important','urgent','reports','catalog','applications','activity','summary'].includes(viewName))return;
   view=viewName;openReport=null;
   doc.querySelectorAll('[data-radar-view]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.radarView===viewName)));
-  doc.querySelectorAll('[data-radar-pane]').forEach(p=>p.hidden=p.dataset.radarPane!==viewName&&!(p.dataset.radarPane==='records'&&['news','important','urgent','reports','activity'].includes(viewName)));
+  doc.querySelectorAll('[data-radar-pane]').forEach(p=>p.hidden=p.dataset.radarPane!==viewName&&!(p.dataset.radarPane==='records'&&['important','urgent','reports','activity'].includes(viewName)));
   const title={commands:'Comandos',news:'Buenas noticias',important:'Gestiones importantes',urgent:'Urgentes',reports:'Informes',catalog:'Mapa de los 42 radares',applications:'Inicio',activity:'Actividad y comandos',summary:'Resumen'}[viewName];
   $('radar-active-title').textContent=title;
-  if(['news','important','urgent','reports','activity'].includes(viewName))renderRecords();
+  if(['important','urgent','reports','activity'].includes(viewName))renderRecords();
+  if($('radar-manage'))$('radar-manage').open=false;
   if(viewName==='catalog')renderCatalog();
   if(viewName==='summary')renderSummary();
   info('');closeDrawer();$('radar-workspace').scrollTo({top:0,behavior:'instant'});
@@ -92,7 +93,7 @@ export function mountRadar(doc=document){
  }
  function showReport(id){
   const r=records.find(x=>x.kind==='report'&&x.id===id);if(!r)return;
-  const detailView=['news','important','urgent'].includes(view)?view:(['news','important','urgent'].includes(r.category)?r.category:'news');display(detailView);openReport=id;
+  const detailView=['important','urgent'].includes(view)?view:(['important','urgent'].includes(r.category)?r.category:'reports');display(detailView);openReport=id;
   const detail=$('radar-record-detail');detail.replaceChildren(node('h2',r.title),node('p',r.date+' · '+labels[r.category]+' · Registro local no verificado','radar-meta'),node('div',r.body,'radar-report-body'));
   if(r.source)detail.append(node('p','Fuente indicada: '+r.source,'radar-meta'));
   detail.append(button('Volver',()=>{openReport=null;renderRecords();}));detail.hidden=false;$('radar-record-list').hidden=true;$('radar-report-tools').hidden=false;
@@ -204,6 +205,6 @@ export function mountRadar(doc=document){
  doc.querySelectorAll('[data-radar-view]').forEach(b=>b.addEventListener('click',()=>display(b.dataset.radarView)));
  doc.addEventListener('sjm-radar-view',e=>display(e.detail));
  doc.addEventListener('sjm-radar-leave',()=>{summary=null;queryResult=null;controller?.abort();});
- renderHistory();updateScope();display('applications');
+ renderHistory();updateScope();display('news');
 }
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>mountRadar());else mountRadar();}
