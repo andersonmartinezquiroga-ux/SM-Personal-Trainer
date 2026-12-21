@@ -75,10 +75,10 @@ export function mountRadar(doc=document){
   if(!['commands','news','important','urgent','reports','catalog','applications','activity','summary'].includes(viewName))return;
   view=viewName;openReport=null;
   doc.querySelectorAll('[data-radar-view]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.radarView===viewName)));
-  doc.querySelectorAll('[data-radar-pane]').forEach(p=>p.hidden=p.dataset.radarPane!==viewName&&!(p.dataset.radarPane==='records'&&['news','important','urgent','reports','applications','activity'].includes(viewName)));
-  const title={commands:'Comandos',news:'Buenas noticias',important:'Gestiones importantes',urgent:'Urgentes',reports:'Informes',catalog:'Mapa de los 42 radares',applications:'Candidaturas y respuestas',activity:'Actividad y comandos',summary:'Consulta del resumen'}[viewName];
+  doc.querySelectorAll('[data-radar-pane]').forEach(p=>p.hidden=p.dataset.radarPane!==viewName&&!(p.dataset.radarPane==='records'&&['news','important','urgent','reports','activity'].includes(viewName)));
+  const title={commands:'Comandos',news:'Buenas noticias',important:'Gestiones importantes',urgent:'Urgentes',reports:'Informes',catalog:'Mapa de los 42 radares',applications:'Candidaturas y expedientes',activity:'Actividad y comandos',summary:'Consulta del resumen'}[viewName];
   $('radar-active-title').textContent=title;
-  if(['news','important','urgent','reports','applications','activity'].includes(viewName))renderRecords();
+  if(['news','important','urgent','reports','activity'].includes(viewName))renderRecords();
   if(viewName==='catalog')renderCatalog();
   if(viewName==='summary')renderSummary();
   info('');closeDrawer();$('radar-workspace').scrollTo({top:0,behavior:'instant'});
