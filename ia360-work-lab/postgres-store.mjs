@@ -3,6 +3,10 @@
  * pg-compatible client with query(sql, params); this file opens no connection.
  * Requires ia360_superbrain_tasks_lab schema, isolated from Radar permissions.
  */
+function assertReceiptIdentity(id,ownerId){
+ if(typeof ownerId!=="string"||!ownerId.trim()||ownerId!==ownerId.trim())throw Error("UNAUTHORIZED");
+ if(typeof id!=="string"||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))throw Error("INVALID_TASK_ID");
+}
 export function postgresSuperbrainStore(db){
  if(!db||typeof db.query!=="function")throw Error("DB_CLIENT_REQUIRED");
  const table="ia360_superbrain_tasks_lab";
@@ -18,10 +22,12 @@ export function postgresSuperbrainStore(db){
    if(!r.rows[0])throw Error("TASK_IDEMPOTENCY_CONFLICT");
    return r.rows[0];
   },
-  async get(id,ownerId=null){
+  // Receipt reads are always owner-scoped; worker operations use claim/finish.
+  async get(id,ownerId){
+   assertReceiptIdentity(id,ownerId);
    const r=await db.query(`SELECT id,owner_id AS "ownerId",status,result_ref AS "resultRef",
-     error_code AS "errorCode" FROM ${table} WHERE id=$1 AND ($2::text IS NULL OR owner_id=$2)`,[id,ownerId]);
-   return r.rows[0]??null;
+     error_code AS "errorCode" FROM ${table} WHERE id=$1 AND owner_id=$2`,[id,ownerId]);
+   const row=r.rows[0];return row?.ownerId===ownerId&&row.id===id?row:null;
   },
   // Explicit, owner-scoped approval. A task must be awaiting approval;
   // no automatic approval or execution occurs during submission.
@@ -103,10 +109,10 @@ export function postgresIA360AdmissionStore(db,{approveTask}={}){
    return safeResult(prior.rows[0],t);
   },
   async get(id,ownerId){
-   if(typeof ownerId!=="string"||!ownerId.trim())throw Error("UNAUTHORIZED");
+   assertReceiptIdentity(id,ownerId);
    const r=await db.query(`SELECT id,owner_id AS "ownerId",status,result_ref AS "resultRef",
      error_code AS "errorCode" FROM public.ia360_superbrain_tasks_lab WHERE id=$1 AND owner_id=$2`,[id,ownerId]);
-   const row=r.rows[0];return row?.ownerId===ownerId?row:null;
+   const row=r.rows[0];return row?.ownerId===ownerId&&row.id===id?row:null;
   },
   ...(approveTask?{async approve(id,ownerId){
    if(typeof ownerId!=="string"||!ownerId.trim())throw Error("UNAUTHORIZED");

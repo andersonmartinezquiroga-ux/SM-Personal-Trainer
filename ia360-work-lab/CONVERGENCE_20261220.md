@@ -29,3 +29,9 @@ Run targeted regressions:
 ```
 node --test ia360-convergence.test.mjs restricted-admission.test.mjs ia360-server-mount.test.mjs postgres-store.test.mjs
 ```
+
+## Owner guard — 20 Dec 2026
+
+Both PostgreSQL receipt adapters now require an explicit, nonblank exact owner and valid task UUID before any query. The SQL is always `WHERE id=$1 AND owner_id=$2`; neither missing-owner bypass nor mismatched-owner/receipt return is allowed. Worker-only claim/finish/heartbeat operations remain separate and unchanged. No database schema, credential, permission, production or schedule changes.
+
+Verified against the exact convergence branch module blobs: `node --test *.test.mjs` → 136 passing, 0 failing locally (including four new direct-store regression tests). This is local synthetic coverage, not an authenticated live Render worker or hosted receipt acceptance. The existing planner DSN and verified owner-session binding still must be mounted on the approved hosted lab service; no new secrets or broad privileges. 
