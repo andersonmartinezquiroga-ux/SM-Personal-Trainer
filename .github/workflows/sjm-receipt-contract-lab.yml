@@ -5,6 +5,8 @@ on:
       - lab/sjm-ten-superbrains-20261215
     paths:
       - 'supercerebro360/tests/test_receipt_contract_20261222.py'
+      - 'supercerebro360/tests/test_command_lifecycle_lab_20261222.py'
+      - 'supercerebro360/command_lifecycle_lab_20261222.py'
       - '.github/workflows/sjm-receipt-contract-lab.yml'
   workflow_dispatch:
 
@@ -23,3 +25,5 @@ jobs:
           python-version: '3.11'
       - name: Verify offline receipt contract
         run: python -m unittest discover -s supercerebro360/tests -p 'test_receipt_contract_20261222.py' -v
+      - name: Verify offline command lifecycle
+        run: python -m unittest discover -s supercerebro360/tests -p 'test_command_lifecycle_lab_20261222.py' -v
