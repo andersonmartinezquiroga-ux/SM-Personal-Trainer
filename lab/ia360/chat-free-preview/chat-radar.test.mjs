@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {radarCommand,consultRadar,freeModelContext} from './chat-radar.mjs';
+const summary={schema:1,source:'Airtable',historical_records:2,opportunities_total:3,opportunity_statuses:[{status:'Respuesta recibida',count:1},{status:'Identificada',count:2}],scope:'aggregate_only',individual_receipts_verified:false,dispatchAuthorized:false};
+const digest=createHash('sha256').update(JSON.stringify(summary)).digest('hex');
+const payload={state:'complete',captured_at:'2026-12-21T12:00:00.000Z',snapshot_sha256:digest,summary};
+const now=Date.parse('2026-12-21T13:00:00Z');
+test('only explicit read-only commands are routed',()=>{assert.ok(radarCommand('¿Buenas noticias de Radar Mundial?'));assert.ok(!radarCommand('envíe 100 candidaturas en Radar Mundial'));});
+test('one read-only request; verified snapshot; no external model',async()=>{let n=0;const r=await consultRadar({now,fetcher:async(url,opt)=>{n++;assert.equal(url,'/api/radar-aggregate');assert.equal(opt.method,'GET');return Response.json(payload)}});assert.equal(n,1);assert.equal(r.digest,digest);assert.match(r.text,/Oportunidades: 3/);assert.match(r.text,/no acuses individuales verificados/);});
+test('older same snapshot is not presented as new news',async()=>{const r=await consultRadar({now:now+2*86400000,lastDigest:digest,fetcher:async()=>Response.json(payload)});assert.match(r.text,/más de 24 horas/);assert.match(r.text,/misma copia ya fue consultada/);});
+test('foreign or expired preview and tampered data rejected',async()=>{await assert.rejects(consultRadar({now,fetcher:async()=>new Response('',{status:403})}),/no tiene autorización/);await assert.rejects(consultRadar({now,fetcher:async()=>Response.json({...payload,snapshot_sha256:'0'.repeat(64)})}),/INVALID_DIGEST/);});
+test('private Radar messages never included in OpenRouter context',()=>{const x=freeModelContext({draft:'Hola',messages:[{role:'user',content:'Radar',local:true},{role:'assistant',content:'Datos privados',local:true},{role:'user',content:'Pregunta normal'},{role:'assistant',content:'Respuesta normal'}]});assert.deepEqual(x,[{role:'user',content:'Pregunta normal'},{role:'assistant',content:'Respuesta normal'},{role:'user',content:'Hola'}]);});

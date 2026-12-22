@@ -16,6 +16,6 @@ form{padding:.65rem .8rem max(.65rem,env(safe-area-inset-bottom));border-top:1px
 <main><header><strong>IA 360</strong><span id="status" role="status">Comprobando motor…</span></header>
 <section id="messages" aria-live="polite" aria-label="Mensajes"></section>
 <form id="composer"><textarea id="draft" rows="2" maxlength="20000" aria-label="Escriba su mensaje" placeholder="¿En qué puedo ayudarle?"></textarea>
-<div class="actions"><button type="button" id="attach" aria-label="Adjuntar archivo de texto">＋ Texto</button><input type="file" id="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"><button type="button" id="mic">Dictar</button><button type="button" id="voice">Leer</button><button id="send" type="submit" disabled>Enviar</button></div>
-<p id="notice" role="status">Historial en este navegador. Los mensajes que envíe se procesarán con el modelo gratuito; no adjunte datos sensibles.</p></form></main>
+<div class="actions"><button type="button" id="attach" aria-label="Adjuntar archivo de texto">＋ Texto</button><input type="file" id="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"><button type="button" id="mic">Dictar</button><button type="button" id="voice">Leer</button><button type="button" id="radar">Radar</button><button id="send" type="submit" disabled>Enviar</button></div>
+<p id="notice" role="status">Historial en este navegador. Los mensajes generales se procesan con el modelo gratuito. Radar consulta solo su lector privado, incluso si el motor no está configurado. No adjunte datos sensibles.</p></form></main>
 <script type="module" src="/chat-cloud.mjs"></script></body></html>
