@@ -20,7 +20,7 @@ def validate_receipt(receipt, expected_command_id):
     try:
         stamp = datetime.fromisoformat(receipt["timestamp"].replace("Z", "+00:00"))
         return stamp.tzinfo is not None and stamp.utcoffset() is not None
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, AttributeError):
         return False
 
 class ReceiptContractTests(unittest.TestCase):
@@ -41,6 +41,14 @@ class ReceiptContractTests(unittest.TestCase):
 
     def test_rejects_invalid_status(self):
         self.receipt["status"] = "done-ish"
+        self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
+
+    def test_rejects_nonstring_timestamp(self):
+        self.receipt["timestamp"] = 12345
+        self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
+
+    def test_rejects_malformed_digest(self):
+        self.receipt["evidence_sha256"] = "g" * 64
         self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
 
     def test_rejects_naive_timestamp(self):
