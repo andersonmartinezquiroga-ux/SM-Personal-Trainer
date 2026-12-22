@@ -43,6 +43,18 @@ class ReceiptContractTests(unittest.TestCase):
         self.receipt["status"] = "done-ish"
         self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
 
+    def test_rejects_missing_correlation(self):
+        self.receipt["correlation_id"] = ""
+        self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
+
+    def test_rejects_empty_actor(self):
+        self.receipt["actor"] = ""
+        self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
+
+    def test_rejects_uppercase_digest(self):
+        self.receipt["evidence_sha256"] = "A" * 64
+        self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
+
     def test_rejects_nonstring_timestamp(self):
         self.receipt["timestamp"] = 12345
         self.assertFalse(validate_receipt(self.receipt, "cmd-1"))
