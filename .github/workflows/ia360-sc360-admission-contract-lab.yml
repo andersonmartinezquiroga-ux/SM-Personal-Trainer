@@ -1,0 +1,20 @@
+name: IA360 SC360 admission contract lab
+on:
+  push:
+    branches:
+      - lab/ia360-work-command-contract-20261222
+    paths:
+      - 'ia360-work-lab/sc360-command-adapter.mjs'
+      - 'ia360-work-lab/sc360-command-adapter.test.mjs'
+      - '.github/workflows/ia360-sc360-admission-contract-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  admission-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test SC360 authenticated admission mapping (offline only)
+        run: node --test ia360-work-lab/sc360-command-adapter.test.mjs
