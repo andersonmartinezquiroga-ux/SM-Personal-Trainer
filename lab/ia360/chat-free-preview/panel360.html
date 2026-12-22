@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="es" data-theme="medianoche" data-motion="on" data-history="off">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light"><meta name="robots" content="noindex,nofollow">
+<title>IA 360 SJM · Centro de trabajo</title>
+<style>
+:root{--bg:#081323;--panel:#16253c;--surface:#274465;--fg:#f4faff;--accent:#8bc4ff;--line:#587a9e;--size:18px;color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-size:var(--size);color:var(--fg);background:var(--bg);display:flex;flex-direction:column}
+button,a,select,input{font:inherit}button,a{touch-action:manipulation}button{color:inherit;cursor:pointer;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:var(--panel);border-radius:12px;min-height:44px}button:hover,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button[aria-current=page]{background:var(--surface);border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}a{color:var(--accent)}button:disabled{cursor:wait;opacity:.65}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(105deg,var(--panel),var(--bg));border-bottom:1px solid var(--line);flex:none;z-index:3}
+.brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font-weight:750;letter-spacing:-.5px}.mark{display:grid;place-items:center;width:39px;height:39px;border:1px solid var(--accent);border-radius:12px;background:linear-gradient(145deg,var(--surface),var(--bg));color:var(--accent);font-weight:850;font-size:22px}
+.radar-top{display:flex;align-items:center;gap:10px;margin-left:auto;padding:7px 13px;border-color:var(--accent);background:linear-gradient(135deg,var(--surface),var(--panel));font-weight:700;color:var(--fg)}.radar-top .globe{font-size:23px}.radar-top .radar-word{line-height:1.15;text-align:left}.radar-top small{display:block;font-size:12px;font-weight:500;color:var(--accent)}
+.icon-button{padding:0 13px;font-size:21px}.workspace{display:flex;flex:1;min-height:0;position:relative}.nav{width:246px;flex:none;background:var(--panel);padding:15px 12px;display:flex;flex-direction:column;gap:6px;overflow:auto;border-right:1px solid var(--line)}
+.nav button{text-align:left;padding:10px 12px;display:flex;align-items:center;gap:11px;border-color:transparent;background:transparent;flex:none;line-height:1.22}.nav button[aria-current=page]{background:var(--surface);border-color:var(--accent)}.nav .nav-icon{min-width:26px;text-align:center;font-size:20px;color:var(--accent)}.nav h2{font-size:12px;color:var(--accent);letter-spacing:.09em;text-transform:uppercase;margin:14px 10px 4px;font-weight:650}
+.nav .primary{border:1px solid var(--line);background:var(--bg);margin-bottom:4px;font-weight:650}.nav .bottom{margin-top:auto}.main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--surface) 40%,transparent),transparent 60%),var(--bg)}
+.modulebar{display:flex;align-items:center;gap:9px;min-height:45px;padding:5px 16px;background:var(--bg);border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent);flex:none}.modulebar strong{font-size:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.modulebar a,.modulebar button{font-size:.82em;min-height:34px;padding:5px 10px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.modulebar a{border:1px solid var(--line);border-radius:9px;white-space:nowrap}.modulebar a:hover{text-decoration:underline}
+.frames{position:relative;flex:1;min-height:0}.frames iframe{display:block;border:0;width:100%;height:100%;background:var(--bg)}.frames iframe[hidden]{display:none}.status{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:1;text-align:center;padding:22px;pointer-events:none}.status[hidden]{display:none}.status p{color:var(--accent)}.status .spinner{display:inline-block;border:3px solid var(--line);border-top-color:var(--accent);width:26px;height:26px;border-radius:50%;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+dialog{color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:20px;max-width:min(540px,calc(100% - 24px));width:100%;max-height:calc(100dvh - 28px);padding:19px;box-shadow:0 24px 72px #0008;overflow:auto}dialog::backdrop{background:#0009;backdrop-filter:blur(6px)}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.dialog-head h2{font-size:1.25em;margin:0}.settings-section{margin:20px 0}.settings-section h3{font-size:1em;margin:0 0 10px}.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.theme-button{display:flex;align-items:center;text-align:left;padding:9px;gap:9px;min-width:0}.theme-button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:0}.swatch{width:25px;height:25px;border-radius:50%;flex:none;border:2px solid #ffffff50}.settings-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.settings-row select{background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:7px;border-radius:8px;max-width:50%}.settings-row input{width:23px;height:23px;accent-color:var(--accent)}.hint{font-size:.84em;line-height:1.4;color:var(--accent)}.reset{width:100%;margin-top:6px}.mobile-menu{display:none}.shade{display:none}html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-motion=on] button{transition:background .15s ease,border-color .15s ease}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:760px){.top{gap:7px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}.brand{gap:6px;font-size:17px}.mark{width:32px;height:32px;font-size:18px}.radar-top{gap:5px;padding:6px 8px;min-height:44px;font-size:15px}.radar-top small{font-size:10px}.radar-top .globe{font-size:17px}.mobile-menu{display:block}.icon-button{padding:0 10px;min-width:44px}.nav{position:absolute;inset:0 auto 0 0;width:min(86vw,310px);z-index:4;transform:translateX(-105%);box-shadow:8px 0 35px #0005}.nav.open{transform:translateX(0)}html[data-motion=on] .nav{transition:transform .18s ease}.shade:not([hidden]){display:block;position:absolute;inset:0;background:#0008;z-index:3;border:0;border-radius:0}.modulebar{padding:5px 9px;gap:5px;min-height:42px}.modulebar a,.modulebar button{min-height:36px;padding:3px 7px}.modulebar strong{font-size:15px}.frames{padding-bottom:env(safe-area-inset-bottom)}}
+@media(max-width:360px){.brand>span:last-child{font-size:14px}.radar-top small{display:none}.radar-top{font-size:14px}.top{gap:5px}.icon-button{min-width:40px;padding:0 8px}}
+
+/* SJM Fusion — one navigation surface, metallic accents and a low-cost ambient design. */
+:root{--rail-width:254px;--chrome:color-mix(in srgb,var(--bg) 76%,var(--panel));--muted:color-mix(in srgb,var(--fg) 65%,transparent)}
+body{background:var(--bg)}
+.top{min-height:68px;padding:10px 20px;gap:12px;background:linear-gradient(112deg,color-mix(in srgb,var(--panel) 75%,var(--bg)),var(--bg) 65%);border-bottom:1px solid color-mix(in srgb,var(--accent) 33%,transparent);box-shadow:0 5px 22px #0002;position:relative}
+.top:after{content:'';position:absolute;bottom:-1px;left:0;width:38%;height:1px;background:linear-gradient(90deg,var(--accent),transparent);pointer-events:none}
+.brand{gap:10px;flex:none}.mark{width:46px;height:46px;border-radius:15px;border-color:color-mix(in srgb,var(--accent) 70%,transparent);background:linear-gradient(145deg,var(--surface),var(--bg));box-shadow:inset 0 0 16px color-mix(in srgb,var(--accent) 13%,transparent),0 0 18px color-mix(in srgb,var(--accent) 12%,transparent);font-size:21px;letter-spacing:-.07em}
+.brand-text{display:flex;flex-direction:column;line-height:1.1;gap:4px}.brand-text strong{font-size:19px;letter-spacing:-.045em}.brand-text>span{font-size:12px;letter-spacing:.03em;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.radar-top{margin-left:auto;border-radius:13px;padding:9px 15px;min-height:46px;gap:10px;border:1px solid color-mix(in srgb,var(--accent) 72%,transparent);background:linear-gradient(135deg,var(--surface),var(--panel));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 25%,transparent),0 3px 18px color-mix(in srgb,var(--accent) 10%,transparent)}
+.radar-top .globe{display:grid;place-items:center;width:30px;height:30px;flex:none;border:1px solid var(--accent);border-radius:50%;color:var(--accent);font-size:24px;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 18%,transparent)}
+.radar-top small{font-size:11px;letter-spacing:.02em}
+.icon-button{border-radius:12px;min-width:44px;min-height:44px;border-color:color-mix(in srgb,var(--line) 45%,transparent);background:color-mix(in srgb,var(--panel) 55%,var(--bg))}
+.history-button{display:flex;align-items:center;gap:8px;font-size:17px}.history-button>span:first-child{font-size:22px;color:var(--accent)}.wide-label{font-size:14px;font-weight:650}.history-button[aria-pressed=true]{border-color:var(--accent);background:var(--surface)}
+.nav{width:var(--rail-width);padding:17px 12px;background:linear-gradient(165deg,color-mix(in srgb,var(--panel) 75%,var(--bg)),var(--bg));border-right:1px solid color-mix(in srgb,var(--line) 48%,transparent);gap:5px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.nav button{border-radius:12px;padding:10px 12px;gap:9px;font-size:clamp(14px,.96em,23px);font-weight:540;min-height:46px}.nav .nav-icon{font-size:21px;width:26px;min-width:26px;color:var(--accent);display:grid;place-items:center}.nav .new-chat{background:linear-gradient(115deg,var(--surface),var(--panel));border:1px solid color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:0 6px 18px #0002;margin-bottom:7px;font-weight:730}
+.nav h2{color:var(--muted);font-size:11px;letter-spacing:.09em;font-weight:700;margin:17px 12px 5px}.nav button[aria-current=page]{color:var(--fg);background:linear-gradient(100deg,color-mix(in srgb,var(--surface) 85%,var(--bg)),color-mix(in srgb,var(--panel) 70%,transparent));border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:inset 3px 0 0 var(--accent),0 2px 10px #0002}
+.nav .bottom{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--line) 30%,transparent)}
+.main{background:var(--bg)}.frames iframe{background:var(--bg)}
+html[data-history=on] .nav{display:none!important}
+html[data-history=on] #menu{display:inline-flex;align-items:center;justify-content:center}
+.module-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:14px}
+.module-actions button,.module-actions a{padding:9px 12px}
+.module-actions a{border:1px solid var(--line);border-radius:10px;text-decoration:none}
+dialog{background:linear-gradient(150deg,var(--panel),var(--bg));border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+@media(max-width:760px){
+ .top{min-height:60px;gap:6px;padding:7px 8px;padding-top:max(7px,env(safe-area-inset-top))}.brand{gap:5px}.mark{width:32px;height:32px;border-radius:10px;font-size:17px}.brand-text strong{font-size:15px}.brand-text>span{display:none}
+ .radar-top{min-height:44px;gap:5px;padding:6px 7px;font-size:14px}.radar-top .globe{width:21px;height:21px;font-size:17px}.radar-top small{display:none}
+ .icon-button{min-width:44px;min-height:44px;padding:0 9px}.history-button{justify-content:center}.wide-label{display:none}
+ .nav{width:min(88vw,320px);padding-top:12px}.nav button{font-size:var(--size)}
+ html[data-history=on] .nav.open{display:none!important}
+}
+@media(max-width:365px){.brand-text{display:none}.top{gap:5px;padding-inline:6px}.radar-top{font-size:13px}.mark{width:31px;height:31px}.icon-button{min-width:41px;padding:0 7px}}
+
+/* Unified Radar and live accessibility */
+[hidden]{display:none!important}
+.nav-group{display:flex;flex-direction:column;gap:5px;min-height:100%}
+#radar-nav{display:none!important}#global-nav{display:flex}
+.nav button{font-size:var(--size);white-space:normal;overflow-wrap:anywhere}
+.nav h2{font-size:max(12px,calc(var(--size)*.68));letter-spacing:.04em}
+.radar-top{font-size:16px}
+#preferences{font-size:18px}#font-live{font-size:var(--size);overflow-wrap:anywhere;line-height:1.35;max-height:150px;overflow:auto}
+.font-adjust{display:grid;gap:10px;margin:12px 0}.font-stepper{display:flex;gap:10px;align-items:center}.font-stepper button{min-width:44px;font-size:22px}.font-stepper input{min-width:0;width:90px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}.font-adjust input[type=range]{width:100%;accent-color:var(--accent)}
+.radar-workspace{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;font-size:var(--size);color:var(--fg);scrollbar-width:thin;padding:clamp(12px,3vw,34px);padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.radar-shell{max-width:1150px;margin:auto;min-width:0}.radar-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.radar-heading h1{font-size:calc(var(--size)*1.6);letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}.radar-heading p{margin:5px 0;color:var(--muted)}
+.radar-workspace button,#radar-report-dialog button{padding:9px 13px;white-space:normal;overflow-wrap:anywhere;max-width:100%}.radar-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px;margin:18px 0}.radar-quick button{text-align:left;background:linear-gradient(135deg,var(--panel),var(--bg));border-color:var(--line);min-height:54px}.radar-quick button[aria-current=true],#radar-nav button[aria-current=true]{background:var(--surface);border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.radar-context{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0 5px}.radar-context h2{font-size:calc(var(--size)*1.3);line-height:1.25;margin:0;overflow-wrap:anywhere}.radar-context a{font-size:max(14px,calc(var(--size)*.76));overflow-wrap:anywhere}
+.radar-pane{min-width:0}.radar-pane p{line-height:1.5;overflow-wrap:anywhere}.radar-card,.radar-record-card,.radar-empty-card{background:linear-gradient(150deg,var(--panel),var(--bg));border:1px solid var(--line);border-radius:15px;padding:clamp(12px,2.5vw,21px);margin:12px 0;overflow-wrap:anywhere}.radar-card h3,.radar-record-card h3{margin-top:0;font-size:1.12em}.radar-meta,.radar-empty,.radar-date{font-size:max(14px,calc(var(--size)*.8));color:var(--muted);line-height:1.45;overflow-wrap:anywhere}.radar-actions{display:flex;align-items:stretch;flex-wrap:wrap;gap:10px;margin:13px 0}.radar-primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.radar-workspace label,#radar-report-dialog label{font-weight:640;display:block;margin:13px 0 6px;overflow-wrap:anywhere}.radar-workspace input:not([type=checkbox]),.radar-workspace select,.radar-workspace textarea,#radar-report-dialog input,#radar-report-dialog select,#radar-report-dialog textarea,#radar-history-search{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px;min-width:0;max-width:100%;resize:vertical;line-height:1.4}.radar-workspace textarea,#radar-report-dialog textarea{white-space:pre-wrap;overflow-wrap:anywhere}.radar-select-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:360px;overflow:auto;gap:5px;padding:7px;border:1px solid var(--line);border-radius:10px}.radar-select-list .radar-scope-option{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px;line-height:1.3;font-weight:450}.radar-scope-option input{accent-color:var(--accent);width:22px;height:22px;flex:none}
+.radar-report-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.radar-history-item{width:100%;overflow-wrap:anywhere}.radar-date{margin:10px 3px 2px}.radar-record-list{margin-top:10px}.radar-summary-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.radar-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.radar-metric{padding:15px;background:var(--surface);border-radius:12px;overflow-wrap:anywhere}.radar-metric strong{display:block;font-size:1.5em}.radar-metric span{display:block;font-size:.9em}#radar-notice:empty{display:none}#radar-notice{padding:12px;border-radius:10px;border:1px solid var(--line);line-height:1.45;overflow-wrap:anywhere}#radar-notice[data-kind=error],#radar-report-error:not(:empty){color:#ff917e}#radar-report-dialog{font-size:var(--size)}#radar-report-dialog .dialog-head{align-items:flex-start}
+#radar-catalog-list section{border:1px solid var(--line);padding:14px;border-radius:14px;margin:12px 0}#radar-catalog-list article{margin:8px 0;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}#radar-catalog-list h3,#radar-catalog-list h4{margin:6px 0}
+@media(max-width:760px){.radar-quick{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}.radar-heading h1{font-size:calc(var(--size)*1.35)}.radar-top{font-size:14px}.radar-workspace{padding:12px}.radar-context{margin-top:18px}.radar-actions>*{flex:1 1 auto}}
+@media(max-width:365px){.radar-top{font-size:13px}}
+/* Historical Radar modules: original color semantics, native UI, accessible swipe. */
+.dossier-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:0 0 16px}.dossier-head>div{min-width:0;flex:1 1 260px}.dossier-head p{margin:5px 0}.dossier-head button{flex:0 1 auto}.dossier-source-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.dossier-source-buttons button{flex:1 1 180px}.dossier-source-buttons button[aria-pressed=true]{border-color:var(--accent);background:var(--surface);box-shadow:inset 0 -3px var(--accent)}.dossier-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;align-items:end}.dossier-filter-grid>div{min-width:0}.dossier-group[data-group=red],.dossier-card[data-group=red],.dossier-state[data-group=red]{--state-color:#fa7777}.dossier-group[data-group=blue],.dossier-card[data-group=blue],.dossier-state[data-group=blue]{--state-color:#6ab4ff}.dossier-group[data-group=yellow],.dossier-card[data-group=yellow],.dossier-state[data-group=yellow]{--state-color:#e9c65d}.dossier-group[data-group=green],.dossier-card[data-group=green],.dossier-state[data-group=green]{--state-color:#4fca9a}.dossier-group[data-group=gray],.dossier-card[data-group=gray],.dossier-state[data-group=gray]{--state-color:#9daabf}.dossier-groups{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:12px 0;scrollbar-width:thin}.dossier-group{flex:0 0 auto;max-width:min(80%,260px);scroll-snap-align:start;border-color:var(--state-color,var(--accent))!important;border-left:5px solid var(--state-color,var(--accent))!important;background:var(--panel);text-align:left;white-space:normal}.dossier-group[aria-pressed=true]{background:color-mix(in srgb,var(--state-color,var(--accent)) 23%,var(--bg));outline:2px solid var(--state-color,var(--accent));outline-offset:-2px}.dossier-controls,.dossier-page-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}.dossier-controls button,.dossier-page-controls button{font-size:max(14px,calc(var(--size)*.8))}.dossier-page-controls output{font-size:max(14px,calc(var(--size)*.85))}.dossier-rail{display:flex;align-items:stretch;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:4px 2px 14px;min-width:0}.dossier-rail[data-layout=list]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));overflow:visible}.dossier-card{flex:0 0 min(82%,330px);min-width:0;scroll-snap-align:start;border:1px solid var(--line);border-top:4px solid var(--state-color,var(--line));border-radius:15px;background:linear-gradient(150deg,var(--panel),var(--bg));padding:15px;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}.dossier-card h3,.dossier-card p{margin:0}.dossier-card h3{font-size:1.15em;line-height:1.25}.dossier-card p{line-height:1.45}.dossier-card .dossier-open{margin-top:auto;border-color:var(--state-color,var(--line))}.dossier-state{display:block;background:color-mix(in srgb,var(--state-color,var(--line)) 14%,var(--bg));border-left:4px solid var(--state-color,var(--line));padding:7px 9px;border-radius:6px;font-size:max(14px,calc(var(--size)*.8));line-height:1.35;overflow-wrap:anywhere}.dossier-small{font-size:max(14px,calc(var(--size)*.75));color:var(--muted);overflow-wrap:anywhere}.dossier-next{font-size:max(14px,calc(var(--size)*.88))}#dossier-status[data-kind=error]{color:#ff9180}#dossier-status:empty{display:none}#dossier-detail{font-size:var(--size);width:min(780px,calc(100% - 24px));max-width:780px;overflow-wrap:anywhere}#dossier-detail dt{font-weight:750;color:var(--accent);margin:18px 0 5px}#dossier-detail dd{margin:0;white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere}#dossier-close-detail{min-width:44px}
+@media(max-width:760px){.dossier-card{flex-basis:min(90%,330px)}.dossier-controls button,.dossier-page-controls button{flex:1 1 110px}.dossier-head button{width:100%}.dossier-source-buttons button{flex-basis:130px}.dossier-filter-grid{grid-template-columns:1fr}.dossier-group{max-width:80%}}
+/* SJM reading mode: muted surfaces, status rings, no saturated panels. */
+html[data-radar-comfort=soft] :is(#radar-workspace,#radar-nav,#dossier-detail,#radar-report-dialog){--bg:#17212c;--panel:#202d3a;--surface:#2a3948;--fg:#e0e6eb;--accent:#a3c4df;--line:#596b7b;--muted:#b8c4cf;color-scheme:dark;color:var(--fg);background:var(--bg)}
+html[data-radar-comfort=soft] #radar-nav{border-color:var(--line)}
+html[data-radar-comfort=soft] #radar-workspace :is(.radar-quick button,.radar-card,.dossier-card,.dossier-source-buttons button,.radar-pane input,.radar-pane select,.radar-pane textarea){background:var(--panel);border-color:var(--line);box-shadow:none}
+html[data-radar-comfort=soft] #radar-workspace .radar-quick button[aria-current=true],html[data-radar-comfort=soft] #radar-workspace .dossier-source-buttons button[aria-pressed=true]{background:var(--surface);border-color:var(--accent);box-shadow:none}
+html[data-radar-comfort=soft] #radar-workspace .radar-primary{background:#b3cce0;color:#18242e;border-color:#b3cce0}
+.radar-reading-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.radar-reading-actions button{font-size:max(14px,calc(var(--size)*.68));padding:7px 10px;min-height:44px;color:var(--fg);background:var(--panel);border-color:var(--line)}
+.radar-heading{align-items:center}.radar-heading h1{font-size:calc(var(--size)*1.3)}
+.radar-quick{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:7px;padding:3px 0 8px;margin:14px 0 8px;scrollbar-width:thin}
+.radar-quick button{flex:0 0 auto;max-width:min(76%,250px);scroll-snap-align:start;min-height:46px;font-size:max(14px,calc(var(--size)*.82));padding:8px 12px}
+.radar-context{margin:12px 0;align-items:center}.radar-context h2{font-size:calc(var(--size)*1.08)}.radar-context a{font-size:max(12px,calc(var(--size)*.65))}
+.dossier-head{align-items:center;margin:0 0 10px;gap:7px}.dossier-head>div{flex:1 1 160px}.dossier-head .radar-meta,#dossier-status{font-size:max(13px,calc(var(--size)*.72));line-height:1.4}.dossier-head button{font-size:max(14px,calc(var(--size)*.75));min-height:44px;width:auto}
+.sr-only-radar{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px!important;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.dossier-source-buttons{gap:6px;margin:8px 0}.dossier-source-buttons button{min-height:44px;font-size:max(14px,calc(var(--size)*.88));flex:1 1 120px;padding:8px}
+.dossier-search-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}.dossier-search-line input{flex:1 1 180px;min-width:0;font-size:var(--size);background:var(--panel)}.dossier-extra{flex:0 1 auto;position:relative;color:var(--fg);font-size:max(14px,calc(var(--size)*.8))}.dossier-extra[open]{flex:1 1 100%}.dossier-extra summary{padding:10px 12px;cursor:pointer;border:1px solid var(--line);border-radius:12px;list-style:none}.dossier-extra label{font-size:max(14px,calc(var(--size)*.78))}
+.dossier-section-label{font-size:max(13px,calc(var(--size)*.73));margin:12px 0 2px!important;color:var(--muted);font-weight:650}
+.dossier-groups{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:3px 2px 8px;align-items:flex-start}
+.dossier-ball[data-group=red],.dossier-card[data-group=red],.dossier-state[data-group=red]{--state-color:#e29c9c}
+.dossier-ball[data-group=blue],.dossier-card[data-group=blue],.dossier-state[data-group=blue]{--state-color:#97c1e8}
+.dossier-ball[data-group=yellow],.dossier-card[data-group=yellow],.dossier-state[data-group=yellow]{--state-color:#e5cc87}
+.dossier-ball[data-group=green],.dossier-card[data-group=green],.dossier-state[data-group=green]{--state-color:#97d1b6}
+.dossier-ball[data-group=gray],.dossier-card[data-group=gray],.dossier-state[data-group=gray]{--state-color:#aab7c7}
+.dossier-ball[data-group=region]{--state-color:var(--accent)}
+#radar-workspace .dossier-ball{flex:0 0 max(74px,calc(var(--size)*3.7));max-width:min(45%,180px);padding:4px 3px 6px!important;display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:flex-start;text-align:center;scroll-snap-align:start;border:1px solid transparent;background:transparent!important;box-shadow:none;border-radius:14px;min-height:44px;font-size:max(13px,calc(var(--size)*.68));line-height:1.25;color:var(--fg)}
+#radar-workspace .dossier-ball[aria-pressed=true]{border-color:var(--state-color,var(--accent));background:color-mix(in srgb,var(--surface) 65%,transparent)!important}
+.dossier-orb{width:clamp(55px,calc(var(--size)*2.7),105px);height:clamp(55px,calc(var(--size)*2.7),105px);border:2px solid var(--state-color,var(--accent));border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;background:color-mix(in srgb,var(--state-color,var(--accent)) 8%,var(--panel));color:var(--fg);gap:0}
+.dossier-orb strong{font-size:clamp(17px,calc(var(--size)*.9),34px);font-variant-numeric:tabular-nums;line-height:1.15}.dossier-orb-code{font-size:max(10px,calc(var(--size)*.48));color:var(--muted);font-weight:650;line-height:1.15}.dossier-ball-label{overflow-wrap:anywhere;line-height:1.2;min-height:1.25em}
+.dossier-controls{display:flex;justify-content:flex-end;gap:7px;margin:5px 0 8px}.dossier-controls button{padding:7px 12px;flex:0 0 auto;min-height:44px;min-width:44px;font-size:max(14px,calc(var(--size)*.78));background:var(--panel)}
+.dossier-rail{gap:12px;scroll-padding-inline:2px;align-items:stretch;padding:4px 2px 12px}.dossier-card{flex:0 0 min(86%,385px);min-width:0;background:var(--panel);border:1px solid var(--line);border-top:1px solid var(--line);border-left:4px solid var(--state-color,var(--line));border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:7px;box-shadow:none}
+html[data-radar-comfort=soft] #radar-workspace .dossier-card{border-left:4px solid var(--state-color,var(--line))}
+.dossier-card-head{display:flex;gap:9px;align-items:flex-start}.dossier-dot{display:block;width:13px;height:13px;flex:none;border-radius:50%;background:var(--state-color,var(--accent));margin-top:8px}.dossier-card h3{font-size:calc(var(--size)*1.05);font-weight:750;margin:0;line-height:1.25;overflow-wrap:anywhere}
+.dossier-brief{margin:5px 0 9px}.dossier-brief-row{border-top:1px solid color-mix(in srgb,var(--line) 48%,transparent);padding:8px 0;overflow-wrap:anywhere}.dossier-brief dt{font-size:max(13px,calc(var(--size)*.68));font-weight:650;color:var(--muted);margin:0 0 3px}.dossier-brief dd{font-size:var(--size);line-height:1.36;margin:0;overflow-wrap:anywhere}.dossier-brief .dossier-state-inline{font-weight:700;color:var(--state-color,var(--fg))}
+.dossier-card .dossier-open{background:var(--surface);color:var(--fg);font-size:max(14px,calc(var(--size)*.82));margin-top:auto;border-color:var(--line);min-height:44px;width:100%}
+.dossier-page-controls{gap:6px;margin:4px 0 7px}.dossier-page-controls button{min-height:44px;padding:6px 10px;font-size:max(13px,calc(var(--size)*.7));flex:1 1 auto}.dossier-page-controls output{font-size:max(13px,calc(var(--size)*.72))}
+@media(max-width:760px){.radar-reading-actions button{font-size:max(13px,calc(var(--size)*.66))}.radar-quick button{font-size:max(14px,calc(var(--size)*.78))}.radar-context h2{flex:1 1 100%}.dossier-head button{width:auto;flex:0 1 auto}.dossier-card{flex-basis:min(88%,385px)}.dossier-controls button{flex:0 0 auto}.dossier-brief-row{padding:7px 0}}
+/* SJM color signals: bright, unmistakable outlines; quiet reading surface. */
+#radar-workspace .dossier-ball[data-group=red],#radar-workspace .dossier-card[data-group=red],#dossier-detail .dossier-state[data-group=red]{--state-color:#ff747d;--state-glow:#ff424d}
+#radar-workspace .dossier-ball[data-group=blue],#radar-workspace .dossier-card[data-group=blue],#dossier-detail .dossier-state[data-group=blue]{--state-color:#57baff;--state-glow:#299fff}
+#radar-workspace .dossier-ball[data-group=yellow],#radar-workspace .dossier-card[data-group=yellow],#dossier-detail .dossier-state[data-group=yellow]{--state-color:#ffd35d;--state-glow:#ffb928}
+#radar-workspace .dossier-ball[data-group=green],#radar-workspace .dossier-card[data-group=green],#dossier-detail .dossier-state[data-group=green]{--state-color:#55e6a4;--state-glow:#1bd77d}
+#radar-workspace .dossier-ball[data-group=gray],#radar-workspace .dossier-card[data-group=gray],#dossier-detail .dossier-state[data-group=gray]{--state-color:#c8d4e1;--state-glow:#a3b6cf}
+#radar-workspace .dossier-ball[data-group=region]{--state-color:#8fcaff;--state-glow:#459fff}
+#radar-workspace .dossier-ball[data-group=all]{--state-color:#b6d0e8;--state-glow:#88b9eb}
+#radar-workspace .dossier-groups{padding:11px 8px 12px;gap:10px;overflow-x:auto;overflow-y:hidden}
+#radar-workspace .dossier-orb{width:clamp(60px,calc(var(--size)*3),108px);height:clamp(60px,calc(var(--size)*3),108px);border:3px solid var(--state-color,var(--accent));background:radial-gradient(circle at 30% 22%,color-mix(in srgb,var(--state-color,var(--accent)) 34%,var(--panel)) 0%,color-mix(in srgb,var(--state-color,var(--accent)) 15%,var(--bg)) 46%,var(--bg) 86%);box-shadow:0 0 0 2px color-mix(in srgb,var(--state-glow,var(--accent)) 19%,transparent),0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 48%,transparent),inset 0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 27%,transparent);color:var(--fg)}
+#radar-workspace .dossier-orb strong{color:var(--state-color,var(--accent));font-weight:850;text-shadow:0 0 7px color-mix(in srgb,var(--state-glow,var(--accent)) 34%,transparent);font-size:clamp(19px,calc(var(--size)*1),36px)}
+#radar-workspace .dossier-orb-code{color:var(--fg);font-weight:750}
+#radar-workspace .dossier-ball-label{font-weight:650;color:var(--fg)}
+#radar-workspace .dossier-ball[aria-pressed=true]{border-color:var(--state-color,var(--accent));background:color-mix(in srgb,var(--state-color,var(--accent)) 9%,var(--bg))!important}
+#radar-workspace .dossier-ball[aria-pressed=true] .dossier-orb{box-shadow:0 0 0 3px color-mix(in srgb,var(--state-glow,var(--accent)) 29%,transparent),0 0 18px color-mix(in srgb,var(--state-glow,var(--accent)) 64%,transparent),inset 0 0 15px color-mix(in srgb,var(--state-glow,var(--accent)) 36%,transparent)}
+#radar-workspace .dossier-ball[aria-pressed=true] .dossier-ball-label{color:var(--state-color,var(--accent))}
+#radar-workspace .dossier-card[data-group],html[data-radar-comfort=soft] #radar-workspace .dossier-card[data-group]{border:2px solid var(--state-color,var(--line));border-left-width:5px;border-radius:17px;box-shadow:0 0 12px color-mix(in srgb,var(--state-glow,var(--accent)) 12%,transparent);background:var(--panel)}
+#radar-workspace .dossier-rail{padding:8px 6px 15px;gap:15px}
+#radar-workspace .dossier-dot{width:15px;height:15px;border:1px solid color-mix(in srgb,var(--state-color) 80%,white);box-shadow:0 0 7px color-mix(in srgb,var(--state-glow,var(--accent)) 55%,transparent)}
+#radar-workspace .dossier-state-inline{color:var(--state-color,var(--fg))}
+#radar-workspace .dossier-open{border:1px solid color-mix(in srgb,var(--state-color,var(--line)) 70%,var(--line));background:var(--surface);color:var(--fg)}
+#radar-workspace .dossier-ball:focus-visible,#radar-workspace .dossier-open:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){#radar-workspace .dossier-groups{gap:9px;padding-inline:7px}#radar-workspace .dossier-card{flex-basis:min(88%,385px)}}
+
+/* Controles retirados de Radar, sin borrar registros ni romper los contratos existentes. */
+[data-hidden-radar-control],html[data-module=radar] #history{display:none!important}
+
+/* Un único acceso lateral al módulo Radar; herramientas dentro del propio módulo. */
+#radar-top{display:none!important}#history:not([hidden]){margin-left:auto}html[data-module=radar] #settings{margin-left:auto}
+#global-nav .radar-priority{min-height:62px;margin:9px 0 10px;padding:12px 11px;border:2px solid var(--accent);border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 17%,var(--panel)),var(--panel));box-shadow:0 0 13px color-mix(in srgb,var(--accent) 24%,transparent),inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent);font-weight:800;color:var(--fg);font-size:max(18px,calc(var(--size)*.98));}
+#global-nav .radar-priority-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border:2px solid var(--accent);border-radius:50%;font-size:23px;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 35%,transparent)}
+#global-nav .radar-priority[aria-current=page]{background:var(--surface);box-shadow:0 0 17px color-mix(in srgb,var(--accent) 34%,transparent),inset 4px 0 var(--accent)}
+
+.nav .schedule-priority{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel));font-weight:700}
+#schedule-dialog .cycle-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#schedule-dialog .cycle-row strong{color:var(--accent);font-size:1em}#schedule-dialog .cycle-row span{font-size:.95em}
+#schedule-dialog .cycle-form{display:grid;gap:10px;margin-top:14px}#schedule-dialog .cycle-form label{font-weight:600}
+#schedule-dialog select,#schedule-dialog input,#schedule-dialog textarea{width:100%;max-width:100%;font:inherit;padding:10px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px}
+#schedule-dialog .cycle-action{display:block;text-align:center;padding:12px;margin:10px 0;border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-weight:700;overflow-wrap:anywhere}
+#schedule-dialog .cycle-note{padding:12px;background:var(--surface);border-radius:12px;line-height:1.45}#schedule-dialog [hidden]{display:none!important}
+
+.radar-quick.radar-quick-minimal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;align-items:start;gap:10px}
+.radar-quick-minimal>.news-primary,.radar-manage>summary{width:100%;max-width:none;min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:750;font-size:max(15px,calc(var(--size)*.85));border-radius:14px;border:1px solid var(--accent);background:var(--panel);padding:10px;overflow-wrap:anywhere}
+.radar-manage>summary{cursor:pointer;list-style:none}.radar-manage>summary::-webkit-details-marker{display:none}.radar-manage[open]{grid-column:1/-1}.radar-manage-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:8px;margin-top:10px}.radar-manage-items button{max-width:100%;width:100%;font-size:max(14px,calc(var(--size)*.75))}
+.radar-news-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.radar-news-filters button{flex:1 1 100px}.radar-news-filters button[aria-pressed=true]{border-color:var(--accent);background:var(--surface);font-weight:750}
+.radar-news-card{border-left:4px solid #81c9a5}.radar-news-card h3{color:var(--accent)}#radar-news-copy{margin:6px 0;width:100%}.radar-news-card button{margin-top:12px}
+</style>
+</head>
+<body>
+<header class="top">
+<button id="menu" class="mobile-menu icon-button" type="button" aria-label="Abrir módulos" aria-controls="nav" aria-expanded="false">☰</button>
+<div class="brand"><span class="mark" aria-hidden="true">SJ</span><div class="brand-text"><strong>IA 360</strong><span id="module-title" aria-live="polite">Chat IA</span></div></div>
+<button id="radar-top" class="radar-top" hidden type="button"><span class="globe" aria-hidden="true">◎</span><span class="radar-word">Radar Mundial<small>Acceso prioritario</small></span></button>
+<button id="history" class="icon-button history-button" type="button" aria-label="Conversaciones y proyectos" title="Conversaciones y proyectos" aria-pressed="false"><span aria-hidden="true">◷</span><span class="wide-label">Historial</span></button>
+<button id="settings" class="icon-button" type="button" aria-label="Tamaño de letra y configuración" title="Tamaño de letra y configuración">Aa</button>
+</header>
+<div class="workspace">
+<button class="shade" id="shade" aria-label="Cerrar módulos" hidden></button>
+<nav class="nav" id="nav" aria-label="Módulos de IA 360"><div id="global-nav" class="nav-group">
+<button class="primary new-chat" id="new-chat" type="button"><span class="nav-icon" aria-hidden="true">＋</span>Nuevo chat</button>
+<button data-module="chat"><span class="nav-icon" aria-hidden="true">✦</span>Chat IA</button>
+<button id="nav-history" type="button"><span class="nav-icon" aria-hidden="true">◷</span>Conversaciones y proyectos</button>
+<button class="radar-priority" data-module="radar" type="button"><span class="nav-icon radar-priority-icon" aria-hidden="true">◎</span><span>Radar Mundial</span></button>
+
+<h2>Inteligencia y ejecución</h2>
+<button data-module="brain"><span class="nav-icon" aria-hidden="true">◈</span>Súpercerebro</button>
+<button data-module="kairos"><span class="nav-icon" aria-hidden="true">◷</span>Kairós · Asistente y nube</button>
+<button data-module="ecosystem"><span class="nav-icon" aria-hidden="true">▦</span>Ecosistema</button>
+<h2>Trabajo y creación</h2>
+<button data-module="visual"><span class="nav-icon" aria-hidden="true">◉</span>Visual 360 · Prueba</button>
+<button data-module="tools"><span class="nav-icon" aria-hidden="true">⊞</span>Herramientas</button>
+<button data-module="studio"><span class="nav-icon" aria-hidden="true">✧</span>Estudio creativo</button>
+<button data-module="jobs"><span class="nav-icon" aria-hidden="true">▤</span>Empleo</button>
+<h2>Sistema</h2>
+<button id="nav-schedule" class="schedule-priority" type="button"><span class="nav-icon" aria-hidden="true">⏱</span>Programación automática</button>
+<button data-module="connections"><span class="nav-icon" aria-hidden="true">↔</span>Conexiones</button>
+<button data-module="health"><span class="nav-icon" aria-hidden="true">◉</span>Estado y diagnóstico</button>
+<button id="nav-settings" class="bottom"><span class="nav-icon" aria-hidden="true">⚙</span>Personalización</button>
+</div>
+<div id="radar-nav" class="nav-group">
+ <button class="primary" data-module="chat" type="button">← Volver a IA 360</button>
+ <button data-hidden-radar-control class="new-chat" id="radar-register-side" type="button">＋ Registrar informe</button>
+ <button data-radar-view="commands" type="button">⌘ Comandos</button>
+ <button data-radar-view="news" type="button">✦ Buenas noticias</button>
+ <button data-radar-view="important" type="button">◆ Gestiones importantes</button>
+ <button data-radar-view="urgent" type="button">! Urgentes</button>
+ <button data-radar-view="summary" type="button">◎ Resumen</button>
+ <button data-radar-view="catalog" type="button">◉ 42 radares</button>
+ <button data-radar-view="applications" type="button">⌂ Inicio</button>
+ <button data-radar-view="activity" type="button">◷ Actividad y comandos</button>
+ <button data-hidden-radar-control data-radar-view="reports" type="button">▤ Todos los informes</button>
+ <h2 data-hidden-radar-control>Historial de informes</h2><p data-hidden-radar-control id="radar-record-count" class="radar-meta"></p>
+ <input data-hidden-radar-control id="radar-history-search" type="search" aria-label="Buscar en historial de Radar" placeholder="Buscar informe">
+ <div data-hidden-radar-control id="radar-history-list"></div>
+</div>
+</nav>
+<main class="main" id="main">
+
+<section id="radar-workspace" class="radar-workspace" hidden aria-label="Radar Mundial">
+ <div class="radar-shell">
+  <header class="radar-heading"><h1>Radar Mundial</h1></header>
+  <div class="radar-quick radar-quick-minimal" aria-label="Accesos principales">
+   <button data-radar-view="news" class="news-primary" type="button">✦ Buenas noticias</button>
+   <details id="radar-manage" class="radar-manage"><summary>⚙ Gestionar Radar</summary><div class="radar-manage-items">
+    <button data-radar-view="commands" type="button">⌘ Comandos</button><button data-radar-view="summary" type="button">◎ Resumen</button><button data-radar-view="catalog" type="button">◉ 42 radares</button><button data-radar-view="applications" type="button">⌂ Fichas y copia privada</button><button data-radar-view="important" type="button">◆ Gestiones importantes</button><button data-radar-view="urgent" type="button">! Urgentes</button><button data-radar-view="activity" type="button">◷ Actividad y comandos</button><button data-radar-view="reports" type="button">Notas guardadas</button>
+    <button id="radar-comfort" type="button" aria-pressed="true">◐ Descanso visual</button><button id="radar-font" type="button">Aa · Letra</button>
+   </div></details>
+  </div>
+  <div class="radar-context"><h2 id="radar-active-title">Buenas noticias</h2><a href="https://sjm-playwright-executor.onrender.com/radar-mundial/" target="_blank" rel="noopener noreferrer">Panel operativo original ↗</a></div>
+  <p id="radar-notice" role="status" aria-live="polite"></p>
+  <section class="radar-pane" data-radar-pane="news" id="radar-news" hidden>
+   <p id="radar-news-count" class="radar-meta"></p>
+   <div class="radar-news-filters" role="group" aria-label="Novedades por periodo"><button type="button" data-news-filter="new" aria-pressed="true">Sin reportar</button><button type="button" data-news-filter="hour" aria-pressed="false">Última hora</button><button type="button" data-news-filter="all" aria-pressed="false">Todas</button></div>
+   <button id="radar-news-copy" class="radar-primary" type="button" disabled>Copiar reporte sin repetir</button>
+   <button id="radar-news-load" type="button">Cargar copia privada</button>
+   <p id="radar-news-status" class="radar-meta" role="status" aria-live="polite"></p><p id="radar-news-incomplete" class="radar-meta"></p><div id="radar-news-list"></div>
+   <p class="radar-meta">Un acuse de envío no confirma aprobación, contrato, dinero ni donación. Las marcas de reportado se guardan en este navegador; no son sincronización en nube.</p>
+  </section>
+  <section class="radar-pane" data-radar-pane="commands">
+   <form id="radar-command-form">
+    <label for="radar-scope">¿A quién va dirigida la instrucción?</label>
+    <select id="radar-scope"><option value="all">Todo el catálogo · 42 radares</option><option value="existing">18 vinculaciones anteriores</option><option value="selected">Elegir radares específicos</option></select>
+    <p id="radar-scope-count" class="radar-meta"></p><p id="radar-scope-help" class="radar-meta"></p>
+    <div id="radar-select-list" class="radar-select-list" hidden></div>
+    <label for="radar-instruction">Instrucción</label><textarea id="radar-instruction" rows="5" maxlength="12000" required placeholder="Escribe qué necesitas que hagan los radares seleccionados…"></textarea>
+    <div class="radar-actions"><button type="submit" class="radar-primary">Preparar comando</button><button type="button" id="radar-consult-command">Consultar resumen</button></div>
+   </form>
+   <section id="radar-command-preview" class="radar-card" hidden><h3>Revisión de la instrucción</h3><p class="radar-meta" id="radar-draft-scope"></p><div class="radar-report-body" id="radar-draft-text"></div><p class="radar-meta">Borrador: todavía no se ha enviado a ningún radar ni chat.</p><div class="radar-actions"><button id="radar-save-command" type="button" class="radar-primary">Guardar borrador</button><button id="radar-copy-command" type="button">Copiar instrucción</button></div></section>
+  </section>
+  <section class="radar-pane" data-radar-pane="catalog" hidden><p class="radar-meta">Catálogo recuperado de seis regiones y siete líneas por región. Las 18 vinculaciones anteriores no acreditan disponibilidad en tiempo real.</p><div id="radar-catalog-list"></div></section>
+  <section class="radar-pane" data-radar-pane="summary" hidden><p>Consulta de solo lectura del resumen en el lector privado existente.</p><button id="radar-consult-summary" type="button" class="radar-primary">Actualizar resumen</button><div id="radar-summary-result" class="radar-card"></div></section>
+  <section class="radar-pane" data-radar-pane="applications" id="radar-dossiers" hidden>
+ <div class="dossier-head"><div><p id="dossier-capture" class="radar-meta">Selecciona tu copia privada de Radar Mundial desde Drive.</p><p id="dossier-status" role="status" aria-live="polite"></p></div><button class="radar-primary" id="dossier-import" type="button">↑ Cargar copia desde Drive</button><input id="dossier-file" type="file" accept=".json,application/json" hidden></div>
+ <div id="dossier-empty" class="radar-card"><h3>Importar tus fichas</h3><p>Selecciona Radar_Mundial_SJM_2026-12-20.json desde Drive. Se guarda solo en este navegador.</p><div class="radar-actions"><a id="dossier-source-link" target="_blank" rel="noopener noreferrer">Abrir oportunidades en Airtable ↗</a><a id="dossier-history-link" target="_blank" rel="noopener noreferrer">Abrir archivo histórico ↗</a></div></div>
+ <div id="dossier-filters" hidden>
+  <div class="dossier-source-buttons"><button type="button" id="dossier-opportunities" aria-pressed="true">Oportunidades</button><button type="button" id="dossier-historical" aria-pressed="false">Históricos</button></div>
+  <div class="dossier-search-line"><label for="dossier-query" class="sr-only-radar">Buscar empresa o prueba</label><input id="dossier-query" type="search" placeholder="Buscar empresa…"><details class="dossier-extra"><summary>Filtrar</summary><label for="dossier-front">Frente / proyecto</label><select id="dossier-front"></select></details></div><label class="dossier-section-label">Regiones</label><div id="dossier-regions" class="dossier-groups" role="group" aria-label="Regiones del Radar"></div><select id="dossier-region" aria-label="Región documentada" hidden><option value="all">Todas las regiones</option></select><label class="dossier-section-label">Estados</label>
+  <div id="dossier-groups" class="dossier-groups" role="group" aria-label="Estados por color"></div>
+ </div>
+ <div id="dossier-results" hidden>
+  <div class="dossier-controls"><button id="dossier-prev-card" type="button" aria-label="Deslizar expediente anterior">‹</button><button id="dossier-next-card" type="button" aria-label="Deslizar expediente siguiente">›</button><button id="dossier-layout" type="button">Ver lista</button></div>
+  <div id="dossier-rail" class="dossier-rail" tabindex="0" aria-label="Expedientes desplazables lateralmente"></div>
+  <div class="dossier-page-controls"><button id="dossier-prev-page" type="button">‹ Página anterior</button><output id="dossier-page" aria-live="polite">0 fichas</output><button id="dossier-next-page" type="button">Página siguiente ›</button></div>
+  <p class="radar-meta">Verde: acuse registrado, no aprobación ni pago. Históricos sin revalidar; sin región cuando no consta.</p>
+ </div>
+</section>
+<section class="radar-pane" data-radar-pane="records" hidden><p id="radar-record-description"></p><div data-hidden-radar-control id="radar-report-tools" class="radar-actions"><button id="radar-register-report" type="button" class="radar-primary">＋ Registrar informe</button><button id="radar-import-open" type="button">Importar informe</button><button id="radar-export" type="button">Exportar respaldo</button><input type="file" id="radar-import" accept=".json,.txt,.md" hidden></div><label for="radar-record-search">Buscar novedad</label><input id="radar-record-search" type="search" placeholder="Título, texto o fuente"><div id="radar-record-list" class="radar-record-list"></div><article id="radar-record-detail" class="radar-card" hidden></article></section>
+ </div>
+</section>
+<div class="frames" id="frames">
+<div class="status" id="loading" aria-live="polite" hidden><div><span class="spinner" aria-hidden="true"></span><p id="loading-text">Abriendo módulo…</p></div></div>
+</div>
+</main>
+</div>
+<dialog id="schedule-dialog" aria-labelledby="schedule-title">
+<div class="dialog-head"><h2 id="schedule-title">⏱ Programación automática</h2><button id="schedule-close" type="button" class="icon-button" aria-label="Cerrar programación">×</button></div>
+<section aria-labelledby="cloud-cycle-title" class="settings-section">
+<h3 id="cloud-cycle-title">☁ Nube propia · Work Cloud</h3>
+<div class="cycle-row"><strong>15 minutos · mínimo gratuito del programador Vercel</strong><span>Preparado para una sola cola de Kairós, IA 360, Súpercerebro, motores, Radar y proyectos. 96 ciclos al día si está habilitado.</span></div>
+<p class="cycle-note"><strong>Estado: candidato, no activo.</strong> Falta vincular el trabajador autorizado y el almacenamiento de comprobantes a este programador. No se generan órdenes vacías ni se mantiene Render despierto artificialmente.</p>
+<div class="cycle-row"><strong>2 minutos · objetivo del ejecutor propio</strong><span>El temporizador de laboratorio lo admite mientras el proceso esté encendido. No hay un servicio continuo de costo cero autorizado y comprobado para garantizarlo.</span></div>
+<a class="cycle-action" href="https://vercel.com/sjm-pruebas/sjm-ia-360-privado" target="_blank" rel="noopener noreferrer">Gestionar nube en Vercel · Schedules</a>
+<a href="https://github.com/andersonmartinezquiroga-ux/SM-Personal-Trainer/blob/lab/ia360-cloud-schedules-20261220/ia360-work-lab/CLOUD_SCHEDULES_20261220.md" target="_blank" rel="noopener noreferrer">Ver configuración y prueba técnica</a>
+</section>
+<div class="settings-section"><h3>💬 Automatizaciones ChatGPT</h3>
+<p>Horarios comprobados el 20 de diciembre de 2026 · Colombia. Se mantienen independientes de la nube.</p>
+<div class="cycle-row"><strong>Coordinación IA 360 SJM</strong><span>Cada hora, minuto 53 · Kairós, IA 360, motores, Súpercerebro, nube y todos los proyectos por rotación.</span></div>
+<div class="cycle-row"><strong>Radar Mundial 1–42 · rotativo</strong><span>Todos los días · 8:00 a. m.</span></div>
+<div class="cycle-row"><strong>Desarrollar Súpercerebro e IA 360</strong><span>Todos los días · 6:00 a. m.</span></div>
+<div class="cycle-row"><strong>Desarrollo 10 Súpercerebros</strong><span>Domingos · 10:00 a. m.</span></div>
+<p class="cycle-note">La programación recurrente de ChatGPT admite ciclos desde una hora. No se reactivan tareas pausadas automáticamente.</p></div>
+<div class="settings-section"><h3>Preparar un cambio de horario de ChatGPT</h3><p>Selecciona una tarea. Este panel prepara la instrucción; no modifica tu cuenta ni el horario real.</p>
+<form id="cycle-form" class="cycle-form">
+<label for="cycle-task">Tarea</label><select id="cycle-task"><option>Coordinación IA 360 SJM</option><option>Radar Mundial 1–42 · rotativo</option><option>Desarrollar Súpercerebro e IA 360</option><option>Desarrollo 10 Súpercerebros</option></select>
+<label for="cycle-frequency">Frecuencia</label><select id="cycle-frequency"><option value="hourly">Cada hora</option><option value="daily">Cada día</option><option value="weekly">Cada semana</option></select>
+<div id="cycle-day-wrap" hidden><label for="cycle-day">Día</label><select id="cycle-day"><option>Lunes</option><option>Martes</option><option>Miércoles</option><option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option></select></div>
+<div id="cycle-time-wrap" hidden><label for="cycle-time">Hora de Colombia</label><input id="cycle-time" type="time" value="08:00"></div>
+<button class="primary" type="submit">Preparar instrucción</button>
+<label for="cycle-instruction">Instrucción para ChatGPT</label><textarea readonly id="cycle-instruction" rows="4" aria-label="Instrucción preparada"></textarea>
+<button id="cycle-copy" type="button">Copiar instrucción</button><p id="cycle-feedback" role="status" aria-live="polite"></p></form>
+<a class="cycle-action" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT · Programadas</a><p class="hint">Pega la instrucción en ChatGPT. Confirma allí que el horario quedó actualizado.</p></div>
+</dialog>
+<dialog id="preferences" aria-labelledby="settings-title">
+<div class="dialog-head"><h2 id="settings-title">Personaliza tu IA 360</h2><button class="icon-button" id="close" type="button" aria-label="Cerrar configuración">×</button></div>
+<div class="settings-section"><h3>Temas</h3><div class="themes" id="theme-list"></div></div>
+<div class="settings-section">
+<div class="font-adjust"><label for="font">Tamaño de letra (12–64 px)</label><div class="font-stepper"><button id="font-minus" type="button" aria-label="Disminuir letra">−</button><input id="font" type="number" min="12" max="64" step="1" inputmode="numeric" aria-label="Tamaño en píxeles"><button id="font-plus" type="button" aria-label="Aumentar letra">＋</button><output id="font-size-value" for="font">22 px</output></div><input id="font-range" type="range" min="12" max="64" step="1" aria-label="Deslizador de letra"><p id="font-live">Así se verá el texto de tu IA 360.</p></div>
+<div class="settings-row"><label for="motion">Efectos de navegación</label><input id="motion" type="checkbox"></div>
+<p class="hint">Se guardan las preferencias en este navegador. Se reutiliza la paleta del chat existente; los módulos con configuración propia pueden conservar sus ajustes. No se modifican datos ni cuentas.</p>
+</div>
+<button id="reset" class="reset" type="button">Restablecer tema SJM</button>
+<div class="module-actions"><button id="refresh" type="button" aria-label="Recargar módulo">↻ Recargar módulo</button><a id="direct" href="/chat-original.html" target="_blank" rel="noopener">Abrir módulo original</a></div>
+</dialog>
+<dialog id="radar-report-dialog" aria-labelledby="radar-report-heading"><div class="dialog-head"><h2 id="radar-report-heading">Registrar informe</h2><button id="radar-close-report" type="button" aria-label="Cerrar">×</button></div><form id="radar-report-form">
+<label for="radar-report-title">Título</label><input id="radar-report-title" required maxlength="160">
+<label for="radar-report-date">Fecha</label><input type="date" id="radar-report-date" required>
+<label for="radar-report-category">Categoría</label><select id="radar-report-category"><option value="general">Informe general</option><option value="news">Buenas noticias</option><option value="urgent">Urgentes</option><option value="important">Gestiones importantes</option><option value="applications">Candidaturas y respuestas</option><option value="activity">Actividad</option></select>
+<label for="radar-report-body">Contenido</label><textarea id="radar-report-body" rows="6" required maxlength="100000"></textarea>
+<label for="radar-report-source">Fuente o comprobante (opcional)</label><input id="radar-report-source" maxlength="500">
+<p class="radar-meta">Guardado en este navegador; importar o exportar respaldo no lo sincroniza a la nube.</p><p id="radar-report-error" role="alert"></p><button class="radar-primary" type="submit">Guardar informe</button>
+</form></dialog>
+<dialog id="dossier-detail" aria-labelledby="dossier-detail-title"><div class="dialog-head"><h2 id="dossier-detail-title">Expediente</h2><button id="dossier-close-detail" type="button" aria-label="Cerrar expediente">×</button></div><p id="dossier-detail-state" class="dossier-state"></p><dl id="dossier-detail-fields"></dl><a id="dossier-detail-original" href="#" target="_blank" rel="noopener noreferrer">Abrir ficha original en Airtable ↗</a></dialog>
+<script>
+(() => {
+'use strict';
+const modules=Object.freeze({
+ chat:{title:'Chat IA',path:'/chat-cloud.html'},
+ radar:{title:'Radar Mundial',path:'/radar-mundial.html'},
+ brain:{title:'Súpercerebro',path:'/cerebro.html'},
+ kairos:{title:'Kairós · Work Cloud',path:'/mando.html'},
+ ecosystem:{title:'Ecosistema',path:'/ecosistema.html'},
+ visual:{title:'Visual 360 · Prueba',path:'/visual-lab.html'},
+ tools:{title:'Herramientas',path:'/herramientas.html'},
+ studio:{title:'Estudio creativo',path:'/estudio.html'},
+ jobs:{title:'Empleo',path:'/empleo.html'},
+ connections:{title:'Conexiones',path:'/conexion.html'},
+ health:{title:'Estado y diagnóstico',path:'/salud.html'}
+});
+const themes=[
+['medianoche','Azul noche','#081323','#16253c','#274465','#f4faff','#8bc4ff','#587a9e'],
+['grafito','Grafito plateado','#0b1117','#1c2630','#364554','#f8fbff','#d5e6f8','#748695'],
+['zafiro','Zafiro','#0b1027','#1a2441','#293d70','#f4f6ff','#b2c3ff','#6174ad'],
+['turquesa','Turquesa','#06191d','#102b32','#1c4953','#f0feff','#70efea','#468589'],
+['bosque','Bosque','#071912','#132920','#214c35','#f0fff6','#55e8a1','#4a715b'],
+['ciruela','Ciruela','#100b1c','#261b37','#45325c','#faf4ff','#d6afff','#7c638f'],
+['rubi','Rubí','#210b18','#341b2a','#572e45','#fff2f7','#ffadc9','#966078'],
+['ambar','Ámbar','#1a1309','#302617','#514022','#fff9eb','#ffd582','#92734d'],
+['cobre','Cobre','#1c110d','#33221a','#573c30','#fff7f0','#f8bd9b','#936d59'],
+['oliva','Oliva','#11190e','#252e1c','#404e2a','#faffed','#d2f18c','#7c9256']
+];
+const $=id=>document.getElementById(id), root=document.documentElement;
+const prefKey='sjm.ia360.unified-ui.v1', paletteKey='sjm.ia360.palette.v5', chatPrefKey='sjm.ia360.preferences.v1';
+const defaults={theme:'medianoche',font:22,motion:true};const clampFont=v=>Number.isFinite(Number(v))&&String(v).trim()!==''?Math.max(12,Math.min(64,Math.round(Number(v)))):defaults.font;let prefs={...defaults};
+try{const saved=JSON.parse(localStorage.getItem(prefKey)||'null');if(saved&&typeof saved==='object')prefs={...defaults,...saved};}catch{}
+if(!themes.some(t=>t[0]===prefs.theme))prefs.theme=defaults.theme;
+prefs.font=clampFont(prefs.font);
+if(typeof prefs.motion!=='boolean')prefs.motion=true;
+let current='',chatFrame=null,otherFrame=null,serial=0,loadingTimeout=0,historyMode=false,pendingNewChat=false;
+function storePreferences(){
+ try{
+  localStorage.setItem(prefKey,JSON.stringify(prefs));
+  localStorage.setItem(paletteKey,prefs.theme);
+  const prev=JSON.parse(localStorage.getItem(chatPrefKey)||'{}');
+  localStorage.setItem(chatPrefKey,JSON.stringify({...prev,font:Math.min(24,Math.max(16,prefs.font))}));
+ }catch{}
+}
+function applyFrame(frame){
+ if(!frame)return;
+ try{
+  const doc=frame.contentDocument;if(!doc||doc.location.origin!==location.origin)return;
+  const t=themes.find(x=>x[0]===prefs.theme);
+  const select=doc.querySelector('#sjm-theme');
+  if(select&&Array.from(select.options||[]).some(o=>o.value===prefs.theme)&&select.value!==prefs.theme){
+    select.value=prefs.theme;select.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+  }
+  // Existing chat palette contract, not a new rendering engine.
+  const child=doc.documentElement;
+  // Keep the actual module links in the same workspace. Do not intercept external
+  // links, form submissions, downloads, or links with a different method.
+  if(!child.dataset.sjmUnifiedNav){
+   child.dataset.sjmUnifiedNav='1';
+   doc.addEventListener('click',event=>{
+    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+    const a=event.target.closest?.('a[href]');if(!a||a.hasAttribute('download')||a.target==='_blank')return;
+    const u=new URL(a.href,location.origin);if(u.origin!==location.origin||u.search||u.hash)return;
+    const id=u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/chat-original.html'?'chat':Object.keys(modules).find(k=>modules[k].path===u.pathname);
+    if(id){event.preventDefault();navigate(id);}
+   },true);
+  }
+  if(child.dataset.sjmTheme||doc.querySelector('#sjm-theme')){
+    ['--sjm-bg','--sjm-panel','--sjm-panel2','--sjm-fg','--sjm-accent','--sjm-line'].forEach((key,i)=>child.style.setProperty(key,t[i+2]));
+    child.dataset.sjmTheme=prefs.theme;
+  }
+  let style=doc.getElementById('sjm-unified-accessibility');
+  if(!style){style=doc.createElement('style');style.id='sjm-unified-accessibility';doc.head.append(style);}
+  let scoped='';
+  if(doc.location.pathname==='/chat-cloud.html'){
+   child.dataset.sjmHistory=historyMode?'on':'off';
+   if(!child.dataset.sjmHistoryBound){
+    child.dataset.sjmHistoryBound='1';
+    doc.addEventListener('click',e=>{const b=e.target.closest?.('button');if(historyMode&&b&&(b.id==='newTop'||(b.getAttribute('aria-label')||'').startsWith('Abrir conversación:')))setHistory(false);});
+   }
+  }
+  if(doc.location.pathname==='/chat-original.html'){
+   child.dataset.sjmHistory=historyMode?'on':'off';
+   const sideTitle=doc.querySelector('#sidebar .sjm-sidebar-top > strong');
+   if(sideTitle)sideTitle.textContent='Conversaciones';
+   // The original chat stays mounted: all messages, tools, voice and file controls
+   // keep their original handlers. Only the visual shell is coordinated here.
+   const chatCSS=`
+     :root{--fusion-bg:${t[2]};--fusion-panel:${t[3]};--fusion-surface:${t[4]};--fusion-fg:${t[5]};--fusion-accent:${t[6]};--fusion-line:${t[7]};}
+     html,body{background:var(--fusion-bg)!important;color:var(--fusion-fg)!important;}
+     body .shell{display:flex!important;grid-template-columns:none!important;width:100%!important;height:100dvh!important;max-width:none!important;background:var(--fusion-bg)!important;overflow:hidden!important}
+     body .shell>main{flex:1 1 0!important;min-width:0!important;width:100%!important;margin:0!important;background:radial-gradient(ellipse at 66% 22%,color-mix(in srgb,var(--fusion-surface) 40%,transparent),transparent 60%),var(--fusion-bg)!important}
+     body .shell>#sidebar{display:none!important}
+     body .shell>#scrim{display:none!important}
+     html[data-sjm-history=on] body .shell>#sidebar{display:flex!important;position:relative!important;inset:auto!important;transform:none!important;visibility:visible!important;opacity:1!important;width:272px!important;min-width:272px!important;max-width:272px!important;height:100%!important;flex:0 0 272px!important;border-right:1px solid color-mix(in srgb,var(--fusion-line) 55%,transparent)!important;background:linear-gradient(165deg,var(--fusion-panel),var(--fusion-bg))!important;box-shadow:none!important;color:var(--fusion-fg)!important;z-index:1!important}
+     #sidebar .mando-sjm-link{display:none!important}
+     #sidebar .sjm-sidebar-top{padding:15px!important;gap:5px!important}
+     #sidebar .sjm-sidebar-top>strong{font-size:1rem!important;color:var(--fusion-fg)!important;letter-spacing:-.01em!important}
+     #sidebar .sjm-sidebar-bottom{background:var(--fusion-panel)!important;border-color:var(--fusion-line)!important}
+     #sidebar .sjm-sidebar-layout,#sidebar .side-scroll{background:transparent!important}
+     body .shell>main>header.top{background:transparent!important;box-shadow:none!important;border-bottom:1px solid color-mix(in srgb,var(--fusion-line) 27%,transparent)!important;padding:7px 16px!important;min-height:49px!important;max-height:none!important}
+     body .shell>main>header.top #openSide{display:none!important}
+     body .shell>main>header.top .top-capabilities{display:none!important}
+     body .shell>main>header.top .top-brand{font-size:.9rem!important;color:var(--fusion-fg)!important}
+     body .shell>main>header.top .top-right{background:color-mix(in srgb,var(--fusion-panel) 80%,transparent)!important;border:1px solid color-mix(in srgb,var(--fusion-line) 50%,transparent)!important;box-shadow:none!important}
+     #scrollContent,.thread{background:transparent!important}
+     #thread h1{font-size:${Math.round(prefs.font*1.35)}px!important;letter-spacing:-.045em!important;color:var(--fusion-fg)!important;line-height:1.12!important}
+     #thread,.thread,#thread :is(p,li,blockquote,pre,code,.bubble,.message,.message-content,.markdown,span,button),#sidebar :is(button,a,input,p,li){font-size:${prefs.font}px!important;line-height:1.45!important;overflow-wrap:anywhere!important}
+     #thread :is(h2,h3){font-size:${Math.round(prefs.font*1.2)}px!important;overflow-wrap:anywhere!important}
+     #scrollContent{overflow:auto!important;min-width:0!important}
+     #thread .welcome-icon,#thread .welcome-symbol{color:var(--fusion-accent)!important}
+     #thread button{border-color:color-mix(in srgb,var(--fusion-line) 62%,transparent)!important}
+     .composer-area{background:transparent!important;border-top:0!important;padding-top:5px!important}
+     .composer-inner{max-width:950px!important;margin-inline:auto!important}
+     .composer-inner textarea#prompt{color:var(--fusion-fg)!important;caret-color:var(--fusion-accent)!important;font-size:${prefs.font}px!important}
+     #prompt::placeholder{color:color-mix(in srgb,var(--fusion-fg) 60%,transparent)!important}
+     .composer-inner :is(.composer,.composer-box,.composer-card,.inputbox,.input-box,.input-wrap,.prompt-box){background:linear-gradient(155deg,var(--fusion-panel),color-mix(in srgb,var(--fusion-bg) 73%,var(--fusion-surface)))!important;border:1px solid color-mix(in srgb,var(--fusion-accent) 50%,var(--fusion-line))!important;box-shadow:0 10px 40px #0003,0 0 18px color-mix(in srgb,var(--fusion-accent) 12%,transparent)!important;border-radius:22px!important;}
+     .composer-inner #send,.composer-inner #sjm-voice{background:var(--fusion-accent)!important;color:var(--fusion-bg)!important}
+     .composer-inner #brainSelector{background:var(--fusion-panel)!important;color:var(--fusion-fg)!important;border-color:var(--fusion-line)!important}
+     @media(max-width:760px){
+       body .shell>main>header.top{padding:5px 8px!important;min-height:45px!important}
+       body .shell>main>header.top .top-brand{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+       html[data-sjm-history=on] body .shell>#sidebar{width:100%!important;max-width:none!important;min-width:0!important;flex:1 1 100%!important;position:relative!important;height:100%!important;transform:none!important;}
+       html[data-sjm-history=on] body .shell>main{display:none!important;}
+       .composer-inner textarea#prompt{font-size:${prefs.font}px!important}
+     }`;
+   scoped+=chatCSS;
+   if(!child.dataset.sjmHistoryBound){
+    child.dataset.sjmHistoryBound='1';
+    doc.addEventListener('click',event=>{
+     if(!historyMode)return;
+     const b=event.target.closest?.('button');
+     if(!b)return;
+     // Existing history actions are executed by the original chat.
+     const label=b.getAttribute('aria-label')||'';
+     if(b.id==='newChat'||b.id==='closeSide'||b.classList.contains('sjm-bottom-chat')||label.startsWith('Abrir conversación:'))setHistory(false);
+    });
+    doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&historyMode)setHistory(false);});
+   }
+  }
+  if(doc.location.pathname==='/radar-mundial.html'){
+   scoped='body,.layout,.main{background:'+t[2]+'!important;color:'+t[5]+'!important} .layout{display:block!important;grid-template-columns:1fr!important}.layout>#side,.main>.top>#menu{display:none!important}.main{width:100%!important;margin:0!important;min-width:0!important;color:'+t[5]+'!important;font-size:'+prefs.font+'px!important}.main .hero,.main .panel,.main .status,.main .region,.main .slot{background:'+t[3]+'!important;color:'+t[5]+'!important;border-color:'+t[7]+'!important}.main .btn,.main .slot[aria-pressed=true],.main .region[aria-expanded=true]{background:'+t[4]+'!important;color:'+t[5]+'!important;border-color:'+t[6]+'!important}.main h1,.main h2,.main .eyebrow{color:'+t[5]+'!important}.main p,.main .hint,.main .status-line{color:'+t[5]+'!important}';
+  }
+  style.textContent='html,body{font-size:'+prefs.font+'px!important}'+scoped+(!prefs.motion?'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}':'');
+ }catch{/* Authentication and cross-origin redirects remain controlled by original module. */}
+}
+function applyAppearance(){
+ const t=themes.find(x=>x[0]===prefs.theme)||themes[0];
+ ['--bg','--panel','--surface','--fg','--accent','--line'].forEach((key,i)=>root.style.setProperty(key,t[i+2]));
+ root.style.setProperty('--size',prefs.font+'px');root.dataset.theme=prefs.theme;root.dataset.motion=prefs.motion?'on':'off';
+ $('font').value=String(prefs.font);$('font-range').value=String(prefs.font);$('font-size-value').textContent=prefs.font+' px';$('motion').checked=prefs.motion;
+ $('theme-list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===prefs.theme)));
+ storePreferences();applyFrame(chatFrame);applyFrame(otherFrame);
+}
+for(const t of themes){
+ const b=document.createElement('button');b.className='theme-button';b.type='button';b.dataset.theme=t[0];b.setAttribute('aria-pressed','false');
+ const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background='linear-gradient(135deg,'+t[6]+' 0 40%,'+t[3]+' 40% 100%)';swatch.setAttribute('aria-hidden','true');
+ b.append(swatch,document.createTextNode(t[1]));b.addEventListener('click',()=>{prefs.theme=t[0];applyAppearance()});$('theme-list').append(b);
+}
+function setFont(v){prefs.font=clampFont(v);applyAppearance();}
+$('font').addEventListener('change',()=>setFont($('font').value));$('font-range').addEventListener('input',()=>setFont($('font-range').value));$('font-minus').addEventListener('click',()=>setFont(prefs.font-1));$('font-plus').addEventListener('click',()=>setFont(prefs.font+1));
+$('motion').addEventListener('change',()=>{prefs.motion=$('motion').checked;applyAppearance()});
+$('reset').addEventListener('click',()=>{prefs={...defaults};applyAppearance()});
+function syncHistory(){
+ root.dataset.history=historyMode&&current==='chat'?'on':'off';
+ $('history').setAttribute('aria-pressed',String(historyMode&&current==='chat'));
+ $('history').setAttribute('aria-label',historyMode?'Volver a módulos':'Conversaciones y proyectos');
+ $('history').title=historyMode?'Volver a módulos':'Conversaciones y proyectos';
+ $('history').querySelector('.wide-label').textContent=historyMode?'Módulos':'Historial';$('history').hidden=current==='radar';
+ if(chatFrame){try{const d=chatFrame.contentDocument;if(['/chat-original.html','/chat-cloud.html'].includes(d?.location.pathname))d.documentElement.dataset.sjmHistory=historyMode?'on':'off';}catch{}}
+}
+function setHistory(open){
+ if(open&&current!=='chat')navigate('chat');
+ historyMode=Boolean(open);closeMenu();syncHistory();
+}
+function newChat(){
+ if(current!=='chat')navigate('chat');
+ setHistory(false);closeMenu();
+ try{const doc=chatFrame?.contentDocument;const b=doc?.getElementById('newTop')||doc?.getElementById('newChat');if(b){b.click();pendingNewChat=false;return;}}catch{}
+ pendingNewChat=true;
+}
+$('history').addEventListener('click',()=>{if(current==='radar')return;setHistory(!(historyMode&&current==='chat'));});
+$('nav-history').addEventListener('click',()=>setHistory(true));
+function updateCycleFields(){const f=$('cycle-frequency').value;$('cycle-day-wrap').hidden=f!=='weekly';$('cycle-time-wrap').hidden=f==='hourly';}
+function buildCycleInstruction(task,frequency,day,time){const cadence=frequency==='hourly'?'cada hora':frequency==='daily'?'cada día a las '+time:'cada '+day.toLowerCase()+' a las '+time;return 'Actualiza únicamente el horario de la tarea existente «'+task+'» para que se ejecute '+cadence+' (zona America/Bogota). Conserva su contenido, permisos y presupuesto de $0 COP. No crees tareas duplicadas. Confirma el horario guardado.';}
+$('nav-schedule').addEventListener('click',()=>{closeMenu();$('schedule-dialog').showModal();});
+$('schedule-close').addEventListener('click',()=>$('schedule-dialog').close());
+$('cycle-frequency').addEventListener('change',updateCycleFields);
+$('cycle-form').addEventListener('submit',e=>{e.preventDefault();if($('cycle-frequency').value!=='hourly'&&!$('cycle-time').value){$('cycle-feedback').textContent='Selecciona una hora.';return;}$('cycle-instruction').value=buildCycleInstruction($('cycle-task').value,$('cycle-frequency').value,$('cycle-day').value,$('cycle-time').value);$('cycle-feedback').textContent='Instrucción preparada. El horario real no ha cambiado.';});
+$('cycle-copy').addEventListener('click',async()=>{const field=$('cycle-instruction');if(!field.value){$('cycle-feedback').textContent='Primero prepara la instrucción.';return;}try{await navigator.clipboard.writeText(field.value);$('cycle-feedback').textContent='Copiada. Pégala en ChatGPT para solicitar el cambio.';}catch{field.focus();field.select();$('cycle-feedback').textContent='Seleccionada. Usa Copiar en el menú del celular.';}});
+updateCycleFields();
+$('new-chat').addEventListener('click',newChat);
+function openSettings(){closeMenu();$('preferences').showModal();}
+$('settings').addEventListener('click',openSettings);$('radar-font').addEventListener('click',openSettings);document.addEventListener('sjm-radar-close-menu',closeMenu);$('nav-settings').addEventListener('click',openSettings);$('close').addEventListener('click',()=>$('preferences').close());
+function closeMenu(){$('nav').classList.remove('open');$('shade').hidden=true;$('menu').setAttribute('aria-expanded','false');}
+function openMenu(){$('nav').classList.add('open');$('shade').hidden=false;$('menu').setAttribute('aria-expanded','true');}
+$('menu').addEventListener('click',()=>{if(historyMode){setHistory(false);if(matchMedia('(max-width:760px)').matches)openMenu();return;}$('nav').classList.contains('open')?closeMenu():openMenu();});$('shade').addEventListener('click',closeMenu);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(historyMode)setHistory(false);else closeMenu();}});
+function showLoading(ticket){clearTimeout(loadingTimeout);$('loading-text').textContent='Abriendo módulo…';$('loading').hidden=false;loadingTimeout=setTimeout(()=>{if(ticket!==serial)return;$('loading').hidden=true;},12000);}
+function makeFrame(id,ticket){
+ const f=document.createElement('iframe');f.title=modules[id].title;f.dataset.module=id;f.allow='microphone; camera; clipboard-write';f.referrerPolicy='same-origin';f.src=modules[id].path;
+ f.addEventListener('load',()=>{applyFrame(f);if(current===id&&f.isConnected){clearTimeout(loadingTimeout);$('loading').hidden=true;if(id==='chat'&&pendingNewChat){pendingNewChat=false;newChat();}}});
+ $('frames').append(f);showLoading(ticket);return f;
+}
+function navigate(id,navMode='push'){
+ if(!Object.hasOwn(modules,id))id='chat';
+ if(current===id){if(historyMode)setHistory(false);closeMenu();return;}
+ const previous=current;historyMode=false;current=id;root.dataset.module=id;$('radar-workspace').hidden=id!=='radar';$('frames').hidden=id==='radar';if(previous==='radar'&&id!=='radar')document.dispatchEvent(new CustomEvent('sjm-radar-leave'));syncHistory();const ticket=++serial;clearTimeout(loadingTimeout);$('loading').hidden=true;
+ if(chatFrame)chatFrame.hidden=id!=='chat';
+ if(otherFrame){otherFrame.remove();otherFrame=null;}
+ if(id==='chat'){if(!chatFrame)chatFrame=makeFrame(id,ticket);chatFrame.hidden=false;}
+ else if(id!=='radar')otherFrame=makeFrame(id,ticket);
+ $('module-title').textContent=modules[id].title;$('direct').href=modules[id].path;document.title=modules[id].title+' · IA 360 SJM';
+ document.querySelectorAll('[data-module]').forEach(b=>{if(b.tagName!=='BUTTON')return;if(b.dataset.module===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+ $('radar-top').setAttribute('aria-pressed',String(id==='radar'));
+ const hash='#'+id;if(location.hash!==hash){if(navMode==='replace')history.replaceState(null,'',hash);else if(navMode==='push')history.pushState(null,'',hash);}
+ closeMenu();
+}
+document.querySelectorAll('button[data-module]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.module)));
+$('radar-top').addEventListener('click',()=>navigate('radar'));
+$('refresh').addEventListener('click',()=>{if(current==='radar'){document.dispatchEvent(new CustomEvent('sjm-radar-view',{detail:'summary'}));$('preferences').close();return;}const f=current==='chat'?chatFrame:otherFrame;if(!f)return;if(current==='chat'&&!confirm('¿Recargar el chat? Se conservará solamente lo que ya haya guardado el chat.'))return;showLoading(++serial);f.src=modules[current].path;});
+function restoreHash(){navigate(location.hash.slice(1),'replace');}
+window.addEventListener('popstate',restoreHash);window.addEventListener('hashchange',restoreHash);
+applyAppearance();restoreHash();
+})();
+</script>
+<script type="module" src="/radar-fusion.mjs"></script>
+<script type="module" src="/radar-dossiers.mjs"></script>
+</body></html>

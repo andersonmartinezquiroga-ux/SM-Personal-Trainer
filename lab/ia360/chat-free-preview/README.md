@@ -1,0 +1,5 @@
+# IA 360 · OpenRouter gratuito (candidato privado)
+Base visual: panel360.html SHA1 416b55ccccb602e7e9c3288813b1640bae567974, despliegue dpl_5ue1wC7jXcnNHkov3JvkTNfSTKqK.
+Reutiliza Vercel Preview, el proveedor de la API existente y el panel original. Cambia solo la ruta del chat en el panel. Mantiene todas las herramientas anteriores y el historial de la URL anterior; el nuevo historial es local al navegador.
+Activación: Preview protegida por Vercel SSO, OPENROUTER_API_KEY privada en Preview; sin recarga de créditos, sin habilitar producción; modelo openrouter/free y max_price cero. No conectar Radar a un nuevo ID de Preview sin conservar su autorización exacta. No se solicita ni transmite clave en el cliente.
+Pruebas: node --test verify.test.cjs (9 casos simulados, 9 pasaron). node browser.test.cjs (usa Playwright y Chromium; el ejecutable del entorno no existe). No prueba de inferencia real hasta configurar la clave y usar sesión autorizada. El dictado y lectura dependen del navegador. Adjuntos de texto solamente. No se afirma paridad completa con ChatGPT.
