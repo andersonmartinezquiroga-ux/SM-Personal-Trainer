@@ -49,13 +49,17 @@ export function neonReadConfig(env){
  // Exact voice/tools preview, aggregate GET only; no broader identity.
  const toolsId=env.NEON_RADAR_CHAT_TOOLS_DEPLOYMENT_ID;
  if(toolsId!==undefined&&(!/^dpl_[A-Za-z0-9_]{1,120}$/.test(toolsId)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID,radarPanelId,latestId,chatId,designId].includes(toolsId)||env.NEON_RADAR_AGGREGATE!=='1'))deny();
+ // Future exact private preview IDs; bounded list, aggregate GET only.
+ const releaseRaw=env.NEON_RADAR_CHAT_RELEASE_DEPLOYMENT_IDS;
+ const releaseIds=releaseRaw===undefined?[]:releaseRaw.split(',');
+ if(releaseRaw!==undefined&&(!releaseRaw||releaseIds.length>4||new Set(releaseIds).size!==releaseIds.length||env.NEON_RADAR_AGGREGATE!=='1'||releaseIds.some(id=>!/^dpl_[A-Za-z0-9_]{1,120}$/.test(id)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID,radarPanelId,latestId,chatId,designId,toolsId].includes(id))))deny();
  // Pass discrete fields rather than the URL, so URL SSL parameters cannot
  // override certificate/hostname checking. Pool is intentionally bounded.
  return {poolOptions:{host:url.hostname,port:5432,database:'ia360_render_pilot',user,password,
   ssl:{rejectUnauthorized:true,servername:url.hostname},enableChannelBinding:true,max:1,connectionTimeoutMillis:10000,
   idleTimeoutMillis:10000,statement_timeout:5000,query_timeout:6000},
   scope,radarEnabled:env.NEON_RADAR_AGGREGATE==='1',expectedReceipt:env.NEON_RECEIPT_SHA256,expectedArchiveSha256:env.NEON_ARCHIVE_SHA256,
-  authEnv:{...env,VERCEL_DEPLOYMENT_ID:env.KAIROS_VERCEL_DEPLOYMENT_ID},legacyReceiptAuthEnv:legacyId?{...env,VERCEL_DEPLOYMENT_ID:legacyId}:null,radarPanelAuthEnv:radarPanelId?{...env,VERCEL_DEPLOYMENT_ID:radarPanelId}:null,latestRadarAuthEnv:latestId?{...env,VERCEL_DEPLOYMENT_ID:latestId}:null,chatRadarAuthEnv:chatId?{...env,VERCEL_DEPLOYMENT_ID:chatId}:null,chatDesignAuthEnv:designId?{...env,VERCEL_DEPLOYMENT_ID:designId}:null,chatToolsAuthEnv:toolsId?{...env,VERCEL_DEPLOYMENT_ID:toolsId}:null};
+  authEnv:{...env,VERCEL_DEPLOYMENT_ID:env.KAIROS_VERCEL_DEPLOYMENT_ID},legacyReceiptAuthEnv:legacyId?{...env,VERCEL_DEPLOYMENT_ID:legacyId}:null,radarPanelAuthEnv:radarPanelId?{...env,VERCEL_DEPLOYMENT_ID:radarPanelId}:null,latestRadarAuthEnv:latestId?{...env,VERCEL_DEPLOYMENT_ID:latestId}:null,chatRadarAuthEnv:chatId?{...env,VERCEL_DEPLOYMENT_ID:chatId}:null,chatDesignAuthEnv:designId?{...env,VERCEL_DEPLOYMENT_ID:designId}:null,chatToolsAuthEnv:toolsId?{...env,VERCEL_DEPLOYMENT_ID:toolsId}:null,chatReleaseAuthEnvs:releaseIds.map(id=>({...env,VERCEL_DEPLOYMENT_ID:id}))};
 }
 export async function readNeonReceipt(pool,config){
  let client;
@@ -90,7 +94,9 @@ export async function startNeonReadOnly({pool,config,verify=authenticatedPreview
      const chat=req.url==='/api/radar-aggregate'&&config.chatRadarAuthEnv&&await verify(authRequest,config.chatRadarAuthEnv);
      const design=req.url==='/api/radar-aggregate'&&config.chatDesignAuthEnv&&await verify(authRequest,config.chatDesignAuthEnv);
      const tools=req.url==='/api/radar-aggregate'&&config.chatToolsAuthEnv&&await verify(authRequest,config.chatToolsAuthEnv);
-     const authorized=analysis?latest:latest||chat||design||tools||await verify(authRequest,config.authEnv)||(radar?config.radarPanelAuthEnv&&await verify(authRequest,config.radarPanelAuthEnv):config.legacyReceiptAuthEnv&&await verify(authRequest,config.legacyReceiptAuthEnv));
+     let release=false;
+     if(req.url==='/api/radar-aggregate')for(const auth of config.chatReleaseAuthEnvs||[]){if(await verify(authRequest,auth)){release=true;break;}}
+     const authorized=analysis?latest:latest||chat||design||tools||release||await verify(authRequest,config.authEnv)||(radar?config.radarPanelAuthEnv&&await verify(authRequest,config.radarPanelAuthEnv):config.legacyReceiptAuthEnv&&await verify(authRequest,config.legacyReceiptAuthEnv));
      if(!authorized){if(radar)report('radar_preview_denied');return reply(res,403,{state:'denied'});}
      if(radar)report('radar_preview_authorized');
      if(analysis){
