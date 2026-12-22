@@ -47,6 +47,27 @@ export function validRecord(x){
 }
 const statusNames=new Set(['Archivada','Bloqueada','Consulta enviada','Identificada','No elegible','Pendiente respuesta','Postulación enviada con acuse','Requiere autorización','Respuesta recibida','Verificando requisitos']);
 const isInt=x=>Number.isSafeInteger(x)&&x>=0;
+// One bounded retry only for a read-only 503; Render Free may be starting.
+export function waitForReader(ms,signal){
+ return new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(signal.reason);return;}
+  const abort=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(signal.reason);};
+  const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve();},ms);
+  signal?.addEventListener('abort',abort,{once:true});
+ });
+}
+export async function fetchRadarSummary({fetcher=globalThis.fetch,signal,wait=waitForReader,onRetry=()=>{}}={}){
+ const request=()=>fetcher('/api/radar-aggregate',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal});
+ signal?.throwIfAborted();
+ let r=await request();
+ if(r.status!==503)return r;
+ try{await r.body?.cancel();}catch{}
+ signal?.throwIfAborted();
+ onRetry();
+ await wait(2500,signal);
+ signal?.throwIfAborted();
+ return request();
+}
 export async function readSnapshot(payload, now=Date.now()){
  const s=payload?.summary;
  if(payload?.state!=='complete'||!/^[a-f0-9]{64}$/.test(payload?.snapshot_sha256||'')||!s||s.schema!==1||s.source!=='Airtable'||s.scope!=='aggregate_only'||s.individual_receipts_verified!==false||s.dispatchAuthorized!==false||!isInt(s.historical_records)||!isInt(s.opportunities_total)||!Array.isArray(s.opportunity_statuses)||s.opportunity_statuses.length>statusNames.size)throw Error('INVALID_SUMMARY');
@@ -164,10 +185,11 @@ export function mountRadar(doc=document){
  }
  async function consult(){
   if(pending)return;display('summary');pending=true;summary=null;queryResult='Consultando el lector autorizado…';renderSummary();$('radar-consult-summary').disabled=true;$('radar-consult-command').disabled=true;
-  controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
+  controller=new AbortController();const timer=setTimeout(()=>controller.abort(),35000);
   try{
-   const r=await fetch('/api/radar-aggregate',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:controller.signal});
+   const r=await fetchRadarSummary({signal:controller.signal,onRetry:()=>{queryResult='El lector puede estar iniciando. Reintentando una sola consulta…';renderSummary();}});
    if(r.status===401||r.status===403){queryResult='Esta vista no tiene autorización para leer el resumen privado. No se guardaron datos ni se enviaron órdenes.';return;}
+   if(r.status===503){queryResult='El lector aún no está disponible. Intente consultar más tarde. No se muestran datos antiguos.';return;}
    if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('UNAVAILABLE');
    const raw=await r.text();if(raw.length>20000)throw Error('TOO_LARGE');summary=await readSnapshot(JSON.parse(raw));queryResult=null;
   }catch{summary=null;queryResult='El resumen no pudo verificarse. No se muestran cifras anteriores ni se guardan resultados.';}

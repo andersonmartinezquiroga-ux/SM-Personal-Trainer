@@ -1,4 +1,4 @@
-import {readSnapshot} from './radar-fusion.mjs';
+import {readSnapshot,fetchRadarSummary} from './radar-fusion.mjs';
 
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[¿?¡!.,]/g,'').trim().replace(/\s+/g,' ');
 const commands = new Set(['radar','radar mundial','estado de radar','estado de radar mundial','estado radar mundial','resumen de radar','resumen de radar mundial','buenas noticias','buenas noticias de radar','buenas noticias de radar mundial','deme buenas noticias','deme buenas noticias de radar mundial']);
@@ -17,9 +17,10 @@ export function freeModelContext(thread) {
  while(new TextEncoder().encode(JSON.stringify({messages})).length>64000&&messages.length>1)messages=messages.slice(2);
  return messages;
 }
-export async function consultRadar({fetcher=globalThis.fetch,signal,lastDigest,now=Date.now()}={}) {
- const r=await fetcher('/api/radar-aggregate',{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal});
+export async function consultRadar({fetcher=globalThis.fetch,signal,lastDigest,now=Date.now(),wait,onRetry}={}) {
+ const r=await fetchRadarSummary({fetcher,signal,wait,onRetry});
  if(r.status===401||r.status===403)throw Error('Esta vista privada aún no tiene autorización para consultar Radar. No se enviaron datos a ningún motor.');
+ if(r.status===503)throw Error('El lector aún no está disponible tras un intento adicional. Su instrucción sigue guardada.');
  if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw Error('El lector Radar no está disponible. No se mostrarán cifras antiguas como actuales.');
  const raw=await r.text();
  if(raw.length>20000)throw Error('El lector devolvió un resumen inválido.');

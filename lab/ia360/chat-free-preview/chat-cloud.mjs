@@ -32,9 +32,9 @@ $('composer').onsubmit=async event=>{
  event.preventDefault();if(pending||!current().draft.trim())return;
  const thread=current(),draft=thread.draft.trim(),local=radarCommand(draft);if(!configured&&!local)return;const messages=freeModelContext(thread);if(!save())return;
  pending=true;render();$('notice').textContent=local?'Consultando Radar mediante el lector privado…':'IA 360 está respondiendo…';
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),29000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),local?35000:29000);
  try{
-  if(local){const r=await consultRadar({signal:controller.signal,lastDigest:state.radarDigest});thread.messages.push({role:'user',content:draft,local:true},{role:'assistant',content:r.text,local:true});state.radarDigest=r.digest;thread.draft='';if(save())$('notice').textContent='Respuesta de Radar guardada en el navegador. No se envió al motor de IA.';return;}
+  if(local){const r=await consultRadar({signal:controller.signal,lastDigest:state.radarDigest,onRetry:()=>{$('notice').textContent='El lector puede estar iniciando. Reintentando una sola consulta…';}});thread.messages.push({role:'user',content:draft,local:true},{role:'assistant',content:r.text,local:true});state.radarDigest=r.digest;thread.draft='';if(save())$('notice').textContent='Respuesta de Radar guardada en el navegador. No se envió al motor de IA.';return;}
   const res=await fetch('/api/chat-free-preview',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages}),signal:controller.signal});
   if(res.status===429)throw Error('El cupo del motor gratuito se agotó temporalmente. Su mensaje sigue guardado.');
   if(res.status===401||res.status===403)throw Error('La sesión privada venció. Vuelva a entrar; su borrador sigue guardado.');
