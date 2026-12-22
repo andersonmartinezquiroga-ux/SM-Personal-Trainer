@@ -40,3 +40,35 @@ test('latest exact viewer is aggregate-only and analysis only, previous pins pre
   assert.equal(calls,4);
  }finally{await app.close();}
 });
+
+test('chat preview pin is exact, distinct, optional and aggregate-gated',()=>{
+ const chat='dpl_chat_preview',latest='dpl_latest';
+ const base={...env,NEON_RADAR_LATEST_DEPLOYMENT_ID:latest};
+ assert.equal(neonReadConfig(base).chatRadarAuthEnv,null);
+ assert.equal(neonReadConfig({...base,NEON_RADAR_CHAT_PREVIEW_DEPLOYMENT_ID:chat}).chatRadarAuthEnv.VERCEL_DEPLOYMENT_ID,chat);
+ for(const invalid of ['*','',current,legacy,panel,latest]) assert.throws(()=>neonReadConfig({...base,NEON_RADAR_CHAT_PREVIEW_DEPLOYMENT_ID:invalid}),/configuration invalid/);
+ assert.throws(()=>neonReadConfig({...base,NEON_RADAR_CHAT_PREVIEW_DEPLOYMENT_ID:chat,NEON_RADAR_AGGREGATE:'0'}),/configuration invalid/);
+});
+test('chat preview GET aggregate only; old viewers intact and other identities fail closed',async()=>{
+ const chat='dpl_chat_preview',latest='dpl_latest';
+ let calls=0;
+ const pool={connect:async()=>{calls++;return{query:async sql=>{
+  if(sql==='BEGIN READ ONLY'||sql==='ROLLBACK')return{rows:[]};
+  assert.match(sql,/^SELECT snapshot_sha256,captured_at,payload FROM public\.radar_aggregate_snapshot_lab/);
+  return{rows:[{payload,snapshot_sha256:createHash('sha256').update(payload).digest('hex'),captured_at:'2026-01-01T00:00:00Z'}]};
+ },release:()=>{}}}};
+ const app=await startNeonReadOnly({pool,config:neonReadConfig({...env,NEON_RADAR_LATEST_DEPLOYMENT_ID:latest,NEON_RADAR_CHAT_PREVIEW_DEPLOYMENT_ID:chat})});
+ const route='/api/radar-aggregate';
+ const req=(path,t,method='GET')=>fetch(app.url+path,{method,headers:{authorization:'Bearer '+t}});
+ try{
+  const valid=token(chat),parts=valid.split('.');
+  const forged=parts[0]+'.'+parts[1]+'.'+(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);
+  for(const t of [token(legacy),token('dpl_foreign'),token(chat,{owner_id:'team_other'}),token(chat,{project_id:'prj_other'}),token(chat,{aud:'https://vercel.com/other'}),token(chat,{sub:'other'}),token(chat,{iss:'https://oidc.vercel.com/other'}),token(chat,{exp:1}),token(chat,{environment:'production'}),forged,'']) assert.equal((await req(route,t)).status,403);
+  assert.equal((await req('/api/kairos-diagnostic',valid)).status,403);
+  assert.equal((await req('/api/radar-analysis',valid)).status,403);
+  assert.equal((await req(route,valid,'POST')).status,405);
+  assert.equal(calls,0);
+  for(const d of [current,panel,latest,chat]){const res=await req(route,token(d));assert.equal(res.status,200);assert.deepEqual((await res.json()).summary,summary);}
+  assert.equal(calls,4);
+ }finally{await app.close();}
+});
