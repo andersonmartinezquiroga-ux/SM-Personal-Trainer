@@ -52,7 +52,7 @@ export function neonReadConfig(env){
  // Future exact private preview IDs; bounded list, aggregate GET only.
  const releaseRaw=env.NEON_RADAR_CHAT_RELEASE_DEPLOYMENT_IDS;
  const releaseIds=releaseRaw===undefined?[]:releaseRaw.split(',');
- if(releaseRaw!==undefined&&(!releaseRaw||releaseIds.length>5||new Set(releaseIds).size!==releaseIds.length||env.NEON_RADAR_AGGREGATE!=='1'||releaseIds.some(id=>!/^dpl_[A-Za-z0-9_]{1,120}$/.test(id)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID,radarPanelId,latestId,chatId,designId,toolsId].includes(id))))deny();
+ if(releaseRaw!==undefined&&(!releaseRaw||releaseIds.length>6||new Set(releaseIds).size!==releaseIds.length||env.NEON_RADAR_AGGREGATE!=='1'||releaseIds.some(id=>!/^dpl_[A-Za-z0-9_]{1,120}$/.test(id)||[legacyId,env.KAIROS_VERCEL_DEPLOYMENT_ID,radarPanelId,latestId,chatId,designId,toolsId].includes(id))))deny();
  // Pass discrete fields rather than the URL, so URL SSL parameters cannot
  // override certificate/hostname checking. Pool is intentionally bounded.
  return {poolOptions:{host:url.hostname,port:5432,database:'ia360_render_pilot',user,password,
