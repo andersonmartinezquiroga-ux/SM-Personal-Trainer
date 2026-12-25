@@ -1,10 +1,11 @@
-name: SJM cloud Qwen receipt canary
+name: Kairós local Qwen native reasoning proof
 on:
   push:
     branches: [lab/sjm360-cloud-qwen-handoff-once]
     paths: [.github/workflows/sc360-cloud-qwen-once.yml]
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: sjm360-cloud-qwen-handoff-once
   cancel-in-progress: false
@@ -21,8 +22,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify isolated custody and replay
-        run: python3 supercerebro360/cloud/qwen_handoff_once.py
+      - name: Verify proof source compiles
+        run: python3 -m py_compile supercerebro360/cloud/qwen_kairos_native_proof.py
       - name: Prepare verified Ollama runtime
         run: |
           set -euo pipefail
@@ -31,7 +32,7 @@ jobs:
           printf '%s  %s\n' "$EXPECTED_RUNTIME" "$RUNNER_TEMP/ollama.tar.zst" | sha256sum --check
           tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama-runtime"
           echo "$RUNNER_TEMP/ollama-runtime/bin" >> "$GITHUB_PATH"
-      - name: Inference and receipt once in the cloud
+      - name: Real Qwen reasoning with one persistent Kairós receipt
         run: |
           set -euo pipefail
           export OLLAMA_MODELS="$RUNNER_TEMP/models"
@@ -40,4 +41,4 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           for i in {1..30}; do ollama list >/dev/null 2>&1 && break; sleep 1; done
           timeout 300 ollama pull qwen3:4b >"$RUNNER_TEMP/pull.log" 2>&1
-          SJM_CI_REAL_QWEN=1 timeout 115 python3 supercerebro360/cloud/qwen_handoff_once.py
+          timeout 150 python3 supercerebro360/cloud/qwen_kairos_native_proof.py
