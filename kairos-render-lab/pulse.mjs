@@ -18,31 +18,26 @@ export async function authorizePulse(raw){
  }catch{return false;}
 }
 export async function coordinatePulse(rawToken){
- // GitHub OIDC has already been verified by authorizePulse. Supabase validates
- // the signature, audience and exact repository identity a second time.
+ // Only after authorizePulse verified exact GitHub OIDC. The Neon registry
+ // repeats that verification and reads the existing private queue, no writes.
  if(typeof rawToken!=="string"||rawToken.length<100||rawToken.length>8500)
   return {status:403,body:{ok:false,reason:"Pulso sin identidad verificada"}};
- const url="https://dfqjwlsgqetyxdrsuviy.supabase.co/functions/v1/sjm_kairos_pulse_coordinator_v1";
+ let url;try{
+  url=new URL(process.env.KAIROS_NEON_COORDINATE_URL||"");
+  if(url.protocol!=="https:"||!/^br-[a-z0-9-]+-radarreceiptbridge\.compute\.c-12\.us-east-1\.aws\.neon\.tech$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/coordinate"||url.search||url.hash)throw Error("invalid_endpoint");
+ }catch{return {status:503,body:{ok:false,reason:"Registro Neon no configurado"}};}
  try{
-  const response=await fetch(url,{method:"POST",headers:{
+  const response=await fetch(url.href,{method:"POST",redirect:"error",headers:{
    "Authorization":"Bearer "+rawToken,
    "Content-Type":"application/json"
   },body:JSON.stringify({operation:"coordinate",interval_minutes:15}),
-   signal:AbortSignal.timeout(45000)});
-  let data={};
-  try{data=await response.json();}catch{}
-  if(!response.ok||data?.ok!==true)
-   return {status:502,body:{ok:false,reason:"El coordinador seguro no aceptó la verificación",upstream_status:response.status,
-    upstream_reason:String(data?.error||"no_reply").slice(0,80)}};
+   signal:AbortSignal.timeout(20000)});
+  let data={};try{data=await response.json()}catch{}
+  if(response.status!==202||data?.ok!==true||data.registryStatus!=="neon_private_registry_verified"||data.registryMemoryChecked!==true||data.mode!=="read_only_registry"||data.externalActions!==0||data.failoverTriggered!==false||data.cronRecent!==null)
+   return {status:502,body:{ok:false,reason:"El registro Neon no confirmó la verificación",upstream_status:response.status,upstream_reason:["registry_not_verified","coordinate_closed","registry_read_failed","unauthorized"].includes(data.error)?data.error:"unverified_response"}};
   return {status:202,body:{ok:true,accepted:true,
-   scope:["registro","memoria_operativa","respaldo_cron_15m"],
-   registryStatus:data.registryStatus||"unknown",
-   cronRecent:data.cronRecent??null,
-   failoverTriggered:data.failoverTriggered===true,
-   registryMemoryChecked:data.registryMemoryChecked===true,
-   externalActions:0,
-   meaning:"Pulso autenticado y verificación de registro/memoria completada. No equivale a postulaciones enviadas."}};
- }catch{
-  return {status:502,body:{ok:false,reason:"Coordinador seguro no disponible"}};
- }
+   scope:["registro","memoria_operativa"],
+   registryStatus:data.registryStatus,cronRecent:null,failoverTriggered:false,registryMemoryChecked:true,externalActions:0,
+   meaning:"Pulso autenticado, registro privado Neon verificado en lectura. No afirma ejecución de otra estación ni postulación enviada."}};
+ }catch{return {status:502,body:{ok:false,reason:"Registro Neon no disponible"}};}
 }
