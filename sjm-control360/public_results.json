@@ -7,34 +7,34 @@
       "evidence_sha256": "374a3e2b9a6ca7bee7043213887d9248a756bc4ba38c7f9d97d8091baa9e24fd",
       "detail": "Executor version or ready status differs",
       "checks_attempted": 4,
-      "checked_utc": "2026-12-24T23:37:36Z",
-      "next_due": "2026-12-25T00:37:36Z",
+      "checked_utc": "2026-12-25T06:32:49Z",
+      "next_due": "2026-12-25T07:32:49Z",
       "kind": "executor_health",
       "url": "https://sjm-playwright-executor.onrender.com/healthz",
-      "attempts": 158
+      "attempts": 159
     },
     "europe-eic-official": {
       "outcome": "checked_ok",
       "http_status": 200,
       "evidence_sha256": "4329fc9cf6533921a286903cc27dfd93f4035b5cf5b5ec3e9042b87fc288af08",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-24T11:44:34Z",
-      "next_due": "2026-12-24T23:44:34Z",
+      "checked_utc": "2026-12-25T06:32:49Z",
+      "next_due": "2026-12-25T18:32:49Z",
       "kind": "official_page",
       "url": "https://eic.ec.europa.eu/",
-      "attempts": 80
+      "attempts": 81
     },
     "awesome-foundation-official": {
       "outcome": "checked_ok",
       "http_status": 200,
-      "evidence_sha256": "6fca59609cdaae37a7b32a7cc3c0006b4579578086fe9bbebe9d1e6bc2bbde30",
+      "evidence_sha256": "f644e95961dea075215b26fd22df44465db46824c7004120084b1b07c186452c",
       "detail": "Official public page reached; individual eligibility NOT verified",
-      "checked_utc": "2026-12-24T11:44:34Z",
-      "next_due": "2026-12-24T23:44:34Z",
+      "checked_utc": "2026-12-25T06:32:49Z",
+      "next_due": "2026-12-25T18:32:49Z",
       "kind": "official_page",
       "url": "https://www.awesomefoundation.org/en",
-      "attempts": 80
+      "attempts": 81
     }
   },
-  "last_cycle": "2026-12-24T23:37:36Z"
+  "last_cycle": "2026-12-25T06:32:49Z"
 }
