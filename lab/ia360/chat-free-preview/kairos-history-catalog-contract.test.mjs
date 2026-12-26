@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {catalogCommand,compareCursor,validatePage,textAttachmentDraft,safeContextThread} from './kairos-history-catalog-contract.mjs';
+const id='11111111-1111-4111-8111-111111111111',hash='a'.repeat(64),at='2026-12-26T22:00:00.000001Z';
+assert.ok(catalogCommand({action:'history-catalog'}));assert.equal(catalogCommand({action:'history-catalog',excess:'private'}),null);
+assert.ok(compareCursor({at,id},{at:'2026-12-26T22:00:00.000000Z',id})>0);
+const page={items:[{thread:id,turns:1,lastHash:hash,at}],nextCursor:null};assert.equal(validatePage('conversations',page),true);
+assert.equal(validatePage('conversations',{items:[page.items[0],page.items[0]],nextCursor:null}),false);
+assert.equal(textAttachmentDraft({draft:'Archivo: ejemplo.txt\ntexto'}),true);
+const thread={messages:[{role:'user',content:'Archivo: ejemplo.txt\ntexto privado'},{role:'assistant',content:'resultado',privateAttachment:true},{role:'user',content:'Hola'},{role:'assistant',content:'Hola'}]};assert.equal(safeContextThread(thread).messages.length,2);
+console.log('7/7 contrato genérico de catálogo y aislamiento de adjuntos');
