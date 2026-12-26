@@ -38,18 +38,28 @@ def rpc(path,payload=None):
   if len(data)>65536: raise RuntimeError("model_response_oversized")
   return json.loads(data)
  finally: c.close()
+def generate_result():
+ # The 9B CPU runner exhausted its 210s HTTP deadline with think=True
+ # and 768 generated tokens. The task needs four tiny JSON fields, not an
+ # exposed thought trace. Bound generation; keep exact model/digest policy.
+ response=rpc("/api/generate",{"model":MODEL,"prompt":PROMPT,"stream":False,"think":False,"format":SCHEMA,"options":{"temperature":0,"num_predict":128,"num_ctx":2048}})
+ if response.get("model")!=MODEL or response.get("done") is not True or type(response.get("eval_count")) is not int or not 0<response["eval_count"]<=128:
+  raise RuntimeError("model_execution_unverified")
+ result=json.loads(response["response"])
+ if (not isinstance(result,dict) or set(result)!=set(SCHEMA["required"])
+     or type(result["critical_minutes"]) is not int
+     or type(result["ready_for_submission"]) is not bool
+     or result!={"order":["A","B","C"],"critical_minutes":20,"independent":"D","ready_for_submission":False}):
+  raise RuntimeError("reasoning_result_invalid")
+ return result,response["eval_count"]
+
 def main():
  entries=[m for m in rpc("/api/tags").get("models",[]) if m.get("name")==MODEL]
  if len(entries)!=1 or entries[0].get("digest")!=DIGEST: raise RuntimeError("exact_model_digest_required")
  token=oidc(); claimed=proof(token,{"action":"claim"},201)
  if claimed.get("task")!=TASK: raise RuntimeError("wrong_claim")
- response=rpc("/api/generate",{"model":MODEL,"prompt":PROMPT,"stream":False,"think":True,"format":SCHEMA,"options":{"temperature":0,"num_predict":768,"num_ctx":4096}})
- if response.get("model")!=MODEL or response.get("done") is not True or type(response.get("eval_count")) is not int or not 0<response["eval_count"]<=1024: raise RuntimeError("model_execution_unverified")
- result=json.loads(response["response"])
- if result!={"order":["A","B","C"],"critical_minutes":20,"independent":"D","ready_for_submission":False}:
-  print("Public test mismatch fields:", [k for k,v in {"order":["A","B","C"],"critical_minutes":20,"independent":"D","ready_for_submission":False}.items() if result.get(k)!=v])
-  raise RuntimeError("reasoning_result_invalid")
- done=proof(token,{"action":"finish","id":ID,"model":MODEL,"digest":DIGEST,"eval_count":response["eval_count"],"result":result},200)
+ result,eval_count=generate_result()
+ done=proof(token,{"action":"finish","id":ID,"model":MODEL,"digest":DIGEST,"eval_count":eval_count,"result":result},200)
  if done.get("externalActions")!=0 or done.get("reused") is not False or len(done.get("receipt_hash",""))!=64: raise RuntimeError("receipt_unverified")
  print("KAIROS_QWEN_NATIVE",json.dumps({"verified":True,"scope":"public_synthetic","model":MODEL,"receipt_hash":done["receipt_hash"],"model_calls":1,"externalActions":0}))
 if __name__=="__main__": main()
