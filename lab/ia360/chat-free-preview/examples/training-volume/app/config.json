@@ -1,0 +1,23 @@
+{
+  "goal": "calcula volumen de entrenamiento por grupo. Entrada lista de registros con grupo, series, repeticiones y kg. Acepta solo grupo no vacío y números finitos positivos, series y repeticiones enteras. Devuelve {validas, invalidas, volumen, porGrupo}, sumando series × repeticiones × kg por grupo. Sin datos personales",
+  "sample": [
+    {
+      "grupo": "pierna",
+      "series": 2,
+      "repeticiones": 10,
+      "kg": 5
+    },
+    {
+      "grupo": "brazo",
+      "series": 1,
+      "repeticiones": 10,
+      "kg": 5
+    },
+    {
+      "grupo": "pierna",
+      "series": 0,
+      "repeticiones": 5,
+      "kg": 3
+    }
+  ]
+}

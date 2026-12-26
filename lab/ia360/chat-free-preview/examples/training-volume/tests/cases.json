@@ -1,0 +1,138 @@
+[
+  {
+    "input": [
+      {
+        "grupo": "pierna",
+        "series": 2,
+        "repeticiones": 10,
+        "kg": 5
+      },
+      {
+        "grupo": "brazo",
+        "series": 1,
+        "repeticiones": 10,
+        "kg": 5
+      },
+      {
+        "grupo": "pierna",
+        "series": 0,
+        "repeticiones": 5,
+        "kg": 3
+      }
+    ],
+    "expected": {
+      "validas": 2,
+      "invalidas": 1,
+      "volumen": 150,
+      "porGrupo": {
+        "pierna": 100,
+        "brazo": 50
+      }
+    }
+  },
+  {
+    "input": [],
+    "expected": {
+      "validas": 0,
+      "invalidas": 0,
+      "volumen": 0,
+      "porGrupo": {}
+    }
+  },
+  {
+    "input": [
+      {
+        "grupo": "pierna",
+        "series": 3,
+        "repeticiones": 8,
+        "kg": 12.5
+      },
+      {
+        "grupo": "pierna",
+        "series": 2,
+        "repeticiones": 5,
+        "kg": 10
+      }
+    ],
+    "expected": {
+      "validas": 2,
+      "invalidas": 0,
+      "volumen": 400,
+      "porGrupo": {
+        "pierna": 400
+      }
+    }
+  },
+  {
+    "input": [
+      {
+        "grupo": "constructor",
+        "series": 1,
+        "repeticiones": 2,
+        "kg": 3
+      },
+      {
+        "grupo": "__proto__",
+        "series": 1,
+        "repeticiones": 2,
+        "kg": 4
+      }
+    ],
+    "expected": {
+      "validas": 2,
+      "invalidas": 0,
+      "volumen": 14,
+      "porGrupo": {
+        "constructor": 6,
+        "__proto__": 8
+      }
+    }
+  },
+  {
+    "input": [
+      {
+        "grupo": "brazo",
+        "series": 2,
+        "repeticiones": 3,
+        "kg": 1e+308
+      }
+    ],
+    "expected": {
+      "validas": 0,
+      "invalidas": 1,
+      "volumen": 0,
+      "porGrupo": {}
+    }
+  },
+  {
+    "input": [
+      null,
+      {
+        "grupo": " ",
+        "series": 1,
+        "repeticiones": 1,
+        "kg": 5
+      },
+      {
+        "grupo": "brazo",
+        "series": 1.5,
+        "repeticiones": 3,
+        "kg": 1
+      },
+      {
+        "grupo": "brazo",
+        "series": 1,
+        "repeticiones": 3,
+        "kg": 2
+      }
+    ],
+    "expected": {
+      "validas": 1,
+      "invalidas": 3,
+      "volumen": 6,
+      "porGrupo": {
+        "brazo": 6
+      }
+    }
+  }
+]
