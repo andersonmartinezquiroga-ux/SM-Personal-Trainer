@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),{PRIMARY,SECONDARY,choose,alternate,matchesIdentity}=require('./kairos-model-routing.cjs');
+const provider={id:'gemini',model:PRIMARY}, base={provider,assistant:'kairos',image:null,messages:[{role:'user',content:'Explica un proyecto complejo'}]};
+assert.equal(choose(base),PRIMARY);
+assert.equal(choose({...base,messages:[{role:'user',content:'Motor alternativo: LISTO'}]}),SECONDARY);
+assert.equal(choose({...base,messages:[{role:'user',content:'Traduce hello al español'}]}),SECONDARY);
+assert.equal(choose({...base,assistant:undefined,messages:[{role:'user',content:'Traduce hello al español'}]}),PRIMARY);
+assert.equal(choose({...base,image:{},messages:[{role:'user',content:'Traduce hello al español'}]}),PRIMARY);
+const fallback={...base,selected:PRIMARY,safe:()=>true};
+assert.equal(alternate({...fallback,status:503}),SECONDARY);
+for(const status of [400,401,403,429,500,504])assert.equal(alternate({...fallback,status}),null);
+assert.equal(alternate({...fallback,status:503,safe:()=>false}),null);
+assert.equal(alternate({...fallback,status:503,selected:SECONDARY}),null);
+assert.equal(alternate({...fallback,status:503,image:{}}),null);
+assert.equal(matchesIdentity(SECONDARY,SECONDARY),true);assert.equal(matchesIdentity(SECONDARY,PRIMARY),false);
+console.log('12/12: selección, aislamiento, respaldo acotado, cuotas, privacidad e identidad');
