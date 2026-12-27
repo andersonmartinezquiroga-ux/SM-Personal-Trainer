@@ -7,11 +7,11 @@
       "evidence_sha256": "374a3e2b9a6ca7bee7043213887d9248a756bc4ba38c7f9d97d8091baa9e24fd",
       "detail": "Executor version or ready status differs",
       "checks_attempted": 4,
-      "checked_utc": "2026-12-27T13:41:35Z",
-      "next_due": "2026-12-27T14:41:35Z",
+      "checked_utc": "2026-12-27T18:58:23Z",
+      "next_due": "2026-12-27T19:58:23Z",
       "kind": "executor_health",
       "url": "https://sjm-playwright-executor.onrender.com/healthz",
-      "attempts": 168
+      "attempts": 169
     },
     "europe-eic-official": {
       "outcome": "checked_ok",
@@ -36,5 +36,5 @@
       "attempts": 85
     }
   },
-  "last_cycle": "2026-12-27T13:41:35Z"
+  "last_cycle": "2026-12-27T18:58:23Z"
 }
