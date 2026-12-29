@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "dynamic_discovery_error": null,
-  "generated_utc": "2026-12-29T09:37:01.254864+00:00",
+  "generated_utc": "2026-12-29T18:01:52.291087+00:00",
   "disclaimer": "Read-only official page checks. NO applications sent. Check requirements, terms, language, identity and prior submissions separately.",
   "checked": 9,
-  "reachable": 9,
+  "reachable": 8,
   "route_visible": 3,
   "formal_submissions_created": 0,
   "sources": [
@@ -15,7 +15,7 @@
       "name": "Audio QA Reviewer Spanish Colombia",
       "official_url": "https://community.transperfect.com/jobs/720525-audio-quality-assurance-reviewer-spanish-colombia",
       "eligibility_note": "Good English required; candidate skill and eligibility not verified",
-      "checked_at_utc": "2026-12-29T09:36:57.684133+00:00",
+      "checked_at_utc": "2026-12-29T18:01:32.702485+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "no_open_signal_verified",
@@ -23,7 +23,7 @@
       "http_status": 200,
       "resolved_url": "https://community.transperfect.com/jobs/720525-audio-quality-assurance-reviewer-spanish-colombia",
       "page_title": "Audio Quality Assurance Reviewer - Spanish (Colombia) - TransPerfect",
-      "source_sha256": "192e22fa9a5ad78ca31f2b0b136624c33e5b8e8dcdc276afcb6f6321946f3330",
+      "source_sha256": "b3f3daf7e26f954821b943483db72d8a09167a7fc5d737cbfc6e96e03c3e92ae",
       "evidence_excerpt": "Skip to main content This website uses cookies to ensure you get the best experience. TransPerfect and our selected partners use cookies and similar technologies (together “cookies”) that are necessary to present this website, and to ensure you get the best experience of it. If y"
     },
     {
@@ -33,7 +33,7 @@
       "name": "Voice Director Spanish Colombia",
       "official_url": "https://community.transperfect.com/jobs/720577-voice-director-spanish-colombia",
       "eligibility_note": "Relevant voice direction/linguistics/speech tech experience and good English required",
-      "checked_at_utc": "2026-12-29T09:36:58.101570+00:00",
+      "checked_at_utc": "2026-12-29T18:01:33.385144+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "no_open_signal_verified",
@@ -41,7 +41,7 @@
       "http_status": 200,
       "resolved_url": "https://community.transperfect.com/jobs/720577-voice-director-spanish-colombia",
       "page_title": "Voice Director - Spanish (Colombia) - TransPerfect",
-      "source_sha256": "ee2699ada760a3df5c95ce0b695d32290aeb2037fad4d84d0ccd6f2861a7a9a5",
+      "source_sha256": "00e2cd8dc52b04a5c09db220fb1e0772fcac443f5bed2032de4ef86a59be4753",
       "evidence_excerpt": "Skip to main content This website uses cookies to ensure you get the best experience. TransPerfect and our selected partners use cookies and similar technologies (together “cookies”) that are necessary to present this website, and to ensure you get the best experience of it. If y"
     },
     {
@@ -51,7 +51,7 @@
       "name": "Welo Data — AI work community",
       "official_url": "https://welodata.ai/join-the-community/",
       "eligibility_note": "Account, assessments and individual offers require separate review",
-      "checked_at_utc": "2026-12-29T09:36:58.439883+00:00",
+      "checked_at_utc": "2026-12-29T18:01:33.848893+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "application_route_visible",
@@ -59,7 +59,7 @@
       "http_status": 200,
       "resolved_url": "https://aitrainers.tech/",
       "page_title": "Train AI and Get Paid | Remote Work | aitrainers.tech",
-      "source_sha256": "8006ae2b648f13d1ec6adf500236cac0cb7a75564673da1b4e230b093023331d",
+      "source_sha256": "0358a841142ea2d30c1c8b8e1a1ae3063e9c6aa8b6be45405ccf4d609b76fbf8",
       "evidence_excerpt": "Skip to Content How it works About FAQs Log in Apply Now 500K+ contributors worldwide Get paid for what you already know . Whether you’re a gamer, a graduate, or an engineer – we have work for you. From everyday know-how to specialized expertise, we’ve got projects live right now"
     },
     {
@@ -69,7 +69,7 @@
       "name": "Techstars Anywhere",
       "official_url": "https://www.techstars.com/accelerators/anywhere",
       "eligibility_note": "Already applied via SJM; do not duplicate. Equity requires founder's approval",
-      "checked_at_utc": "2026-12-29T09:36:58.690344+00:00",
+      "checked_at_utc": "2026-12-29T18:01:34.125975+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "application_route_visible",
@@ -77,7 +77,7 @@
       "http_status": 200,
       "resolved_url": "https://www.techstars.com/accelerators/anywhere",
       "page_title": "Techstars Anywhere Accelerator | Techstars",
-      "source_sha256": "ad8a1c783da2742072474965a492df80c9bc0dd317bbb1616933365aea78cad3",
+      "source_sha256": "6c386326a80198aa6cb49a5ee33f5f8922e1fbbf1117cdc7f01ab15af4b5ab2c",
       "evidence_excerpt": "Join Us Portfolio Locations I Am... Resources About Techstars Apply Today Home / Techstars Accelerators / Techstars Anywhere Accelerator ACCELERATORS Techstars Anywhere Accelerator Techstars’ remote-first Anywhere program was launched in 2017 and supports companies innovating acr"
     },
     {
@@ -87,7 +87,7 @@
       "name": "Awesome Foundation — chapters",
       "official_url": "https://www.awesomefoundation.org/en",
       "eligibility_note": "Chapter fit and any prior submissions require checking before application",
-      "checked_at_utc": "2026-12-29T09:36:59.007066+00:00",
+      "checked_at_utc": "2026-12-29T18:01:34.571323+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "application_route_visible",
@@ -95,7 +95,7 @@
       "http_status": 200,
       "resolved_url": "https://www.awesomefoundation.org/en",
       "page_title": "The Awesome Foundation",
-      "source_sha256": "0c5a16df24b2283fb37e23a31a91cc71c22e314b84fec71db73b23cb562127b1",
+      "source_sha256": "c1cc866fe35c91f645328adbdc4b182eea22dc22e722abab0e5d462f693650b8",
       "evidence_excerpt": "The Awesome Foundation Home About Us Chapters Projects Apply Awesome Everywhere! Worldwide Conservation and Climate Disability Dragon Dreaming On the Water Armenia Javakhk Yerevan Australia Adelaide Fleurieu Lake Mac Lower Hunter Newcastle Sydney Canada Amherstburg Kingston Kitch"
     },
     {
@@ -105,7 +105,7 @@
       "name": "AI Trainers Network - Spanish",
       "official_url": "https://jobs.lever.co/weloglobal/54157634-2cb4-4073-a1e6-4b51f3d411fd",
       "eligibility_note": "Official posting lists Colombia. Verify English, equipment, voice data rights, pay conditions and qualifications; do not auto-submit.",
-      "checked_at_utc": "2026-12-29T09:36:59.545750+00:00",
+      "checked_at_utc": "2026-12-29T18:01:34.970017+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "active_in_official_feed",
@@ -123,7 +123,7 @@
       "name": "Hydrus - Voice Contributor - Spanish (Colombia)",
       "official_url": "https://jobs.lever.co/weloglobal/77df6fe6-b397-4db5-a0d4-d19049dbec47",
       "eligibility_note": "Official posting lists Colombia. Verify English, equipment, voice data rights, pay conditions and qualifications; do not auto-submit.",
-      "checked_at_utc": "2026-12-29T09:37:00.614483+00:00",
+      "checked_at_utc": "2026-12-29T18:01:37.844572+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "active_in_official_feed",
@@ -141,16 +141,11 @@
       "name": "MSR Project - Spanish (LATAM) Culture Expert (V2)",
       "official_url": "https://jobs.lever.co/weloglobal/3c5e26ee-cbdc-4094-9ebb-8ecc70610b07",
       "eligibility_note": "Official posting lists Colombia. Verify English, equipment, voice data rights, pay conditions and qualifications; do not auto-submit.",
-      "checked_at_utc": "2026-12-29T09:37:00.779040+00:00",
+      "checked_at_utc": "2026-12-29T18:01:38.043010+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
-      "availability_signal": "active_in_official_feed",
-      "error": null,
-      "http_status": 200,
-      "resolved_url": "https://jobs.lever.co/weloglobal/3c5e26ee-cbdc-4094-9ebb-8ecc70610b07",
-      "page_title": "Welo Global - MSR Project - Spanish (LATAM) Culture Expert (V2)",
-      "source_sha256": "dbcb68cee3420ce088009db99a59b0c2c5e262d99e2d7e87b3a8163ea487c231",
-      "evidence_excerpt": ""
+      "availability_signal": "unreachable",
+      "error": "TimeoutError: The read operation timed out"
     },
     {
       "id": "welo-943d30b1-40a2-4bb5-8738-10e5ecb98d0e",
@@ -159,7 +154,7 @@
       "name": "MSR Project - Spanish (LATAM) Quality Control",
       "official_url": "https://jobs.lever.co/weloglobal/943d30b1-40a2-4bb5-8738-10e5ecb98d0e",
       "eligibility_note": "Official posting lists Colombia. Verify English, equipment, voice data rights, pay conditions and qualifications; do not auto-submit.",
-      "checked_at_utc": "2026-12-29T09:37:00.917190+00:00",
+      "checked_at_utc": "2026-12-29T18:01:52.084051+00:00",
       "formal_submission_confirmed": false,
       "human_eligibility_verified": false,
       "availability_signal": "active_in_official_feed",
